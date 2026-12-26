@@ -6,6 +6,7 @@ extends RefCounted
 ## Shapes repeat (most shophouses are as wide as their neighbours), so ask through keep().
 
 const Shapes := preload("res://core/shapes.gd")
+const Leaves := preload("res://core/leaves.gd")
 
 static var _kept: Dictionary = {}
 
@@ -450,72 +451,68 @@ static func _smooth_triangle(sheet: Sheet, a: Vector3, b: Vector3, d: Vector3, n
 
 # --- Plants --------------------------------------------------------------------------------
 
-## The crown of a tree 1 across: lumps round a middle, lit as one mass (each normal leans
-## toward straight out of the middle) and darker underneath and between the lumps. Close by,
-## `leaves` stand out of the same crown all round, so that its edge is a tree's.
-static func crown(seed_value: int, dark: Color, light: Color, leaves := false) -> Array:
+## The crown of a tree 1 across: a dark core of a few lumps, lit as one mass (each normal leans
+## toward straight out of the middle), and sprays of leaves round each of them (core/leaves.gd).
+## `wide`: how big it will stand there (m), for its leaves are as large on any tree. `far`: as it is
+## from down the street, one spray for each lump.
+static func crown(seed_value: int, dark: Color, light: Color, wide: float, far := false) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
-	var unit := ball(6, 4)
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var c := PackedColorArray()
-	var lumps: Array[Transform3D] = [Transform3D(Basis.from_scale(Vector3(0.62, 0.5, 0.62)), Vector3(0, 0.02, 0))]
+	var lobes: Array = [[Vector3(0, 0.02, 0), 0.31, 0.25]]
 	for k in 6:
 		var angle := TAU * (k + rng.randf_range(-0.25, 0.25)) / 6.0
-		var size := rng.randf_range(0.36, 0.5)
-		lumps.append(Transform3D(Basis.from_scale(Vector3(size, size * 0.8, size)), Vector3(cos(angle) * 0.29, rng.randf_range(-0.1, 0.08), sin(angle) * 0.29)))
+		var size := rng.randf_range(0.18, 0.25)
+		lobes.append([Vector3(cos(angle) * 0.29, rng.randf_range(-0.1, 0.08), sin(angle) * 0.29), size, size * 0.8])
 	for k in 2:
-		var size := rng.randf_range(0.38, 0.46)
-		lumps.append(Transform3D(Basis.from_scale(Vector3(size, size * 0.8, size)), Vector3(rng.randf_range(-0.14, 0.14), 0.2, rng.randf_range(-0.14, 0.14))))
-	if leaves:
-		_leaves([v, n, c], lumps, rng, dark, light)
-		return [v, n, c]
-	for lump in lumps:
-		var tone := rng.randf_range(-0.12, 0.12)
-		for i in unit[0].size():
-			var p: Vector3 = lump * unit[0][i]
-			var out: Vector3 = unit[1][i]
-			v.append(p)
-			n.append((out + (p + Vector3(0, 0.15, 0)).normalized() * 0.9).normalized())
-			c.append(dark.lerp(light, clampf(0.4 + p.y * 1.4 + out.y * 0.35 + tone, 0.0, 1.0)))
-	return [v, n, c]
+		var size := rng.randf_range(0.19, 0.23)
+		lobes.append([Vector3(rng.randf_range(-0.14, 0.14), 0.2, rng.randf_range(-0.14, 0.14)), size, size * 0.8])
+	var out := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]
+	if far:
+		for lobe: Array in lobes:
+			var at: Vector3 = lobe[0]
+			var half: float = (sqrt(lobe[1] * lobe[2]) + 0.075) / Leaves.FILLS * wide
+			Leaves.put(out, at, (at * 0.6 + Vector3(0, 0.4, 0)).normalized(), dark.lerp(light, clampf(0.45 + at.y * 1.5, 0.0, 1.0)), Leaves.AFAR + Leaves.BROAD, half)
+		return out
+	var unit := ball(5, 3)
+	for lobe: Array in lobes:
+		for i in range(0, unit[0].size(), 3):
+			var points := PackedVector3Array()
+			var normals := PackedVector3Array()
+			for k in 3:
+				var p: Vector3 = unit[0][i + k] * Vector3(lobe[1], lobe[2], lobe[1]) * 1.3 + lobe[0] * 0.66
+				points.append(p)
+				normals.append((unit[1][i + k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
+			# (What looks into the crown nobody sees.)
+			if (points[2] - points[0]).cross(points[1] - points[0]).normalized().dot(normals[0] + normals[1] + normals[2]) <= 0.2:
+				continue
+			out[0].append_array(points)
+			out[1].append_array(normals)
+			for k in 3:
+				out[2].append(dark.darkened(0.42))
+	out[3].resize(out[0].size())
+	var sprays := Leaves.round_about(lobes, SPRAYS)
+	for k in sprays.size():
+		var at: Vector3 = sprays[k][0]
+		var up := clampf(0.2 + at.y * 0.9 + 0.5 * float(sprays[k][2]), 0.0, 1.0)
+		Leaves.put(out, at, sprays[k][1], dark.lerp(light, clampf(up + 0.12 * sin(k * 4.7), 0.0, 1.0)).darkened(0.3 * (1.0 - up)), Leaves.BROAD, wide * 0.112 * (1.0 + 0.22 * sin(k * 3.1)))
+	return out
 
 
-const SPRAYS := 60
-
-static func _leaves(to: Array, lumps: Array[Transform3D], rng: RandomNumberGenerator, dark: Color, light: Color) -> void:
-	for k in SPRAYS:
-		var lump := lumps[1 + k % (lumps.size() - 1)]
-		var turn := rng.randf() * TAU
-		var up := rng.randf_range(-0.55, 1.0)
-		var way := Vector3(cos(turn) * sqrt(1.0 - up * up), up, sin(turn) * sqrt(1.0 - up * up))
-		# (Out of the crown, not into the lump beside it.)
-		way = (way + (lump.origin * Vector3(1, 0.4, 1)).normalized() * 0.8).normalized()
-		var foot := lump * (way * 0.44)
-		var tone := clampf(0.55 + foot.y * 1.4 + rng.randf_range(-0.25, 0.3), 0.0, 1.0)
-		spray(to, foot, (way + Vector3(0, 0.25, 0)).normalized(), rng.randf_range(0.045, 0.08), rng.randf() * TAU, dark.lerp(light, tone), light)
+const SPRAYS := 78
 
 
-## A spray of leaves out of a crown along `way`, `long` long and turned by `turn`: two leaves
-## crossing, each folded along its middle. `to`: [vertices, normals, colors].
-static func spray(to: Array, foot: Vector3, way: Vector3, long: float, turn: float, color: Color, tip: Color) -> void:
-	var side := way.cross(Vector3.UP if absf(way.y) < 0.9 else Vector3.RIGHT).normalized().rotated(way, turn)
-	for k in 2:
-		var across := side.rotated(way, PI * 0.5 * k) * long * 0.42
-		var end := foot + way * long
-		var waist := foot + way * long * 0.45
-		for half: float in [-1.0, 1.0]:
-			var edge := waist + across * half
-			var out := (end - foot).cross(edge - foot).normalized()
-			var over := out.y < 0.0
-			to[0].append_array([foot, end, edge] if over else [foot, edge, end])
-			# (Lit as part of the crown rather than as a leaf by itself.)
-			var facing := (way + (-out if over else out) * 0.5 + Vector3(0, 0.35, 0)).normalized()
-			to[1].append_array([facing, facing, facing])
-			var ends := [color.darkened(0.15), color, color.lerp(tip, 0.5)]
-			to[2].append_array([ends[0], ends[2], ends[1]] if over else ends)
-
+## A bush 1 across and 1 high, of whatever color it is put in: a small core, and twigs all round.
+static func bush() -> Array:
+	var core := ball(6, 3)
+	var out := [PackedVector3Array(), core[1], PackedColorArray(), PackedVector2Array()]
+	for p: Vector3 in core[0]:
+		out[0].append(p * 0.8)
+	out[3].resize(out[0].size())
+	for k in 18:
+		var up := 0.95 - 1.3 * (k + 0.5) / 18.0
+		var way := Vector3(cos(k * 2.4) * sqrt(1.0 - up * up), up, sin(k * 2.4) * sqrt(1.0 - up * up))
+		Leaves.put(out, way * 0.4, way, Color.WHITE, Leaves.SMALL, 0.185 + 0.04 * sin(k * 2.9))
+	return [out[0], out[1], null, out[3]]
 
 ## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:
 ## a few stems that wander and part, with single leaves over a ragged darker mat. Stretched

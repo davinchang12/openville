@@ -82,6 +82,8 @@ class Surface:
 	var coded := false
 	var uv := PackedVector2Array()
 	var glow := PackedFloat32Array()
+	## Of what has sprays of leaves on it (core/leaves.gd): those say in their UV what they are.
+	var leafy := false
 
 	var _color := Color.WHITE
 	var _mark := 0.0
@@ -94,13 +96,17 @@ class Surface:
 			_mark = mark
 			_code = code
 		if shape.size() > 2:
+			leafy = leafy or shape.size() > 3 and not coded
 			fill()
 			if shape[2] is PackedColorArray:
 				c.append_array(shape[2])
 			elif shape[2] is PackedVector2Array:
 				uv.append_array(shape[2])
 			if shape.size() > 3:
-				glow.append_array(shape[3])
+				if coded:
+					glow.append_array(shape[3])
+				else:
+					uv.append_array(shape[3])
 		v.append_array(xform * (shape[0] as PackedVector3Array))
 		n.append_array(Transform3D(xform.basis.inverse().transposed(), Vector3.ZERO) * (shape[1] as PackedVector3Array))
 
@@ -112,6 +118,8 @@ class Surface:
 			colors.resize(points - c.size())
 			colors.fill(_color)
 			c.append_array(colors)
+		if leafy and uv.size() < points:
+			uv.resize(points)  # (with nothing in it: no spray)
 		if not coded:
 			return
 		if uv.size() < points:
@@ -137,8 +145,8 @@ static func _mark_of(kind: String) -> float:
 	return _marks[kind]
 
 
-## A shape ([vertices, normals] or [vertices, normals, colors]) of a kind and a color in one
-## of the layers. glow: what it shines with at night, for a "window" or a "light"; above 1
+## A shape ([vertices, normals], and with colors, and with the UVs of its leaves) of a kind and
+## a color in one of the layers. glow: what it shines with at night, for a "window" or a "light"; above 1
 ## for what is brighter than a sign.
 func put(shape: Array, xform: Transform3D, color: Color, kind: String, layer := MAIN, glow := Color.BLACK) -> void:
 	if sorts and layer == MAIN:
@@ -391,6 +399,7 @@ static func _arrays(of: Variant) -> Array:
 		arrays[Mesh.ARRAY_COLOR] = surface.c
 		if surface.coded:
 			arrays[Mesh.ARRAY_CUSTOM0] = surface.glow
+		if surface.coded or surface.leafy:
 			arrays[Mesh.ARRAY_TEX_UV] = surface.uv
 		return arrays
 	# Of add_shape(): in the parts they came in, for build_far().

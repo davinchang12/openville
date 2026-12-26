@@ -4238,6 +4238,8 @@ func _run() -> void:
 	check(player._held != null, "the parcel is visible in the player's hands")
 	var money_before := GameState.money
 	var dropoff := _first_item("base.delivery_point")
+	var dropoff_ring := dropoff.get_node_or_null("Ring") as MeshInstance3D
+	check(dropoff_ring != null and dropoff_ring.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() >= 120, "a drop-off is a round ring of light, as the places of a mission are")
 	player.global_position = dropoff.global_position + Vector3(-1.0, 0, 0)
 	await frames(20)
 	check(GameState.money == money_before + 15, "walking up to the drop-off delivers automatically (+$15)")
@@ -6339,10 +6341,10 @@ func _run() -> void:
 			lk_w.set_physics_process(false)
 		var lk_knocked := false
 		var lk_glowed: bool = lk_car.can_interact(player)
-		var lk_glass_before: int = _main.get_children().filter(func(lk_n: Node) -> bool: return lk_n.get_child_count() == 14 and lk_n.get_script() == null).size()
+		var lk_glass_before: int = get_tree().get_nodes_in_group("broken_glass").size()
 		lk_car.interact(player)
 		var lk_at_once: Array = [lk_car.security.window_broken, lk_car.security.locked, absf(lk_car.security.alarm_left - lk_car.security.ALARM_SECONDS) < 0.01, lk_car.lights.hazards,
-				_main.wanted.stars >= 1, _main.get_children().filter(func(lk_n: Node) -> bool: return lk_n.get_child_count() == 14 and lk_n.get_script() == null).size() == lk_glass_before + 1,
+				_main.wanted.stars >= 1, get_tree().get_nodes_in_group("broken_glass").size() == lk_glass_before + 1,
 				not player.getting_in.is_empty()]
 		var lk_both := 0
 		var lk_none := 0
@@ -6361,6 +6363,12 @@ func _run() -> void:
 		check(lk_glowed and lk_at_once == [true, false, true, true, true, true, true] and player.vehicle == lk_car
 				and absf(lk_waited / 60.0 - (lk_car.DOOR_SECONDS + lk_car.security.break_in_seconds())) < 0.1 and lk_both > 10 and lk_none > 10,
 				"go for a locked car and you break its window: glass on the road; its alarm goes off, the hazard lights blink, and an officer 45 m off who could not see it hears it; in after %.2f s (%s; both lights on %d frames, both off %d; knocked down meanwhile: %s)" % [lk_waited / 60.0, lk_at_once, lk_both, lk_none, lk_knocked])
+		var lk_crumbs: MeshInstance3D = get_tree().get_nodes_in_group("broken_glass").back()
+		var lk_corners: PackedVector3Array = lk_crumbs.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var lk_widest := 0.0
+		for lk_i in range(0, lk_corners.size(), 3):
+			lk_widest = maxf(lk_widest, lk_corners[lk_i].distance_to(lk_corners[lk_i + 1]))
+		check(lk_corners.size() > 600 and lk_widest < 0.09, "that glass is crumbs: %d corners, the widest of them %.0f mm" % [lk_corners.size(), lk_widest * 1000.0])
 		# The alarm sounds its time and stops.
 		lk_car.security.alarm_left = 0.05
 		await frames(6)

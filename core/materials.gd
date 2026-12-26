@@ -10,6 +10,7 @@ extends Node
 ##   kind_material(kind)         the color of each vertex, for many colors in one draw
 
 const StreetSheet := preload("res://core/street_sheet.gd")
+const Leaves := preload("res://core/leaves.gd")
 
 const KINDS := ["paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint"]
 
@@ -196,6 +197,9 @@ func _made(kind: String, color: Color, key: String, by_vertex: bool) -> Material
 	if SURFACES.has(kind):
 		made = _shaded("surface", (["LEAVES"] + defines) if kind == "foliage" else [], SURFACES[kind])
 		_textured(made)
+		if kind == "foliage":
+			made.set_shader_parameter("leaves", Leaves.sheet())
+			made.set_shader_parameter("strewn", Leaves.ground())
 	elif kind == "asphalt":
 		made = _road({})
 	elif kind == "window":
@@ -269,6 +273,7 @@ func land_material(sea: float) -> ShaderMaterial:
 	if not _cache.has("land"):
 		_cache["land"] = _shaded("terrain", [], {})
 		_cache["land"].set_shader_parameter("grain", _grain())
+		_cache["land"].set_shader_parameter("strewn", Leaves.ground())
 		if high_quality:
 			_cache["land"].set_shader_parameter("relief", _relief())
 	_cache["land"].set_shader_parameter("sea", sea)
@@ -536,18 +541,7 @@ func lamp_energy(dark := night) -> float:
 ## The grain every surface shares. Red: fine grain. Green: wide soft marks. Blue: cracks.
 func _grain() -> Texture2D:
 	if not _textures.has("grain"):
-		var fine := _fine().get_data()
-		var wide := _noise(8, 0.022, 4).get_data()
-		var cracks := _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED).get_data()
-		var mixed := PackedByteArray()
-		mixed.resize(fine.size() * 3)
-		var k := 0
-		for i in fine.size():
-			mixed[k] = fine[i]
-			mixed[k + 1] = wide[i]
-			mixed[k + 2] = cracks[i]
-			k += 3
-		var image := Image.create_from_data(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGB8, mixed)
+		var image := Leaves.three(_fine(), _soft(8, 0.022, 4), _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED))
 		_textures["grain"] = _tiled(image)
 	return _textures["grain"]
 
@@ -555,7 +549,7 @@ func _grain() -> Texture2D:
 ## What years of wheels, diggers and tar have made of the asphalt (core/street_sheet.gd).
 func _asphalt() -> Texture2D:
 	if not _textures.has("asphalt"):
-		_textures["asphalt"] = _tiled(StreetSheet.new().draw(_noise(8, 0.03, 4)))
+		_textures["asphalt"] = _tiled(StreetSheet.new().draw(_soft(8, 0.03, 4)))
 	return _textures["asphalt"]
 
 
@@ -585,45 +579,34 @@ func waves() -> Texture2D:
 
 func clouds() -> Texture2D:
 	if not _textures.has("clouds"):
-		_textures["clouds"] = _tiled(_noise(12, 0.014, 5))
+		_textures["clouds"] = _tiled(_soft(12, 0.014, 5))
 	return _textures["clouds"]
 
 
-static func _noise(noise_seed: int, frequency: float, octaves: int, fractal := FastNoiseLite.FRACTAL_FBM) -> Image:
+static func _noise(noise_seed: int, frequency: float, octaves: int, fractal := FastNoiseLite.FRACTAL_FBM, size := TEXTURE_SIZE) -> Image:
 	var noise := FastNoiseLite.new()
 	noise.seed = noise_seed
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.frequency = frequency
 	noise.fractal_type = fractal
 	noise.fractal_octaves = octaves
-	return noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE)
+	return noise.get_seamless_image(size, size)
+
+
+## The same where nothing in it is fine: a quarter of the points, drawn out. (With a margin of what
+## comes in at the other side, or there would be a seam.)
+static func _soft(noise_seed: int, frequency: float, octaves: int) -> Image:
+	const MARGIN := 4
+	var half := TEXTURE_SIZE / 2
+	var small := _noise(noise_seed, frequency * 2.0, octaves, FastNoiseLite.FRACTAL_FBM, half)
+	var wide := Image.create_empty(half + MARGIN * 2, half + MARGIN * 2, false, small.get_format())
+	for x: int in [-half, 0, half]:
+		for y: int in [-half, 0, half]:
+			wide.blit_rect(small, Rect2i(0, 0, half, half), Vector2i(x + MARGIN, y + MARGIN))
+	wide.resize(wide.get_width() * 2, wide.get_height() * 2, Image.INTERPOLATE_CUBIC)
+	return wide.get_region(Rect2i(MARGIN * 2, MARGIN * 2, TEXTURE_SIZE, TEXTURE_SIZE))
 
 
 static func _tiled(image: Image) -> ImageTexture:
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
-
-
-## A noise texture made in the background (the terrain's own).
-func noise_texture(texture_name: String, size: int, frequency: float, normal_map: bool) -> NoiseTexture2D:
-	if _textures.has(texture_name):
-		return _textures[texture_name]
-	var noise := FastNoiseLite.new()
-	noise.seed = texture_name.hash()
-	noise.frequency = frequency
-	noise.fractal_octaves = 5
-	var tex := NoiseTexture2D.new()
-	tex.width = size
-	tex.height = size
-	tex.seamless = true
-	tex.noise = noise
-	if normal_map:
-		tex.as_normal_map = true
-		tex.bump_strength = 6.0
-	else:
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(0.72, 0.72, 0.72))
-		ramp.set_color(1, Color(1, 1, 1))
-		tex.color_ramp = ramp
-	_textures[texture_name] = tex
-	return tex

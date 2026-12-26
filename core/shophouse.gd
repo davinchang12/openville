@@ -446,7 +446,7 @@ func _terrace() -> void:
 	put.call("drum", Vector3(0.9, 0.06, 0.9), Vector3(0.4, 0.78, 2.4), WHITE, "plastic", FINE)
 	for x: float in [-half + 0.9, half - 0.9]:
 		put.call("pot", Vector3(0.6, 0.5, 0.6), Vector3(x, 0.35, 1.0), WHITE, "paint", FINE)
-		put.call("bush", Vector3(0.95, 1.1, 0.95), Vector3(x, 0.95, 1.0), Color("4c8a3d"), "foliage", FINE)
+		put.call("shrub", Vector3(0.95, 1.1, 0.95), Vector3(x, 0.95, 1.0), Color("4c8a3d"), "foliage", FINE)
 
 
 # --- The shop front ------------------------------------------------------------------------
