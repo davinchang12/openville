@@ -126,6 +126,7 @@ func _named() -> void:
 			made.append(lead)
 		leads.be(was)
 		await _look._shot("folk_leads", _middle + Vector3(0, 1.3, 3.6), _middle + Vector3(0, 0.93, 0), 36)
+		await _look._wait(20)  # (she blinks just then)
 		await _look._shot("folk_leads_close", _middle + Vector3(0, 1.6, 1.7), _middle + Vector3(0, 1.45, 0), 36)
 		_clear(made)
 	for id: String in ["mara", "teo", "gideon", "ivy", "cosmo", "tansy", "agnes"]:
