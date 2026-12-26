@@ -101,7 +101,7 @@ prototypes/           experiments, like the art style comparison
 
 ## Export
 
-Openville reads its content (JSON and WAV files) at runtime, so exports must include them: in **Project → Export**, add `content/*` to *Filters to export non-resource files/folders*.
+Openville reads its content (JSON and WAV files) at runtime, so exports must include them: in **Project → Export**, add `content/*` to *Filters to export non-resource files/folders*. The shapes of vehicles and other models are worked out while the game is exported (`addons/at_export`), so that no player waits for that; it adds about 2 MB.
 
 The published browser version runs on an engine of our own build: Godot's own source, made for speed instead of size and without the parts the game does not use (`tools/build_template.sh`; CI builds it when that file changes and keeps it). The official web template works as well, a little slower.
 

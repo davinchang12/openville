@@ -561,8 +561,9 @@ func _bounds() -> AABB:
 # --- Worked out before ------------------------------------------------------------------------
 
 ## How finely the points and the normals of a kept shape are written: a power of two, so that
-## most of their bits are nothing, which takes little room.
-const KEPT_POINT := 1.0 / 2048.0
+## many of their bits are nothing, which takes little room. (Points no coarser than this: where one
+## lies on the edge of another face, the ground shows through between them.)
+const KEPT_POINT := 1.0 / 32768.0
 const KEPT_NORMAL := 1.0 / 256.0
 ## The numbers of a kept shape's points stand in rows of so many, as a picture (_as_picture()).
 const KEPT_ROW := 96
