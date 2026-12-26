@@ -15,6 +15,7 @@ const HERE := Vector3(0, 300, 0)
 ## what core/limp.gd holds them to, and a little for the trunk giving way with it.
 const MOST_BACK := 0.7
 const MOST_BENT := 1.75
+const MOST_TURNED := 1.4
 
 var _t: Node
 var _built: Array[Node3D] = []
@@ -131,6 +132,10 @@ func _wrong(body: Node3D) -> String:
 	var bent := (bones.get_bone_pose_rotation(Body.SPINE) * Vector3.UP).angle_to(Vector3.UP)
 	if bent > MOST_BENT:
 		return "back %.2f" % bent
+	var hips := bones.get_bone_pose_rotation(Body.SPINE)
+	var turned := absf((Quaternion(Vector3.UP, hips * Vector3.UP).inverse() * hips).get_euler().y)
+	if turned > MOST_TURNED:
+		return "shoulders turned %.2f against the hips" % turned
 	if bones.get_bone_pose_rotation(Body.HEAD).get_angle() > 1.0:
 		return "neck %.2f" % bones.get_bone_pose_rotation(Body.HEAD).get_angle()
 	return ""
@@ -257,9 +262,10 @@ func _over_a_kerb() -> void:
 
 func _down_steps() -> void:
 	await _clear()
-	_box(Vector3(-10, -1, 0), Vector3(20, 2, 20))
+	_box(Vector3(-9.85, -1, 0), Vector3(20, 2, 20))
 	for k in 8:
-		_box(Vector3(0.15 + 0.3 * k + 5.0, -1.0 - 0.17 * (k + 1), 0), Vector3(10.0, 2, 20))
+		var wide := 0.3 if k < 7 else 12.0
+		_box(Vector3(0.15 + 0.3 * k + wide * 0.5, -1.0 - 0.17 * (k + 1), 0), Vector3(wide, 2, 20))
 	await _t.frames(2)
 	var sunk := INF
 	var over := 0.0
@@ -404,6 +410,7 @@ func _gets_up() -> void:
 	await _flat()
 	var ways := {}
 	var jump := 0.0
+	var which := ""
 	var upright := true
 	var low := INF
 	var off := 0.0
@@ -419,8 +426,14 @@ func _gets_up() -> void:
 			body._process(STEP)
 			var now := _joints(body)
 			for j in Limp.POINTS:
-				jump = maxf(jump, (now[j] as Vector3).distance_to(last[j]))
-				low = minf(low, (now[j] as Vector3).y - HERE.y)
+				var went := (now[j] as Vector3).distance_to(last[j])
+				var high := (now[j] as Vector3).y - HERE.y
+				if went > jump:
+					which += " %d.%d.%d:%.2f" % [k, i, j, went]
+				if high < minf(low, -0.05):
+					which += " %d.%d.%d:%.2f" % [k, i, j, high]
+				jump = maxf(jump, went)
+				low = minf(low, high)
 			last = now
 		body.set_pose("stand")
 		for i in 30:
@@ -431,7 +444,7 @@ func _gets_up() -> void:
 		off = maxf(off, (_middle(body) - lay).slide(Vector3.UP).length())
 		body.free()
 	_t.check(ways.size() == 2, "they get up off the back and off the front (%s)" % [ways.keys()])
-	_t.check(jump < 0.16 and low > -0.12, "with no jump out of how they lay (%.2f m in a picture at the most), nor through the ground (%.2f m)" % [jump, low])
+	_t.check(jump < 0.16 and low > -0.12, "with no jump out of how they lay (%.2f m in a picture at the most), nor through the ground (%.2f m; body, picture and joint: %s)" % [jump, low, which.right(200)])
 	_t.check(upright and off < 1.0, "and stand upright where they lay (%.2f m from it)" % off)
 
 

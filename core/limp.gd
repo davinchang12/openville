@@ -34,7 +34,7 @@ const BONES := [HIP_L, HIP_R, HIP_L, WAIST, HIP_R, WAIST, WAIST, SHOULDER_L, WAI
 ## how far they are standing; 0: as far as the bones let them): how far the back bends and turns,
 ## the neck, knees and elbows folded, and nothing through anything else.
 const ROOM := [
-	[HIP_L, SHOULDER_L, 0.33, 1.10], [HIP_R, SHOULDER_R, 0.33, 1.10], [HIP_L, SHOULDER_R, 0.36, 1.08], [HIP_R, SHOULDER_L, 0.36, 1.08],
+	[HIP_L, SHOULDER_L, 0.36, 1.10], [HIP_R, SHOULDER_R, 0.36, 1.10], [HIP_L, SHOULDER_R, 0.38, 1.08], [HIP_R, SHOULDER_L, 0.38, 1.08],
 	[WAIST, HEAD, 0.525, 1.0], [SHOULDER_L, HEAD, 0.215, 1.13], [SHOULDER_R, HEAD, 0.215, 1.13],
 	[HIP_L, ANKLE_L, 0.30, 0.0], [HIP_R, ANKLE_R, 0.30, 0.0], [SHOULDER_L, HAND_L, 0.20, 0.0], [SHOULDER_R, HAND_R, 0.20, 0.0],
 	[KNEE_L, KNEE_R, 0.13, 0.0], [ANKLE_L, ANKLE_R, 0.11, 0.0], [KNEE_L, ANKLE_R, 0.12, 0.0], [KNEE_R, ANKLE_L, 0.12, 0.0],
@@ -49,7 +49,8 @@ const THEIRS := [0.042, -0.06, 0.085, -0.10]
 const SOFTLY := 0.12
 
 ## How far a thigh goes back and out, in, and up (of its length, seen from the hips); an upper arm
-## back, and across the chest and behind the back; the back backwards.
+## back, and across the chest and behind the back; the back backwards, and any other way (the cosine
+## of it), and the shoulders turned against the hips (radians).
 const THIGH_BACK := -0.30
 const THIGH_OUT := 0.72
 const THIGH_IN := -0.26
@@ -58,10 +59,13 @@ const ARM_BACK := -0.75
 const ARM_ACROSS := -0.5
 const ARM_BEHIND := -0.05
 const ARCHES := -0.33
+const BENDS := 0.35
+const TWISTS := 0.7
 ## As they are drawn: a thigh back (of its length), and how far a thigh and an upper arm turn round
 ## themselves (radians).
 const THIGH_DRAWN_BACK := 0.5
 const TURNS := Vector2(1.4, 1.8)
+const TURNS_BY := 13.0  # rad/s
 
 ## "legs": how much faster than the middle what is as low as the feet goes, and what is high as
 ## much slower (a bumper takes the legs away; who comes off a motorbike goes over the handlebars;
@@ -115,6 +119,7 @@ const NOWHERE := -1e9
 ## Points that feel for what is round them, in each step, by turns.
 const FEELS := 5
 const FEELS_SPARING := 4
+const AHEAD := 3.0  # steps, until it is a point's turn again
 ## What a body meets: walls, the ground, what stands on the pavement, trunks. (Vehicles are felt
 ## for by their shape, core/hit_volumes.gd: their bodies are boxes.)
 const SOLID := 1 | 8 | Trunks.LAYER
@@ -197,7 +202,8 @@ var _chest_rest := Basis.IDENTITY
 var _neck := Vector3.ZERO
 var _limb := PackedVector3Array()
 var _foot: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
-var _twist := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _fronts := PackedVector3Array()
+var _bent_at := 0.0
 
 
 ## Is there room for one more, there? You always have it; of all others the nearest to the camera.
@@ -276,6 +282,7 @@ func begin(bones: Skeleton3D, size: float, going: Vector3, how: StringName, own:
 	_wall_at.resize(POINTS)
 	_walled.resize(POINTS)
 	_pressed.resize(POINTS)
+	_fronts.resize(4)
 	_from_eye = _p[WAIST].distance_to(eye)
 	_all.append(self)
 	_look_round()
@@ -505,6 +512,19 @@ func _bend_as_joints_do(p: PackedVector3Array) -> void:
 	var hips := _frame(p[HIP_L], p[HIP_R], p[WAIST])
 	var chest := _frame(p[SHOULDER_L], p[SHOULDER_R], p[SHOULDER_L] + p[SHOULDER_R] - p[WAIST])
 	var ahead := -hips.z
+	var turned := hips.x.dot(chest.x) < 0.8
+	var bent := hips.y.dot(chest.y)
+	if bent < BENDS:
+		var up := hips.y * ((BENDS - bent) * 0.17 * _size)
+		var down := chest.y * ((bent - BENDS) * 0.17 * _size)
+		p[SHOULDER_L] += up
+		p[SHOULDER_R] += up
+		p[HIP_L] += down * 0.6
+		p[HIP_R] += down * 0.6
+		p[WAIST] -= (up + down) * 0.7
+		hips = _frame(p[HIP_L], p[HIP_R], p[WAIST])
+		chest = _frame(p[SHOULDER_L], p[SHOULDER_R], p[SHOULDER_L] + p[SHOULDER_R] - p[WAIST])
+		ahead = -hips.z
 	var arched := chest.y.dot(ahead)
 	if arched < ARCHES:
 		var back := ahead * (ARCHES - arched) * 0.17 * _size
@@ -550,6 +570,27 @@ func _bend_as_joints_do(p: PackedVector3Array) -> void:
 			p[ELBOW_L + i] += off * 0.7
 			p[SHOULDER_L + i] -= off * 0.3
 		_hinge(p, SHOULDER_L + i, ELBOW_L + i, HAND_L + i, chest, 1.0, 0.25)
+	if turned:
+		_turn_back(p)
+
+
+## Shoulders turned too far against the hips are brought back, and the hips a little after them.
+func _turn_back(p: PackedVector3Array) -> void:
+	var hips := _frame(p[HIP_L], p[HIP_R], p[WAIST])
+	var chest := _frame(p[SHOULDER_L], p[SHOULDER_R], p[SHOULDER_L] + p[SHOULDER_R] - p[WAIST])
+	if hips.y.dot(chest.y) < -0.95:
+		return
+	var from := Quaternion(hips.y, chest.y) * hips.x
+	var by := atan2(from.cross(chest.x).dot(chest.y), from.dot(chest.x))
+	var off := clampf(clampf(by, -TWISTS, TWISTS) - by, -0.6, 0.6) * 0.8 * _size
+	if off == 0.0:
+		return
+	var shoulders := chest.y.cross(chest.x) * (off * 0.18)
+	var thighs := hips.y.cross(hips.x) * (off * 0.092)
+	p[SHOULDER_L] -= shoulders
+	p[SHOULDER_R] += shoulders
+	p[HIP_L] += thighs
+	p[HIP_R] -= thighs
 
 
 ## A knee (`to` -1) or an elbow (1) bends to one side only, which is where the limb above it has
@@ -658,16 +699,25 @@ func _feel(i: int) -> void:
 		_ray.collision_mask = SOLID
 	var at := _p[i]
 	var from := _clear[i]
-	var way := at - from
+	# (And as far on as it gets before it is asked again, or a hand would be seen in the wall.)
+	var way := at - from + ((at - _q[i]) * AHEAD).limit_length(0.8)
 	var far := way.length()
 	_walled[i] = maxi(0, _walled[i] - 1)
 	if far > 0.03:
 		_ray.from = from
-		_ray.to = at + way * (_thick[i] / far)
+		_ray.to = from + way * (1.0 + _thick[i] / far)
 		var hit := _space.intersect_ray(_ray)
 		if not hit.is_empty() and hit["normal"] != Vector3.ZERO:
 			var normal: Vector3 = hit["normal"]
 			var where: Vector3 = hit["position"]
+			if (at - where).dot(normal) > _thick[i]:
+				_clear[i] = at
+				if absf(normal.y) < GROUND:
+					_wall[i] = normal
+					_wall_at[i] = normal.dot(where)
+					_walled[i] = 1  # (not there yet)
+				_feel_below(i, at)
+				return
 			_clear[i] = where + normal * _thick[i]
 			if normal.y > GROUND:
 				_up[i] = normal
@@ -680,6 +730,10 @@ func _feel(i: int) -> void:
 				at = _clear[i]
 		else:
 			_clear[i] = at
+	_feel_below(i, at)
+
+
+func _feel_below(i: int, at: Vector3) -> void:
 	_ray.from = at + Vector3(0.0, 0.22, 0.0)
 	_ray.to = at - Vector3(0.0, 2.6, 0.0)
 	var below := _space.intersect_ray(_ray)
@@ -759,27 +813,37 @@ func bend(bones: Skeleton3D) -> void:
 	bones.set_bone_pose_rotation(Body.HIPS, Quaternion.IDENTITY)
 	var from_hips := hips.transposed()
 	var from_chest := chest.transposed()
+	var turns := maxf(STEP, time + _over - _bent_at) * TURNS_BY
+	_bent_at = time + _over
 	bones.set_bone_pose_rotation(Body.SPINE, (from_hips * chest).get_rotation_quaternion())
 	var nod := Quaternion(Vector3.UP, (from_chest * (p[HEAD] - p[WAIST] - chest * _neck)).normalized())
 	bones.set_bone_pose_rotation(Body.HEAD, Quaternion.IDENTITY.slerp(nod, minf(1.0, 0.95 / maxf(nod.get_angle(), 0.01))))
 	for i in 2:
-		var thigh := _limb_turn(i, from_hips, p[HIP_L + i], p[KNEE_L + i], p[ANKLE_L + i])
+		var thigh := _limb_turn(i, from_hips, p[HIP_L + i], p[KNEE_L + i], p[ANKLE_L + i], turns)
 		var shin := Quaternion(Vector3.RIGHT, _folded(i, thigh, (from_hips * (p[ANKLE_L + i] - p[KNEE_L + i])).normalized()))
 		bones.set_bone_pose_rotation(Body.THIGH_L + i, thigh)
 		bones.set_bone_pose_rotation(Body.SHIN_L + i, shin)
 		bones.set_bone_pose_rotation(Body.FOOT_L + i, _foot_turn(i, hips * Basis(thigh * shin), p[ANKLE_L + i]))
-		var arm := _limb_turn(2 + i, from_chest, p[SHOULDER_L + i], p[ELBOW_L + i], p[HAND_L + i])
+		var arm := _limb_turn(2 + i, from_chest, p[SHOULDER_L + i], p[ELBOW_L + i], p[HAND_L + i], turns)
 		bones.set_bone_pose_rotation(Body.ARM_L + i, arm)
 		bones.set_bone_pose_rotation(Body.FORE_L + i, Quaternion(Vector3.RIGHT, _folded(2 + i, arm, (from_chest * (p[HAND_L + i] - p[ELBOW_L + i])).normalized())))
 
 
 ## How a thigh or an upper arm (k: the left and the right one, of each) is turned: along the way it
-## goes, and round itself to where the knee or the elbow bends. That does not jump.
-func _limb_turn(k: int, trunk: Basis, top: Vector3, joint: Vector3, end: Vector3) -> Quaternion:
+## goes, and round itself to where the knee or the elbow bends, no more than `most` at once: its front
+## (seen from the trunk) goes on from where it was, for an arm over the head may be turned any way.
+func _limb_turn(k: int, trunk: Basis, top: Vector3, joint: Vector3, end: Vector3, most: float) -> Quaternion:
 	var way := _reach(k, trunk * (joint - top))
 	var turn := _twisted(k, way, (trunk * (end - joint)).normalized())
-	_twist[k] = turn if time <= STEP * 1.5 else move_toward(_twist[k], turn, 0.22)
-	return Quaternion(way, _twist[k]) * _swung(k, way)
+	var swung := _swung(k, way)
+	var front := swung * Vector3.FORWARD
+	front = (front - way * front.dot(way)).normalized()
+	var last := _fronts[k] - way * _fronts[k].dot(way)
+	if last.length_squared() > 0.01:
+		var was := atan2(front.cross(last).dot(way), front.dot(last))
+		turn = was + clampf(wrapf(turn - was, -PI, PI), -most, most)
+	_fronts[k] = front.rotated(way, turn)
+	return Quaternion(way, turn) * swung
 
 
 ## The way a limb goes, seen from the trunk: no thigh goes further back than it can.
@@ -804,7 +868,7 @@ func _twisted(k: int, way: Vector3, goes: Vector3) -> float:
 		bent = -bent
 	var front := _swung(k, way) * Vector3.FORWARD
 	front = (front - way * front.dot(way)).normalized()
-	var most := TURNS.x if k < 2 else TURNS.y
+	var most := TURNS.x if k < 2 else lerpf(TURNS.y, PI, smoothstep(0.4, 0.9, -way.dot(_limb[k])))
 	return clampf(atan2(front.cross(bent).dot(way), front.dot(bent)), -most, most) * smoothstep(0.08, 0.35, side)
 
 
