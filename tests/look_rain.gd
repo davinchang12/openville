@@ -143,6 +143,13 @@ func _out_of_town() -> void:
 		car.lights._update_beam()
 		var from := car.global_position - way.normalized() * 6.5 + Vector3.UP * 2.3
 		await _shot(one[0], from, from + way.normalized() * 20.0 - Vector3.UP * 2.0, 65)
+		from = car.global_position + way.normalized() * 9.0 - right * 1.2 + Vector3.UP * 1.6
+		await _shot(one[0] + "_ahead", from, car.global_position + Vector3.UP * 0.6, 50)
+	car.lights.braking = true
+	_look._sky_now("clear", 0.0)
+	var behind := car.global_position - way.normalized() * 6.5 + Vector3.UP * 2.3
+	await _shot("country_brakes", behind, behind + way.normalized() * 20.0 - Vector3.UP * 2.0, 65)
+	print("TOWN %.0f m off" % gen.city_gap(points[k].x, points[k].z))
 	car.queue_free()
 
 

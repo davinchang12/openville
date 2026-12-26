@@ -82,7 +82,7 @@ void fragment() {
 		// (Not yet over you, it is as dark as the sky will be under it.)
 		cloud = mix(cloud, vec3(dot(cloud, vec3(0.3, 0.5, 0.2))) * vec3(0.34, 0.4, 0.47), bank) * (1.0 - shelf * 0.55);
 		cloud += round_sun * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
-		cloud += town * (0.35 + 0.9 * thick) * exp(-up * mix(6.0, 0.9, town_round));
+		cloud += town * (0.35 + 0.9 * thick) * exp(-up * mix(9.0, 0.9, town_round));
 		cloud = mix(low_sky, cloud, smoothstep(0.0, mix(mix(0.3, 0.08, under * front_cover), 0.016, bank), d.y));
 	}
 	if (stars > 0.01) {

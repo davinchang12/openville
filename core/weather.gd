@@ -48,8 +48,8 @@ const LOOK_AROUND := 0.5
 ## how far off it is all round you no more, and how far from it a third of it is left (m).
 const TOWN_LIGHT := Vector3(0.05, 0.031, 0.031)
 const TOWN_ON_CLOUD := 0.65
-const TOWN_ROUND := 500.0
-const TOWN_SEEN := 1100.0
+const TOWN_ROUND := 350.0
+const TOWN_SEEN := 900.0
 ## In a city as much of the light that is everywhere at night is gone: it has lamps.
 const TOWN_DARKER := 0.15
 ## A great storm (`great` in the climate) floods the low streets in its first hours, and the

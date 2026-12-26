@@ -184,6 +184,8 @@ func _update_beam() -> void:
 		_spot.spot_range = 40.0
 		_spot.spot_angle = 32.0
 		_spot.light_energy = 3.0
+		_spot.light_specular = 0.0  # (what a wet road shows of the lamps is drawn: core/night_lights.gdshader)
+		_spot.spot_angle_attenuation = 1.7
 		_spot.light_color = Color(1.0, 0.95, 0.85)
 		add_child(_spot)
 	if _spot:

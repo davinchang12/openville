@@ -65,6 +65,8 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	_camera.look_at(at)
 	_camera.make_current()
 	_settle(from)
+	if _main.weather and "_town_in" in _main.weather:
+		_main.weather._town_in = 0.0  # (the city is asked for from here, not from the last picture)
 	if not Materials.high_quality:
 		_main.systems["up_close"].pick_vehicle()
 	await _wait(4)

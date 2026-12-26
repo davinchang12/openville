@@ -102,7 +102,7 @@ void vertex() {
 	float there = 0.0;  // (0: a quad with no size)
 	float nearer = 0.0;  // how much nearer than it is it counts as (m)
 	if (part == HALO) {
-		soft = (0.3 + 1.0 * damp) * (moves ? 0.35 : 1.0) + away * 0.008;
+		soft = (0.3 + 1.0 * damp) * (moves ? 0.45 : 1.0) + away * 0.008;
 		vec3 across = vec3(side.x, 0.0, side.y);
 		vec3 toward = normalize(eye - where);
 		vec3 up = cross(toward, across);
@@ -110,7 +110,12 @@ void vertex() {
 		vec2 reach = size + soft + vec2(apart, 0.0);
 		at = vec3(UV * reach, 0.0);
 		// (One you stand before is no haze but a film over the wall it is in.)
-		light *= seen * turned_to * mix(0.12, 0.3, damp) * (moves ? 1.0 : smoothstep(2.0, 8.0, away));
+#ifdef CARS
+		// (In clear air there is hardly any round a tail lamp: only braking shows it.)
+		light *= seen * turned_to * mix(rear ? 0.03 : 0.05, rear ? 0.17 : 0.08, damp);
+#else
+		light *= seen * turned_to * mix(0.12, 0.3, damp) * smoothstep(2.0, 8.0, away);
+#endif
 		there = step(0.002, seen * turned_to);
 		// (A little toward you, or the wall behind it would cut it.)
 		corner += (toward * min(0.5, away * 0.3) + across * at.x + up * at.y) * there;
@@ -208,9 +213,19 @@ float bump(float x) {
 void fragment() {
 	vec3 given = light;
 	if (part == HALO) {
+#ifdef CARS
+		// Round each of the two, from its middle out to nothing: a lamp this small has no flat part.
+		// And it is a haze: it hangs in the air beside the car, with little of it before the paint.
+		float beside = abs(at.x) - lies.w;
+		vec2 past = vec2(beside, at.y) / (shape.xy + soft);
+		float left = max(1.0 - dot(past, past), 0.0);
+		left *= left;
+		given *= left * left * mix(0.2, 1.0, smoothstep(-0.05, 0.4, beside));
+#else
 		vec2 past = max(vec2(abs(abs(at.x) - lies.w), abs(at.y)) - shape.xy, 0.0) / soft;
 		float left = max(1.0 - length(past), 0.0);
 		given *= left * left * left;
+#endif
 	} else if (part == IMAGE || part == KERB) {
 		vec2 from = at.xz - CAMERA_POSITION_WORLD.xz;
 		float here = max(dot(from, lies.xy), 0.1);
@@ -223,15 +238,19 @@ void fragment() {
 		float up = shape.w * (lies.z - here) / here - shape.z;
 		float near = 1.0 - smoothstep(12.0, 45.0, here);
 		// In water it has its own shape, and trembles where drops fall.
-		float water = stands_at(wide, 0.0);
-		float ripple = water * air_now.x * sin(at.x * 23.0 + at.z * 19.0 + TIME * 11.0) * 0.12;
+		// (Its shore is a slope: of what lies near you one would see a hard edge otherwise.)
+		float close = 1.0 - smoothstep(5.0, 16.0, lies.z);
+		float water = mix(stands_at(wide, 0.0), 0.5 * (stands_at(wide, 0.07) + stands_at(wide, -0.09)), close);
+		float ripple = water * air_now.x * sin(at.x * 23.0 + at.z * 19.0 + fine * 14.0 + TIME * 11.0) * 0.08;
 		beside = abs(abs(beside + (fine * 0.9 * (1.0 - water) + ripple) * (0.3 + 0.02 * lies.z)) - lies.w);
 		vec2 past = max(vec2(beside, abs(up)) - shape.xy, 0.0);
-		float clear_cut = (1.0 - smoothstep(0.0, 0.15 + 0.01 * lies.z, past.x)) * (1.0 - smoothstep(0.0, 0.5 + 0.03 * lies.z, past.y));
+		float clear_cut = (1.0 - smoothstep(0.0, 0.15 + 0.01 * lies.z + 0.12 * close, past.x)) * (1.0 - smoothstep(0.0, 0.5 + 0.03 * lies.z, past.y));
 		float drawn_out = bump(past.x / (0.13 + 0.012 * lies.z)) * bump(past.y / soft);
 		drawn_out *= mix(1.0, clamp(0.45 + fine * 3.4, 0.0, 1.9), near) * wet_at(clamp(wide * 1.1 + 0.5, 0.0, 1.0));
 		float flat_on = 1.0 - shape.w / length(vec2(shape.w, here));
-		given *= panes * mix(drawn_out * 0.5, clear_cut * 0.8 + drawn_out * 0.12, water) * (0.05 + 0.95 * flat_on * flat_on * flat_on);
+		// (At the foot of what it hangs on it begins little by little.)
+		given *= smoothstep(0.0, clamp(shape.z * 0.8, 0.05, 0.6), up + shape.z);
+		given *= panes * mix(drawn_out * 0.5, clear_cut * mix(0.8, 0.5, close) + drawn_out * 0.12, water) * (0.05 + 0.95 * flat_on * flat_on * flat_on);
 	} else if (part == SHAFT) {
 		float round_it = 1.0 - at.x * at.x;
 		given *= round_it * round_it * (1.0 - at.y) * (1.0 - at.y);
