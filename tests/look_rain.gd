@@ -25,10 +25,9 @@ func run(look: Node) -> void:
 
 ## [picture, hour, weather, how wet the ground is].
 func _down_a_street() -> void:
-	var plan: RefCounted = _main.city.plan
-	var a: Vector2 = plan.node(Vector2i(-2, 3))
-	var b: Vector2 = plan.node(Vector2i(-2, 0))
-	var dir := (b - a).normalized()
+	var street := _busiest()
+	var a: Vector2 = street[0]
+	var dir: Vector2 = street[1]
 	var at := func(along: float, across: float, up: float) -> Vector3:
 		var p := a + dir * along + Vector2(-dir.y, dir.x) * across
 		return Vector3(p.x, up, p.y)
@@ -49,9 +48,41 @@ func _down_a_street() -> void:
 	_cars.clear()
 
 
+## Of the streets that are long enough the one with the most shops along it, those with neon
+## counted twice: [where it leaves its first corner, its way].
+func _busiest() -> Array:
+	var plan: RefCounted = _main.city.plan
+	var most := -1
+	var out := []
+	var where := []
+	for one: Array in plan.streets():
+		var from: Vector2i = one[0]
+		var to: Vector2i = from + (Vector2i(0, 1) if one[1] else Vector2i(1, 0))
+		var a: Vector2 = plan.node(from)
+		var b: Vector2 = plan.node(to)
+		if a.distance_to(b) < 60.0 or plan.width(from, one[1]) > 16.0:
+			continue
+		var shops := 0
+		for block: Dictionary in _main.city.lots.by_number:
+			if plan.middle(block["at"]).distance_to((a + b) * 0.5) > 120.0:
+				continue
+			for lot: Dictionary in block["lots"]:
+				var at: Vector3 = lot["at"].origin
+				var here := Vector2(at.x, at.z)
+				if lot["kind"] in ["shop", "hotel", "club"] and here.distance_to(Geometry2D.get_closest_point_to_segment(here, a, b)) < 14.0:
+					var style: Dictionary = _main.city.lots.style_of(block["district"])
+					shops += 1 if style.get("neon_colors", []).is_empty() else 2
+		if shops > most:
+			most = shops
+			where = one
+			out = [a + (b - a).normalized() * plan.mouth(from, to), (b - a).normalized()]
+	print("BUSIEST %s with %d" % [where, most])
+	return out
+
+
 func _shot(called: String, from: Vector3, to: Vector3, fov: float, timed := false) -> void:
 	await _look._shot("rain_" + called, from, to, fov)
-	if timed and OS.get_cmdline_user_args().has("--time"):
+	if timed and _look._only in ["", "rain", "rain_street"] and OS.get_cmdline_user_args().has("--time"):
 		await _time(called)
 
 
@@ -62,6 +93,7 @@ func _stand_cars(at: Callable, yaw: float) -> void:
 		var car: Node3D = _main.spawn_vehicle(one[0], at.call(one[2], one[3], 0.05), yaw + one[4], "taken:rain%d" % _cars.size(), one[1])
 		car.set_physics_process(false)
 		car.lights.braking = one[5]
+		car.lights.set_process(true)
 		if "lit" in car.lights:
 			car.lights.lit = true
 		_cars.append(car)
@@ -102,6 +134,7 @@ func _out_of_town() -> void:
 	var car: Node3D = _main.spawn_vehicle("base.sedan", points[k] + right * 1.8 + Vector3.UP * 0.1, atan2(-way.x, -way.z), "taken:rain_out", "silver")
 	car.set_physics_process(false)
 	car.lights.beam = true
+	car.lights.set_process(true)
 	if "lit" in car.lights:
 		car.lights.lit = true
 	for one: Array in [["country_night", "clear", 0.0], ["country_rain", "rain", 1.0]]:

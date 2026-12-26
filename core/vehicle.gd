@@ -790,6 +790,7 @@ func _step(delta: float) -> void:
 		lights.reversing = speed < -0.3
 		lights.signal_dir = (-1 if turn > 0.0 else 1) if driver != null and absf(turn) > 0.3 and absf(speed) > 1.0 else 0
 		lights.beam = driver != null
+		lights.lit = lights.beam or crewed
 
 	# Steering only bites when moving, and flips when reversing (like a real car).
 	var asked := turn * steering * clampf(absf(speed) / 4.0, 0.0, 1.0) * signf(speed)

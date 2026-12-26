@@ -1,6 +1,11 @@
 // The room behind a window, worked out from where you look: no texture reads, no triangles.
 // `place`, `n` and `look` (from the eye) in the thing's own axes; `lamp`: what hangs in the
-// middle of the room shines with, on by `night` (0 to 1).
+// middle of the room shines with, on by `night` (0 to 1). Over a shop people live, who go to bed.
+
+#ifndef THE_HOUR
+#define THE_HOUR
+global uniform float city_late;  // 0 through the evening, 1 in the small hours, when nearly everyone sleeps (core/day_night.gd)
+#endif
 
 vec4 room_dice(vec3 p) {
 	vec4 q = fract(p.xyzx * vec4(0.1031, 0.1030, 0.0973, 0.1099));
@@ -42,5 +47,8 @@ vec3 room_behind(vec3 place, vec3 n, vec3 look, vec3 lamp, float night) {
 		seen = mix(vec3(0.75, 0.7, 0.6), vec3(0.6, 0.35, 0.28), luck.x) * (0.8 + 0.2 * sin(from.x * 40.0));
 	}
 	vec3 bulb = lamp * (0.7 + luck.x * 0.6);
+	if (cell.y > 0.0) {
+		bulb *= step(fract(luck.x * 7.0 + luck.y * 3.0), 0.8 - 0.65 * city_late);
+	}
 	return seen * (0.2 * (1.0 - night) + 0.004 + bulb * night * (curtain ? 1.3 : 2.6));
 }

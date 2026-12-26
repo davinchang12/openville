@@ -68,6 +68,9 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	if not Materials.high_quality:
 		_main.systems["up_close"].pick_vehicle()
 	await _wait(4)
+	var lamps: Node = _main.weather.get_node_or_null("NightLights") if _main.weather else null
+	if lamps:
+		lamps.settle()
 	await _drawn(shot_name)
 	# The same view without the city's own meshes: the difference is what the city costs.
 	var city := _main.get_node_or_null("City") as Node3D

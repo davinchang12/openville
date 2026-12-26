@@ -18,6 +18,9 @@ uniform float branches = 0.0;
 uniform float ground = 0.0;  // how high it is (m)
 uniform float dry = 0.0;  // no rain nearer than this (m)
 
+uniform vec4 beam_at[3];  // the headlamps nearest you: where they are, and how strong (0: none)
+uniform vec3 beam_to[3];  // and which way they look
+
 varying flat float kind;
 varying flat float own;
 varying vec3 shade;
@@ -32,6 +35,19 @@ vec2 dice(vec2 p) {
 // Round the eye, whichever box of them that is.
 vec3 near_you(vec3 at, vec3 eye, vec3 size) {
 	return eye + mod(at - eye + size * 0.5, size) - size * 0.5;
+}
+
+// What the headlamps nearest you throw on a drop there. (It shines most against the light.)
+vec3 beams_on(vec3 at, vec3 eye) {
+	float lit = 0.0;
+	for (int k = 0; k < 3; k++) {
+		vec3 off = at - beam_at[k].xyz;
+		float along = dot(off, beam_to[k]);
+		float aside = length(off - beam_to[k] * along);
+		float against = 0.6 + 1.4 * max(dot(normalize(eye - at), beam_to[k]), 0.0);
+		lit += beam_at[k].w * step(0.3, along) * smoothstep(0.7 + along * 0.42, 0.0, aside) * against / (1.0 + along * along * 0.012);
+	}
+	return vec3(1.0, 0.92, 0.76) * lit;
 }
 
 void vertex() {
@@ -106,7 +122,10 @@ void vertex() {
 	}
 	shade = sky_low;
 	if (city_night > 0.02 && lamps_reach > 0.0) {
-		shade += lamps_about(at) * city_night * lamps_reach * 0.9;
+		shade += lamps_about(at) * city_night * lamps_reach * 1.5;
+	}
+	if (kind < 1.5 && thin > 0.0) {
+		shade += beams_on(at, eye) * 0.9;
 	}
 	VERTEX = at + corner;
 }
@@ -116,7 +135,7 @@ void fragment() {
 	float there = thin;
 	if (kind < 0.5) {
 		color = color * 1.1 + 0.01;
-		there *= (1.0 - abs(UV.x)) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.7, UV.y) * 0.42;
+		there *= (1.0 - abs(UV.x)) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.7, UV.y) * 0.55;
 	} else if (kind < 1.5) {
 		// (A ring going out over the wet ground.)
 		float off = abs(length(vec2(UV.x, UV.y * 2.0 - 1.0)) - 0.75);

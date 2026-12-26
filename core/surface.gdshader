@@ -141,8 +141,8 @@ void fragment() {
 	if (slab > 0.0 && flat_face && city_wet > 0.02) {
 		// Paving is darker in the rain and dries in patches. In its hollows stands the sky.
 		float wet = wet_at(clamp(wide * 1.6 + 0.5, 0.0, 1.0));
-		float puddle = smoothstep(0.0, 0.22, -wide - mix(0.36, 0.1, city_wet)) * step(0.0, facing.y);
-		color *= 1.0 - wet * 0.3 - puddle * 0.2;
+		float puddle = stands_at(wide, -0.05) * step(0.0, facing.y);
+		color *= 1.0 - wet * 0.4 - puddle * 0.15;
 		ROUGHNESS = mix(mix(rough, 0.4, wet), 0.05, puddle);
 		SPECULAR = mix(0.3, 0.9, puddle);
 #ifndef HIGH

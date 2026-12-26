@@ -72,10 +72,11 @@ func _glow(t: Node) -> void:
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three
 ## for each map, six with relief). At night one of them is the street lamps' light, one
 ## of the sea's is for each point of its net, and only you are ever DRESSED piece by piece. The road has three,
-## and on a wet night what a city street mirrors (one line here, read at five places). Of the four of
+## and while it is wet the hollows water stands in; what it mirrors of the lamps takes two more where that
+## is, and nothing elsewhere. Of the four of
 ## what has leaves a pixel takes one, if it is of a spray, or two, and the lamps' light. Of the four of a car a pixel takes three: on its plate the signs, elsewhere what a lamp shines with.
 func _reads(t: Node) -> void:
-	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 2], ["track", 2], ["window", 0], ["car_paint", 4], ["person", 1], ["water", 5], ["sky", 3]]:
+	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 2], ["track", 2], ["night_lights", 2], ["window", 0], ["car_paint", 4], ["person", 1], ["water", 5], ["sky", 3]]:
 		var code := ""
 		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
 			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"

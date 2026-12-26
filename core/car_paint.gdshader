@@ -66,6 +66,14 @@ void fragment() {
 	bool lamp = finish.r > 0.12 && finish.r < 0.37;
 	vec3 color = max(COLOR.rgb, vec3(0.0));  // (at the rim of a face it is guessed from beyond it)
 	NORMAL = sound(NORMAL, VIEW);
+	if (air_now.x > 0.05 && fwidth(place.x) + fwidth(place.z) < 0.03) {
+		// Rain strikes the roof and the bonnet: small rings run over what they mirror.
+		float top = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+		if (top > 0.5) {
+			vec2 struck = rings_at(place.xz * 2.2) * 0.3;
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(struck.x, 0.0, struck.y, 0.0)).xyz);
+		}
+	}
 	vec3 way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	float edge = glance(NORMAL, VIEW);
 	vec3 shine = glow * (0.3 + max(city_night, air_now.w * 0.7) * 4.0);  // (on in the rain and in fog too)
@@ -83,8 +91,8 @@ void fragment() {
 		color *= 0.75 + 0.3 * bowl;
 		shine = shine * (0.75 + 0.4 * bowl) + mirrored(way, 0.0) * (0.07 + 0.8 * edge);
 	} else {
-		// Dust off the road, up to the sills.
-		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), smoothstep(0.12, 0.62, place.y));
+		// Dust off the road, up to the sills; washed off in the wet, and all of it a little deeper.
+		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), max(smoothstep(0.12, 0.62, place.y), city_wet * 0.8)) * (1.0 - 0.14 * city_wet);
 		if (finish.a > 0.9) {
 			color *= plate(place.xz, UV.y, fwidth(place.x));
 		} else if (finish.a > 0.5) {

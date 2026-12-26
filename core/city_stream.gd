@@ -154,9 +154,13 @@ func setup(p_lots: CityLots) -> void:
 		_middles.append(middle)
 		_halves.append(half)
 		for lamp: Array in b["lamps"]:
-			Materials.add_lamp(lamp[0] + lamp[1] * 1.6)
+			Materials.add_lamp(lamp[0] + lamp[1] * 1.6 + Vector3(0, 6.5, 0), lamp[0].y + 6.5)
 		for lot: Dictionary in b["lots"]:
-			light_the_street(lot, lots.style_of(b["district"]))
+			light_the_street(lot, lots.style_of(b["district"]), plan.walk)
+		var signals := CityBlock.signals(plan, b["at"])
+		for k: int in signals:
+			var head: Transform3D = signals[k]
+			Materials.add_shine(head * CityBlock.SIGNAL_AT, Color(1, 1, 1, 0.9), Vector2(0.12, 0.12), -head.basis.z, head.origin.y + CityBlock.SIGNAL_AT.y, 0.6, Materials.ALONG_X if k % 2 == 1 else Materials.ALONG_Z)
 	for x in range(plan.first.x, plan.first.x + plan.across + 1):
 		for z in range(plan.first.y, plan.first.y + plan.down + 1):
 			if plan.next_to(Vector2i(x, z)).size() > 2:  # (the lamps round a crossing light all of it)
@@ -172,31 +176,36 @@ func setup(p_lots: CityLots) -> void:
 
 ## What a building throws on the street at night, and what a wet one mirrors of it: its shop
 ## windows warm on the pavement, its neon in color out over the asphalt. style: the "buildings" of
-## its district.
-static func light_the_street(lot: Dictionary, style: Dictionary) -> void:
+## its district; walk: how wide the pavement is.
+static func light_the_street(lot: Dictionary, style: Dictionary, walk := 3.0) -> void:
 	var at: Transform3D = lot["at"]
 	var wide: float = lot["w"]
+	var shines := func(where: Vector3, color: Color, size: Vector2, whose := 0.0) -> void:
+		Materials.add_shine(at * where, color, size, -at.basis.z, at.origin.y + where.y, walk, whose)
 	match String(lot["kind"]):
 		"shop", "hall":
 			if lot.get("lived_in", "") != "":
 				return
 			var one: Color = SHOPLIGHT[int(lot["own"]) % SHOPLIGHT.size()]
 			Materials.add_glow(at * Vector3(0, 0, -1.6), one, 4.0 + wide * 0.45)
-			Materials.add_shine(at * Vector3(wide * 0.2, 0, -0.6), Color(one, 0.6), 2.6)
+			shines.call(Vector3(0, 1.45, -0.1), Color(one, 0.4), Vector2(wide * 0.36, 0.95), 1.0)
 			var neon := Shophouse.neon_of(style, at.origin)
 			if neon.a > 0.0:
-				Materials.add_shine(at * Vector3(-wide * 0.25, 0, -1.2), neon, 2.8)
+				shines.call(Vector3(0, 3.3, -1.1), Color(neon, 1.1), Vector2(wide * 0.38, 0.25))
 				if int(lot["own"]) % 5 < 3:
 					Materials.add_glow(at * Vector3(0, 0, -6.0), Color(neon, 0.8), 7.5)
 		"hotel", "club":
 			var neon: Color = Buildings.NEON[int(lot["own"]) % Buildings.NEON.size()]
 			for k: float in [-0.3, 0.3]:
 				Materials.add_glow(at * Vector3(wide * k, 0, -4.2), neon, 10.0)
-			for k: float in [-0.36, 0.0, 0.36]:
-				Materials.add_shine(at * Vector3(wide * k, 0, -1.2), neon, 3.4)
+			if String(lot["kind"]) == "hotel":
+				shines.call(Vector3(0, 4.05, -1.3), Color(neon, 1.2), Vector2(wide * 0.42, 0.5))
+			else:
+				shines.call(Vector3(0, 5.0, -0.5), Color(neon, 1.2), Vector2(minf(wide - 3.0, 9.0) * 0.5, 1.05))
+				shines.call(Vector3(0, 1.5, -0.1), Color(neon, 0.6), Vector2(1.5, 1.3))
 		"office", "skyscraper", "showroom":
 			Materials.add_glow(at * Vector3(0, 0, -2.0), Color(0.62, 0.72, 0.85, 0.7), minf(5.0 + wide * 0.3, 11.0))
-			Materials.add_shine(at * Vector3(0, 0, -0.6), Color(0.62, 0.72, 0.85, 0.7), 3.4)
+			shines.call(Vector3(0, 1.9, -0.1), Color(0.62, 0.72, 0.85, 0.4), Vector2(wide * 0.4, 1.4))
 
 
 ## The first picture: what is right in front of whoever starts at a place, in so many
