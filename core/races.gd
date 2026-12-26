@@ -328,7 +328,7 @@ func begin(id: String, hosted := false) -> bool:
 		return false
 	world.systems["missions"].card.blink()
 	# (What they lent you last time goes back, even with you in it.)
-	var own := _yours_will_do(race) and not world.player.vehicle in _lent
+	var own: bool = _yours_will_do(race) and not world.player.vehicle in _lent
 	_clear()
 	_hosted = hosted
 	def = race

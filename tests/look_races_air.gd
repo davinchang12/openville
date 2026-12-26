@@ -75,7 +75,7 @@ func _jump_to(craft: Node3D, metres: float) -> void:
 	_races.passed = rings.filter(func(gate: float) -> bool: return gate < metres).size()
 	_races._was = craft.global_position
 	_races._stand_gates()
-	for k in _races.rivals.size():
+	for k: int in _races.rivals.size():
 		var one: Node3D = _races.rivals[k]
 		var there := metres + 22.0 + 20.0 * k
 		one.hand.along = there

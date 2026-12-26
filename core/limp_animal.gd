@@ -29,7 +29,7 @@ const STAYS_BENT := Vector2(0.15, -0.08)
 ## (A gallop goes further than a dead leg does: it is let in over so long, s.)
 const EASES := 0.35
 ## How far the neck bends any way, and the head on it (radians).
-const NECK_BENDS := 1.5
+const NECK_BENDS := 1.2
 const HEAD_NODS := 0.6
 ## How much of what is off in the shape of the trunk is put right each time.
 const STIFF := 0.35
