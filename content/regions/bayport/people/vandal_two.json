@@ -1,7 +1,7 @@
 {
 	"id": "bayport.vandal_two",
 	"name": {"en": "Another bored kid", "id": "Anak iseng satunya"},
-	"look": {"shirt": "wall_sky", "pants": "denim", "skin": "skin_dark"},
+	"look": {"shirt": "wall_sky", "pants": "denim", "skin": "skin_dark", "build": {"size": 0.91, "weight": -0.5, "age": 0.0, "top": "boxy", "legs": "shorts", "hat": "ball_cap", "cloth": "red", "beard": 0.0, "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

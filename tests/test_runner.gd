@@ -2366,7 +2366,7 @@ func _run() -> void:
 	var ck_still: Array = []
 	for i in 3:
 		ck_who._body.settle()
-		ck_still.append(absf(ck_who._body.foot(0).origin.z - ck_who._body.foot(1).origin.z) < 0.03)
+		ck_still.append(absf(ck_who._body.foot(0).origin.y - ck_who._body.foot(1).origin.y) < 0.005)  # (both flat on the ground, one of them ahead in some ways to stand)
 	ck_who.struck(Vector3(0, 0, 14), player)
 	ck_still.append(ck_who.state)
 	ck_who._airborne = false

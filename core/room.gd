@@ -415,6 +415,7 @@ func _let(through: bool) -> void:
 
 func _look_of(who: Dictionary) -> Dictionary:
 	var look := {"shirt": SHIRTS[_dice.randi() % SHIRTS.size()], "pants": ["denim", "dark", "navy", "olive"][_dice.randi() % 4], "skin": SKINS[_dice.randi() % SKINS.size()]}
+	look.merge({"who": hash([id, _dice.state]) % 99991 + 1, "wardrobe": String(def.get("wardrobe", "street"))})
 	return look.merged(who.get("look", {}), true)
 
 

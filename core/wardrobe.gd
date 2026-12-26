@@ -1,0 +1,158 @@
+extends RefCounted
+## Who somebody is to look at when no file says: how they are built, their hair, and what they
+## would wear where they are met, in this weather. All of it follows from a few numbers of
+## their own, so the same person looks the same wherever they are met.
+##
+## What comes out is a Dictionary that core/body_mesh.gd (`of`, `skin`) and core/humanoid.gd
+## (its colours) read:
+##   "woman", "weight", "broad" (-1 to 1), "size", "age" (0 to 1), "skull" (Vector2), "figure"
+##   "legs", "top", "head", "hat", "glasses", "dark", "belt", "sandals", "face"
+##   "beard" (how dense), "clipped", "style" (see `looks` in core/person.gdshader)
+##   "colors" {the name of a colour in the shader: Color}
+
+const Body := preload("res://core/body_mesh.gd")
+
+const HAIR_COLORS := [Color("1a1410"), Color("241a14"), Color("3a2619"), Color("5a3a22"), Color("15110f"), Color("6b3a1f"), Color("8a6238"), Color("a9a49c")]
+const SHOE_COLORS := [Color("d8d5cd"), Color("1c1c1f"), Color("5a4030"), Color("3a4658"), Color("b8b2a6"), Color("7a2a26")]
+## What goes with a shirt: the colour of a stripe, a print or a check on it, or what is under it.
+const BESIDE := [Color("e6e0d2"), Color("22242b"), Color("c9552f"), Color("2f5d73"), Color("d8a93f"), Color("6f7f5a")]
+const LOUD := [Color("e8601c"), Color("c4d62e")]
+
+## Whether a woman -> how they have their hair. (The grey have less of a choice: OLD.)
+const HAIR := {
+	false: ["short", "crop", "textured", "swept", "curls", "short", "slick", "textured", "afro", "dreads", "knot", "shaved", "crop", "thin", "curls", "short"],
+	true: ["long", "bob", "tail", "bun", "waves", "curls", "pixie", "bangs", "plait", "ringlets", "braids", "long", "afro", "tail", "waves", "bob"]}
+const OLD := {false: ["thin", "short", "shaved", "slick", "thin", "swept"], true: ["bob", "bun", "pixie", "curls", "bun"]}
+## Hair that covers the ears and the neck.
+const LONG := ["bob", "long", "waves", "bangs", "ringlets", "braids", "dreads"]
+
+## Where they are met -> what they have on, men and women: tops, then legs. What is there twice
+## is seen twice as often. WARM is instead of the first when it is cold or wet, or late.
+const WEARS := {
+	"street": {
+		false: [["tee", "printed", "boxy", "raglan", "polo", "shirt", "rolled", "open_shirt", "striped", "tank", "plaid", "hoodie", "denim_jacket"], ["trousers", "slim", "wide", "cargo", "shorts", "trousers"]],
+		true: [["fitted", "tank", "boxy", "blouse", "striped", "dress", "sun_dress", "printed", "open_shirt", "denim_jacket", "long_tee", "tee"], ["slim", "wide", "skirt", "trousers", "shorts", "leggings"]]},
+	"office": {
+		false: [["smart", "blazer", "rolled", "smart", "polo", "blazer", "long_shirt"], ["trousers", "slim", "trousers"]],
+		true: [["blouse", "blazer", "dress", "blouse", "fitted", "sweater"], ["slim", "skirt", "wide", "trousers"]]},
+	"night": {
+		false: [["jacket", "printed", "open_shirt", "palm", "tee", "denim_jacket", "rolled", "boxy", "blazer"], ["slim", "trousers", "slim", "wide"]],
+		true: [["sun_dress", "tank", "dress", "jacket", "fitted", "blouse", "denim_jacket"], ["skirt", "slim", "leggings", "wide", "skirt"]]},
+	"beach": {
+		false: [["palm", "tank", "tee", "open_shirt", "printed", "palm", "striped", "polo"], ["shorts", "shorts", "shorts", "cargo", "wide"]],
+		true: [["sun_dress", "tank", "fitted", "open_shirt", "sun_dress", "striped"], ["shorts", "skirt", "shorts", "wide"]]},
+	"swim": {
+		false: [["bare", "bare", "tank", "bare", "palm"], ["shorts"]],
+		true: [["tank", "sun_dress", "fitted", "tank"], ["shorts", "shorts", "skirt"]]},
+	"work": {
+		false: [["work_vest", "tee", "plaid", "rolled", "long_tee", "hoodie", "work_vest", "denim_jacket"], ["cargo", "trousers", "cargo", "trousers"]],
+		true: [["work_vest", "tee", "plaid", "long_tee", "hoodie", "denim_jacket"], ["cargo", "trousers", "slim"]]},
+	"home": {
+		false: [["tee", "polo", "plaid", "sweater", "raglan", "shirt", "hoodie", "striped", "tank"], ["trousers", "shorts", "wide", "cargo"]],
+		true: [["tee", "blouse", "dress", "sweater", "striped", "long_tee", "tank", "sun_dress"], ["slim", "trousers", "leggings", "skirt", "wide"]]},
+}
+const WARM := {false: ["hoodie", "jacket", "denim_jacket", "sweater", "plaid", "long_tee", "blazer", "hoodie"], true: ["hoodie", "denim_jacket", "sweater", "jacket", "long_tee", "blazer", "open_shirt"]}
+## How dark it is in the evening before somebody dresses for it (the hour, from and to).
+const LATE := [20.0, 6.0]
+const HATS := {"street": ["", "", "", "", "ball_cap", "", "beanie"], "beach": ["bucket", "", "brim", "ball_cap", ""], "work": ["ball_cap", "", "beanie", ""], "home": ["", "", "", "ball_cap", ""]}
+const GLASSES := {"street": ["", "", "round", "", "square", "", "", "shades", ""], "office": ["", "square", "", "round", ""], "beach": ["shades", "", "shades", "", ""]}
+
+## How the top of a service's uniform is made, by its color: a medic's scrubs, with hair and no
+## cap, and a firefighter's coat. Any other is an officer's.
+const SERVES := {"wall_white": "scrubs", "mustard": "coat"}
+
+
+## who: the Humanoid; its `_own` are the dice, its `build` what a file says of them.
+static func of(who: Node3D) -> Dictionary:
+	var build: Dictionary = who.build
+	var uniform: bool = who.cap != ""
+	var woman: bool = build.get("woman", who.hijab or who._own(1, 100) < (30 if uniform else 48))
+	var weight: float = build.get("weight", who._own(2, 9) / 4.0 - 1.0)
+	var age: float = build.get("age", pow(who._own(18, 12) / 11.0, 1.6) if who._dressed.is_empty() else 0.25)
+	var out := {"woman": woman, "weight": weight, "age": age, "broad": build.get("broad", who._own(21, 9) / 4.0 - 1.0),
+		"size": build.get("size", (0.893 if woman else 0.950) + who._own(3, 12) * 0.0095 - 0.02 * maxf(0.0, age - 0.6)),
+		"skull": Vector2(who._own(22, 7) / 3.0 - 1.0, who._own(23, 7) / 3.0 - 1.0),
+		"face": build.get("face", who._own(20, 30))}
+	var heavy := maxf(0.0, weight)
+	out["figure"] = Vector4(heavy * (0.020 if woman else 0.034) * (0.6 + 0.6 * age) + 0.012 * age * (0.3 + heavy),
+			0.004 * float(out["broad"]) + (0.005 * who._own(24, 3) if woman else 0.0), (0.008 if woman else 0.002) * (0.6 + weight), 0.0)
+
+	var top := "tee"
+	var legs := "trousers"
+	var hat := ""
+	var shades := ""
+	var head: String = HAIR[woman][who._own(9, HAIR[woman].size())] if age < 0.7 else OLD[woman][who._own(9, OLD[woman].size())]
+	var where: String = "swim" if who.beach else who.wardrobe
+	if uniform:
+		top = SERVES.get(who.shirt, "uniform") if not who.helmet else "uniform_long"
+		out["belt"] = top == "uniform"
+		if top != "scrubs":
+			head = ["bun", "tail"][who._own(9, 2)] if woman else ["crop", "short"][who._own(9, 2)]
+			if who.helmet:
+				head = "crop"
+			else:
+				hat = "cap"
+	else:
+		var sets: Array = WEARS.get(where, WEARS["street"])[woman]
+		var tops: Array = WARM[woman] if who.warmly and where not in ["swim", "work"] else sets[0]
+		top = tops[who._own(6, tops.size())]
+		legs = sets[1][who._own(8, (sets[1] as Array).size())]
+		if who.warmly and legs in ["shorts", "skirt"]:
+			legs = "slim"
+		if who.hijab:
+			top = "tunic" if who._own(6, 5) < 3 else "long_shirt"
+			legs = "tunic" if top == "tunic" and who._own(8, 2) == 0 else "long_skirt" if who._own(8, 3) < 2 else "wide"
+		elif top == "dress" or top == "sun_dress":
+			legs = "skirt" if who._own(8, 3) < 2 else "long_skirt"
+		if age > 0.75 and legs in ["leggings", "shorts"] and where != "swim":
+			legs = "trousers"
+		var hats: Array = HATS.get(where, [""] if where != "swim" else HATS["beach"])
+		var panes: Array = GLASSES.get(where, GLASSES["street"] if where != "swim" else GLASSES["beach"])
+		if not who.hijab:
+			hat = hats[who._own(25, hats.size())]
+			if hat == "" and who.warmly and who._own(26, 5) == 0:
+				hat = "beanie"
+			if hat != "" and head in ["afro", "knot", "crest", "bun"]:
+				hat = ""
+		shades = panes[who._own(27, panes.size())]
+	if who.hijab:
+		head = "hijab"
+	for key: String in ["top", "legs", "head", "hat", "belt"]:
+		if build.has(key):
+			out[key] = build[key]
+	out.merge({"top": top, "legs": legs, "head": head, "hat": hat, "sandals": where in ["swim", "beach"] and who._own(28, 3) < 2,
+		"glasses": build.get("glasses", {"": "", "shades": "square"}.get(shades, shades)), "dark": build.get("dark", shades == "shades")})
+	head = out["head"]
+	top = out["top"]
+	var beard: float = 0.0 if woman else build.get("beard", [0.0, 0.0, 0.25, 0.95, 0.12, 0.0, 0.7][who._own(12, 7)])
+	out["beard"] = beard
+	out["clipped"] = 0.0 if head in LONG or head in ["hijab", "shaved", "thin", "afro"] else 0.45 if woman and not uniform else 1.0
+	out["style"] = Body.TOPS[top]["style"]
+
+	var shirt := Content.color(who.shirt)
+	var beside: Color = BESIDE[who._own(29, BESIDE.size())]
+	if absf(beside.get_luminance() - shirt.get_luminance()) < 0.16:
+		beside = BESIDE[0] if shirt.get_luminance() < 0.45 else BESIDE[1]
+	if out["style"] == 12:
+		beside = LOUD[who._own(29, 2)]
+	var bottom := Content.color(who.pants)
+	if out["legs"] == "tunic" or (out["legs"] in ["skirt", "long_skirt"] and top in ["dress", "sun_dress"]):
+		bottom = shirt if out["legs"] != "tunic" else bottom
+	elif not uniform and build.is_empty():
+		# (No two pairs of jeans have been washed as often.)
+		bottom = bottom.lightened([0.0, 0.10, 0.24, 0.0][who._own(30, 4)]) if bottom.get_luminance() < 0.4 else bottom.darkened([0.0, 0.12, 0.28][who._own(30, 3)])
+	var grey: bool = age > 0.72
+	out["colors"] = {"skin_color": Content.color(who.skin), "top_color": shirt, "bottom_color": bottom, "other_color": beside, "under_color": BESIDE[0] if shirt.get_luminance() < 0.6 else BESIDE[1],
+		"hair_color": HAIR_COLORS[-1] if grey else HAIR_COLORS[who._own(10, HAIR_COLORS.size() - 1)], "shoe_color": SHOE_COLORS[1 if uniform else who._own(11, SHOE_COLORS.size())],
+		"cloth_color": Content.color("hijab" if who.hijab else who.cap) if who.hijab or uniform else BESIDE[who._own(31, BESIDE.size())], "frame_color": Color(0.05, 0.05, 0.05)}
+	if build.has("hair_color"):
+		out["colors"]["hair_color"] = Color(String(build["hair_color"]))
+	for key: String in ["other", "under", "cloth", "shoe"]:
+		if build.has(key):
+			out["colors"][key + "_color"] = Content.color(build[key])
+	return out
+
+
+## Whether it is a day, or an hour, for something with sleeves.
+static func cool(hour: float, wet: bool) -> bool:
+	return wet or hour >= LATE[0] or hour < LATE[1]

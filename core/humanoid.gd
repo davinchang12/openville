@@ -3,13 +3,17 @@ extends Node3D
 ## own colours, so a person is one draw, and moved by looking up how a body stands, walks
 ## and runs (core/body_motion.gd). Faces -Z. Going from one pose to another takes a moment.
 ##
-## What they look like besides the clothes they are given (their build, hair, shoes, the
-## cut of the clothes) follows from those clothes and their skin: the same person looks
-## the same wherever they are met, and nobody's dice are asked.
+## What they look like besides the colours they are given (their build, hair, shoes, the cut
+## of the clothes: core/wardrobe.gd) follows from those colours, their skin and `who` they
+## are: the same person looks the same wherever they are met, and nobody's dice are asked.
+##
+## Whoever is close by has a finer mesh in place of the one from afar (`be_close`,
+## core/up_close.gd).
 
 const Body := preload("res://core/body_mesh.gd")
 const Motion := preload("res://core/body_motion.gd")
 const Screen := preload("res://core/screen.gd")
+const Wardrobe := preload("res://core/wardrobe.gd")
 
 var shirt := "blue"
 var pants := "denim"
@@ -17,8 +21,14 @@ var skin := "skin"
 var hair := "hair"
 var hijab := false
 ## How they are made, where a file says so and their clothes do not have to ("woman", "size",
-## "weight": content/regions/<region>/leads). What it does not name is as it would be.
+## "weight": content/regions/<region>/leads, or anything else core/wardrobe.gd has of them, for
+## someone with a name). What it does not name is as it would be.
 var build := {}
+## Which of all who are given the same colours they are. (0: as whoever has no number.)
+var who := 0
+## Where they are met (one of Wardrobe.WEARS), and whether it is a time for a jacket.
+var wardrobe := "street"
+var warmly := false
 ## A cap's colour (set before the body is built): they are in uniform. "" for none.
 var cap := ""
 ## Dressed for the beach: shorts and short sleeves (set before the body is built).
@@ -51,6 +61,9 @@ var heading := 0.0
 ## and turning have weight. For whoever has a speed of their own that changes: the player.
 var lean := Vector2.ZERO
 var twist := 0.0
+## Leans and turns of itself with how it goes, seen close by. (Not you: your weight is
+## core/player.gd's.)
+var weighs := true
 ## How fast the legs take up a new speed (m/s each second).
 var pick_up := PICK_UP
 ## Arms held forward, holding something in front of the chest.
@@ -125,18 +138,6 @@ const BROOM := {"parts": [
 	{"type": "rounded", "size": [0.29, 0.035, 0.12], "radius": 0.012, "offset": [0, 0, -1.35], "color": "mustard", "material": "plastic"}]}
 const HOLDING := [Vector3(0.21, 0.0, -0.10), Vector3(1.06, 0.0, 0.0)]
 
-## Whether a woman -> how they have their hair, one more often than the rest.
-const HAIR := {false: ["short", "crop", "swept", "curls", "short"], true: ["bob", "long", "tail", "bun", "long"]}
-
-## How the top of a service's uniform is made (person.gdshader's `looks`), by its color: a
-## medic's scrubs, with hair and no cap, and a firefighter's coat. Any other is an officer's.
-const MEDIC := 5
-const FIRE := 6
-const SERVES := {"wall_white": MEDIC, "mustard": FIRE}
-
-const HAIR_COLORS := [Color("1a1410"), Color("241a14"), Color("3a2619"), Color("5a3a22"), Color("15110f"), Color("77736e")]
-const SHOE_COLORS := [Color("d8d5cd"), Color("1c1c1f"), Color("5a4030"), Color("3a4658"), Color("b8b2a6")]
-
 ## What a face shows, as core/person.gdshader's `mood` has it: the corners of the mouth (up is
 ## positive), the inner ends of the brows (up), the lids (wider), the mouth open.
 const MOODS := {
@@ -190,6 +191,8 @@ var _pace := 0.0
 ## The gait of whoever keeps to a speed, and that speed.
 var _gait: Motion.Gait
 var _gait_for := 0.0
+## How they walk (one of Motion.MANNERS).
+var _manner := Motion.ANYHOW
 ## How they stand.
 var _stand: Motion.Gait
 var _way := Motion.LOOSE
@@ -198,6 +201,7 @@ var _every := 1
 var _frame := 0
 var _since := 0.0
 var _posed_in := -1  # picture
+var _moved_in := -9  # the last one in which somebody moved them
 var _look := 0.0
 ## Going from one pose to another: how far (1: there), out of what, into what.
 var _blend := 1.0
@@ -243,22 +247,17 @@ var _head_is := Quaternion.IDENTITY
 
 ## What colour everything about them is.
 var _paint: ShaderMaterial
-## How they look by who they are, and what `dress` has put over that.
+## How they look by who they are, what `dress` has put over that, and the two together.
 var _by_nature := {}
 var _dressed := {}
-
-
-## What people here wear, whoever comes along: [woman, legs, sleeves, uniform, head], as Body.of
-## has them.
-static func outfits() -> Array[Array]:
-	var out: Array[Array] = [[true, "trousers", "long", false, "hijab"], [true, "long_skirt", "long", false, "hijab"]]
-	for woman: bool in HAIR:
-		out.append([woman, "trousers", "short", true, "cap"])
-		for legs: String in ["trousers", "skirt", "shorts"] if woman else ["trousers", "shorts"]:
-			for sleeves: String in ["short", "long"]:
-				for head: String in HAIR[woman].slice(0, 4):
-					out.append([woman, legs, sleeves, false, head])
-	return out
+var _how := {}
+## Whether they are drawn as somebody close by, and what is still being made of that.
+var _close := false
+var _nearer: Body.Near
+## Which way they faced and how fast they went a moment ago, and the push of a start or a stop.
+var _faced := NAN
+var _went := 0.0
+var _push := 0.0
 
 
 func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := false) -> void:
@@ -266,6 +265,15 @@ func configure(p_shirt: String, p_pants: String, p_skin: String, p_hijab := fals
 	pants = p_pants
 	skin = p_skin
 	hijab = p_hijab
+
+
+## The rest of what is known of how somebody looks, beside their colours: which one they are
+## ("who"), where they are met ("wardrobe", "warmly") and how a file has them ("build").
+func take_look(look: Dictionary) -> void:
+	who = int(look.get("who", 0))
+	wardrobe = String(look.get("wardrobe", "street"))
+	warmly = bool(look.get("warmly", false))
+	build = look.get("build", {})
 
 
 ## Changes the shirt colour of a built humanoid (new clothes).
@@ -276,49 +284,110 @@ func set_shirt(color_name: String) -> void:
 
 
 ## Dressed piece by piece, and with other hair than their own: whoever chooses what they wear
-## (you, core/clothes.gd). Whatever is not named stays as it follows from who they are.
-##   "legs", "sleeves", "head": as Body.of has them, "more": its hat and glasses
-##   "style", "beard", "clipped": see `looks` in core/person.gdshader
-##   "colors": {a uniform's name: Color}, "pattern": a print, "inked": Vector4, "motifs": the
-##   sheet of tattoos
+## (you, core/clothes.gd). Whatever is not named stays as it follows from who they are. All that
+## core/wardrobe.gd has, and "pattern": a print, "inked": Vector4, "motifs": the sheet of
+## tattoos.
 func dress(how: Dictionary) -> void:
 	_dressed = how
 	if _pelvis:
-		_make_face()
-		_put_on(_by_nature.merged(how, true))
+		_put_on()
 
 
-func _put_on(how: Dictionary) -> void:
-	var in_skirt: bool = how["legs"] in ["skirt", "long_skirt"]
-	if in_skirt and _pelvis.get_bone_count() < Body.ALL:
+func _put_on() -> void:
+	_how = _by_nature.merged(_dressed, true)
+	_how["colors"] = (_by_nature["colors"] as Dictionary).merged(_dressed.get("colors", {}), true)
+	var woman: bool = _how["woman"]
+	var hangs := Body.hangs(_how["legs"])
+	if hangs and _pelvis.get_bone_count() < Body.ALL:
 		for bone in range(Body.BARE, Body.ALL):
-			_add_bone(bone, Body.joints(how["woman"]), 0.0)
-	_skirt = in_skirt
+			_add_bone(bone, Body.joints(woman), 0.0)
+	_skirt = hangs
 	for bone in range(Body.BARE, _pelvis.get_bone_count()):
 		_pelvis.set_bone_pose_scale(bone, Vector3(1.0, 1.0, _lap_to))
-	_mesh.mesh = Body.of(how["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
-	_mesh.skin = Body.skin(how["woman"], how["weight"], _pelvis.get_bone_count())
-	if not _paint.has_meta(&"dressed"):
-		var plain := _paint
+	_nearer = null
+	_show_mesh()
+	_mesh.skin = Body.skin(woman, _how["weight"], _pelvis.get_bone_count(), _how["broad"], _how["skull"])
+	if _paint == null:
+		if _dressed.is_empty():
+			_paint = ShaderMaterial.new()
+			_paint.shader = preload("res://core/person.gdshader")
+		else:
+			_paint = Materials.dressed_material()
+			_paint.set_meta(&"dressed", true)
+		_mesh.material_override = _paint
+	elif not _dressed.is_empty() and not _paint.has_meta(&"dressed"):
 		_paint = Materials.dressed_material()
 		_paint.set_meta(&"dressed", true)
-		for color: StringName in [&"skin_color", &"top_color", &"bottom_color", &"hair_color", &"shoe_color", &"cloth_color", &"features", &"mood", &"eyes"]:
-			_paint.set_shader_parameter(color, plain.get_shader_parameter(color))
 		_mesh.material_override = _paint
-	_paint.set_shader_parameter(&"looks", Vector4(how["style"], how["beard"], 1.0 if how["woman"] else 0.25, how["clipped"]))
-	_paint.set_shader_parameter(&"hairline", 0.0 if how["head"] == "shaved" else 1.0)
-	_paint.set_shader_parameter(&"pattern", float(how.get("pattern", 0)))
-	_paint.set_shader_parameter(&"inked", how.get("inked", Vector4.ZERO))
-	_paint.set_shader_parameter(&"motifs", how.get("motifs"))
-	for color: String in how.get("colors", {}):
-		_paint.set_shader_parameter(color, how["colors"][color])
+	var top: Dictionary = Body.TOPS[_how["top"]]
+	var bald: bool = _how["head"] in ["shaved", "thin", "hijab"]
+	_paint.set_shader_parameter(&"looks", Vector4(_how["style"], _how["beard"], 1.0 if woman else 0.25, _how["clipped"]))
+	_paint.set_shader_parameter(&"hairline", 0.0 if bald else 1.0)
+	_paint.set_shader_parameter(&"figure", _how["figure"])
+	_paint.set_shader_parameter(&"cut", Vector4(top["hem"], Body.SLEEVES[top["sleeves"]][0][0], 0.085 if top["collar"] == "" and top["style"] == 0 and _how["head"] != "hijab" else 0.0, 1.0 if top.get("open", false) else 0.0))
+	var colors: Dictionary = _how["colors"]
+	for color: String in colors:
+		if color != "frame_color" or not _dressed.is_empty():
+			_paint.set_shader_parameter(color, colors[color])
+	if not _dressed.is_empty():
+		_paint.set_shader_parameter(&"pattern", float(_dressed.get("pattern", 0)))
+		_paint.set_shader_parameter(&"inked", _dressed.get("inked", Vector4.ZERO))
+		_paint.set_shader_parameter(&"motifs", _dressed.get("motifs"))
+	_shown.x = 9.0  # (told again: it may be another material)
+	_eyes.x = 9.0
+	_make_face()
 
 
 ## The mesh of somebody who will be needed (their `build` and what `dress` takes), made now
 ## and kept: it is a lot of work for the middle of a game.
 static func make_ready(p_build: Dictionary, how: Dictionary) -> void:
 	if p_build.has("woman"):
-		Body.of(p_build["woman"], how["legs"], how["sleeves"], false, how["head"], how.get("more", {}))
+		var all := how.merged(p_build)
+		Body.of(all)
+		Body.near(all)
+
+
+# --- Close by ------------------------------------------------------------------------------------
+
+func _show_mesh() -> void:
+	_mesh.mesh = Body.near(_how) if _close else Body.of(_how)
+
+
+## Drawn as somebody close by, or from afar, from now on. (All of it is made at once.)
+func be_close(on: bool) -> void:
+	if on == _close:
+		return
+	_close = on
+	_nearer = null
+	if not on and weighs:
+		lean = Vector2.ZERO
+		twist = 0.0
+		_faced = NAN
+	if _mesh:
+		_show_mesh()
+
+
+## Nothing they do has their eyes: they may look at whoever is about.
+func idles() -> bool:
+	return pose in ["stand", "sit", "sip", "lean"] and _watched == null and not speaking()
+
+
+func is_close() -> bool:
+	return _close
+
+
+## The next piece of what they are close by. True: they are drawn so now.
+func come_closer() -> bool:
+	if _close or _mesh == null:
+		return true
+	if _nearer == null:
+		_nearer = Body.begin(_how)
+	if not Body.go_on(_nearer):
+		return false
+	_mesh.mesh = _nearer.mesh
+	_nearer = null
+	_close = true
+	return true
 
 
 ## Somebody else in the same place: their skin and their build, in the skeleton that is there,
@@ -329,18 +398,17 @@ func become(p_shirt: String, p_pants: String, p_skin: String, p_build := {}, dre
 	build = p_build
 	if _pelvis == null:
 		return
-	var woman: bool = build.get("woman", _own(1, 100) < 48)
-	var weight: float = build.get("weight", _own(2, 9) / 4.0 - 1.0)
-	_size = build.get("size", (0.915 if woman else 0.972) + _own(3, 8) * 0.0095)
-	var joints := Body.joints(woman)
+	_by_nature = Wardrobe.of(self)
+	_size = _by_nature["size"]
+	var joints := Body.joints(_by_nature["woman"])
 	for bone in _pelvis.get_bone_count():
-		_seat_bone(bone, joints, weight)
+		_seat_bone(bone, joints, _by_nature["weight"])
 	_pelvis.scale = Vector3.ONE * _size
-	_by_nature.merge({"woman": woman, "weight": weight}, true)
 	_paint.set_shader_parameter(&"skin_color", Content.color(skin))
-	_make_face()
 	if dressed:
 		dress(_dressed)
+	else:
+		_make_face()
 	set_pose(pose)
 	settle()
 
@@ -357,14 +425,14 @@ func _seat_bone(bone: int, joints: PackedVector3Array, weight: float) -> void:
 	var parent: int = Body.PARENTS[bone]
 	var at := joints[bone] - (joints[parent] if parent >= 0 else joints[Body.HIPS])
 	if bone == Body.ARM_L or bone == Body.ARM_R:
-		at.x *= 1.0 + 0.06 * weight
+		at.x *= 1.0 + 0.06 * weight + 0.05 * float(_by_nature.get("broad", 0.0))
 	_pelvis.set_bone_rest(bone, Transform3D(Basis.IDENTITY, at))
 	_pelvis.set_bone_pose_position(bone, at)
 
 
 ## One of `count`, the person's own for each `what`: always the same one.
 func _own(what: int, count: int) -> int:
-	var h := ("%s %s %s %s %s" % [shirt, pants, skin, hijab, cap]).hash() + what * 0x9e3779b1
+	var h := ("%s %s %s %s %s" % [shirt, pants, skin, hijab, cap] + (" %d" % who if who != 0 else "")).hash() + what * 0x9e3779b1
 	h = ((h ^ (h >> 16)) * 0x45d9f3b) & 0xffffffff
 	h = ((h ^ (h >> 16)) * 0x45d9f3b) & 0xffffffff
 	return ((h ^ (h >> 16)) & 0x7fffffff) % count
@@ -372,56 +440,31 @@ func _own(what: int, count: int) -> int:
 
 func _ready() -> void:
 	_born = Engine.get_process_frames()
+	_by_nature = Wardrobe.of(self)
 	var uniform := cap != ""
-	var woman: bool = build.get("woman", hijab or _own(1, 100) < (30 if uniform else 48))
-	var weight: float = build.get("weight", _own(2, 9) / 4.0 - 1.0)
-	_size = build.get("size", (0.915 if woman else 0.972) + _own(3, 8) * 0.0095)
+	var weight: float = _by_nature["weight"]
+	_size = _by_nature["size"]
 	_idle = _own(4, 97) / 97.0
 	_phase = _own(5, 97) / 97.0
 	_moment = _own(14, 97) / 97.0
-
-	var legs := "trousers"
-	var sleeves := "short"
-	var style := 0
-	var bottom := Content.color(pants)
-	var serves: int = SERVES.get(shirt, 3) if uniform and not helmet else 3
-	if uniform:
-		style = serves
-		sleeves = "long" if helmet or serves == FIRE else "short"
-	else:
-		style = [0, 7, 1, 2, 4, 1, 2, 8][_own(6, 8)]
-		sleeves = "long" if style == 2 or (style == 1 and _own(7, 2) == 0) else "short"
-		var cut := _own(8, 10)
-		if hijab:
-			legs = "long_skirt" if cut < 6 else "trousers"
-			sleeves = "long"
-		elif woman and cut < 4 and not beach:
-			legs = "skirt"
-			if cut < 2:
-				bottom = Content.color(shirt)  # a dress
-		elif beach:
-			sleeves = "short"
-			legs = "shorts"
-		elif cut > 7 and pants == "denim":
-			legs = "shorts"
-	var head := "crop" if helmet else "cap" if uniform else "hijab"
-	if not hijab and (not uniform or serves == MEDIC):
-		head = HAIR[woman][_own(9, 5)]
-
-	_skirt = legs == "skirt" or legs == "long_skirt"
-	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.BEHIND, Motion.CROSSED, Motion.ON_HIP, Motion.POCKETS]
+	_skirt = Body.hangs(_dressed.get("legs", _by_nature["legs"]))
+	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.ONE_POCKET, Motion.BEHIND, Motion.CROSSED, Motion.EASY_RIGHT, Motion.ON_HIP, Motion.POCKETS, Motion.HOLDS_ARM, Motion.ONE_POCKET]
 	if uniform:
 		ways = [Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.EASY_RIGHT]
+	elif _dressed.is_empty() and Body.hangs(_by_nature["legs"]) or _by_nature["top"] == "bare":
+		ways = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.HOLDS_ARM, Motion.ON_HIP, Motion.CROSSED]  # (no pockets)
 	elif not _dressed.is_empty():
 		ways = [Motion.EASY_LEFT, Motion.EASY_RIGHT]  # (you: the hands stay free for whatever comes next)
 	_way = ways[_own(13, ways.size())]
 	_choose_stand()
+	if _dressed.is_empty():
+		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.ANYHOW][_own(32, 5)]
 
 	_pelvis = Skeleton3D.new()
 	# (Its bones are put here. Left to itself it goes through all of them again in every picture,
 	# whether one has moved or not, for modifiers nobody has.)
 	_pelvis.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
-	var joints := Body.joints(woman)
+	var joints := Body.joints(_by_nature["woman"])
 	var bones := Body.ALL if _skirt else Body.BARE
 	for bone in bones:
 		_add_bone(bone, joints, weight)
@@ -429,30 +472,13 @@ func _ready() -> void:
 	add_child(_pelvis)
 
 	_mesh = MeshInstance3D.new()
-	_mesh.mesh = Body.of(woman, legs, sleeves, uniform, head)
-	_mesh.skin = Body.skin(woman, weight, bones)
-	_paint = ShaderMaterial.new()
-	_paint.shader = preload("res://core/person.gdshader")
-	_mesh.material_override = _paint
 	_mesh.visibility_range_end = VISIBLE_UP_TO
 	# (Room for any pose, given once: worked out from the bones it would be every frame.)
 	_mesh.custom_aabb = AABB(Vector3(-1.0, -1.0, -1.0), Vector3(2.0, 2.0, 2.0))
 	_pelvis.add_child(_mesh)
 	_mesh.skeleton = NodePath("..")
-	_paint.set_shader_parameter(&"skin_color", Content.color(skin))
-	_paint.set_shader_parameter(&"top_color", Content.color(shirt))
-	_paint.set_shader_parameter(&"bottom_color", bottom)
-	_make_face()
-	_paint.set_shader_parameter(&"hair_color", HAIR_COLORS[-1 if _age() > 0.75 else _own(10, HAIR_COLORS.size() - 1)])
-	_paint.set_shader_parameter(&"shoe_color", SHOE_COLORS[1 if uniform else _own(11, SHOE_COLORS.size())])
-	_paint.set_shader_parameter(&"cloth_color", Content.color("hijab" if hijab else cap if uniform else "white"))
-	var beard: float = 0.0 if woman else [0.0, 0.0, 0.25, 0.85, 0.12, 0.0][_own(12, 6)]
-	var clipped := 0.0 if hijab or head in ["bob", "long"] else 0.45 if woman and not uniform else 1.0
-	_paint.set_shader_parameter(&"looks", Vector4(style, beard, 1.0 if woman else 0.25, clipped))
-	_paint.set_shader_parameter(&"hairline", 0.0 if hijab else 1.0)
-	_by_nature = {"woman": woman, "weight": weight, "legs": legs, "sleeves": sleeves, "style": style, "head": head, "beard": beard, "clipped": clipped}
-	if not _dressed.is_empty():
-		dress(_dressed)
+	_put_on()
+	add_to_group(&"bodies")
 
 	set_process(false)
 	set_pose(pose)
@@ -460,19 +486,13 @@ func _ready() -> void:
 
 # --- The face ----------------------------------------------------------------------------------
 
-## From 0 (young) to 1 (grey, and lined). (You and whoever has a part of their own are neither,
-## if their file does not say otherwise.)
-func _age() -> float:
-	return float(build.get("age", pow(_own(18, 12) / 11.0, 1.6) if _dressed.is_empty() else 0.25))
-
-
 ## Whose face it is: the jaw, the nose, the eyes and how old they are (`features` in
 ## core/person.gdshader). Somebody who is built by a file has theirs whatever they wear.
 func _make_face() -> void:
 	var dice: Array[float] = []
 	for k in 4:
 		dice.append((hash([skin, build, k]) % 9 if not build.is_empty() else _own(15 + k if k < 3 else 19, 9)) / 4.0 - 1.0)
-	_paint.set_shader_parameter(&"features", Vector4(dice[0], dice[1], dice[2], _age()))
+	_paint.set_shader_parameter(&"features", Vector4(dice[0], dice[1], dice[2], _by_nature["age"]))
 	_own_calm = Vector4(0.25 + 0.25 * dice[3], 0.12 * dice[0], 0.0, 0.0)
 	_show_face()
 
@@ -573,7 +593,9 @@ func close_hands(fists := false) -> void:
 		return
 	var so: Array = FIST if fists else CLOSED.get(pose, [0.0, 0.0])
 	for i in 2:
-		var closed := maxf(maxf(so[i], holding[i]), 0.5 if phoning and i == 1 else 0.35 if carrying else 0.75 if feeling == "angry" else 0.45 if _runs else 0.0)
+		# (A hand that does nothing is a little bent.)
+		var idle: float = Motion.FOLDED.get(_way, [0.2, 0.2])[i] if pose == "stand" and holding == [0.0, 0.0] else 0.2 if so[i] == 0.0 else 0.0
+		var closed := maxf(maxf(so[i], maxf(holding[i], idle)), 0.5 if phoning and i == 1 else 0.35 if carrying else 0.75 if feeling == "angry" else 0.6 if _runs else 0.0)
 		if closed == _closed[i]:
 			continue
 		_closed[i] = closed
@@ -613,7 +635,10 @@ func _stage_at(share: float) -> void:
 func _at_rest() -> Motion.Gait:
 	if STILL.has(pose):
 		return Motion.standing(STILL[pose])
-	return Motion.standing(Motion.CROUCHED) if low or pose == "crouch" else _stand
+	if low or pose == "crouch":
+		return Motion.standing(Motion.CROUCHED)
+	# (One arm up, the other neither holds on to it nor stays folded.)
+	return Motion.standing(Motion.EASY_LEFT) if (phoning or Motion.UPPER.has(pose)) and Motion.HANDS.has(_way) else _stand
 
 
 func set_pose(p_pose: String) -> void:
@@ -896,6 +921,7 @@ func rest_arms() -> void:
 func animate(speed: float, delta: float) -> void:
 	if _pelvis == null or not _on_their_feet():
 		return
+	_moved_in = Engine.get_process_frames()
 	_since += delta
 	_frame += 1
 	if _frame % _every != 0 or (Screen.sparing and _may_wait()):
@@ -909,6 +935,8 @@ func animate(speed: float, delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
+	if _close and weighs:
+		_carry_weight(speed, delta)
 	_pace = move_toward(_pace, speed, pick_up * delta)
 	if (_pace > RUNS) != _runs:
 		_runs = not _runs
@@ -934,7 +962,7 @@ func animate(speed: float, delta: float) -> void:
 	if _pace == speed and speed >= Motion.SPEEDS[0]:
 		var key := speed + (100.0 if crouched else 0.0)
 		if _gait_for != key:
-			_gait = Motion.steady(speed, crouched)
+			_gait = Motion.steady(speed, crouched, _manner)
 			_gait_for = key
 		_phase = fposmod(_phase + way * speed * delta / (_gait.cycle * _size), 1.0)
 		step = int(_phase * Motion.KEPT)
@@ -959,13 +987,13 @@ func animate(speed: float, delta: float) -> void:
 			var i := 0
 			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
 				i += 1
-			two = Motion.gait(i, crouched)
+			two = Motion.gait(i, crouched, _manner)
 			var cycle := two.cycle
 			if i == 0:
 				share = _pace / Motion.SPEEDS[0]
 				cycle *= share
 			else:
-				one = Motion.gait(i - 1, crouched)
+				one = Motion.gait(i - 1, crouched, _manner)
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
 			_phase = fposmod(_phase + way * _pace * delta / (cycle * _size), 1.0)
@@ -997,6 +1025,34 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## Whom nothing else moves (at a till, on a bench) breathes all the same while they are seen
+## close by, and shifts their weight (core/up_close.gd).
+func breathe(delta: float) -> void:
+	if _pelvis == null or not _close or is_processing() or Engine.get_process_frames() - _moved_in < 3:
+		return
+	if _on_their_feet():
+		var were := _moved_in
+		animate(0.0, delta)
+		_moved_in = were
+	elif pose in ["sit", "aboard", "sip", "sunbathe"]:
+		_idle = fmod(_idle + delta / Motion.STANDING_SECONDS, 1.0)
+		_pelvis.set_bone_pose_rotation(Body.SPINE, _to[Body.SPINE] * Quaternion(Vector3.RIGHT, 0.016 * sin(2.0 * TAU * _idle)))
+
+
+## Into a turn with the shoulders first, forward into the first step, back on the heels to stop.
+func _carry_weight(speed: float, delta: float) -> void:
+	var faces := global_rotation.y
+	var rate := 0.0 if is_nan(_faced) else clampf(wrapf(faces - _faced, -PI, PI) / delta, -5.0, 5.0)
+	_faced = faces
+	_push = clampf(_push * exp(-delta * 5.0) + (_went - speed) * 0.075, -0.13, 0.11)
+	_went = speed
+	var to := Vector2(_push, clampf(rate * speed * 0.030, -0.13, 0.13))
+	lean = lean.move_toward(to, delta * 0.9)
+	if to.length() < 0.004 and lean.length() < 0.004:
+		lean = Vector2.ZERO
+	twist = move_toward(twist, clampf(rate * 0.15, -0.45, 0.45), delta * 2.2)
 
 
 ## Posed for this picture already (you take several steps in one), or out of it: the time goes

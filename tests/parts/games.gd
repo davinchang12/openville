@@ -343,6 +343,9 @@ func _drive(course: RefCounted, paces: Dictionary, nerve: float) -> void:
 	var to: Vector3 = course.at(_races.along + 6.0) - player.global_position
 	# (Up against something: round it, on one side or on the other.)
 	_main.camera_rig.yaw = atan2(-to.x, -to.z) + (0.0 if _held < 40 else 1.2 if _held % 160 < 80 else -1.2)
+	# (Braking when it got off, or came off: that key is still down, and holds you to the spot.)
+	for key: String in ["move_back", "move_left", "move_right"]:
+		_press(key, 0.0)
 	_press("move_forward", 1.0)
 	_press("jump", 1.0 if not player.swimming and _held % 90 > 60 else 0.0)
 	_press("run", 1.0 if by == "foot" and GameState.energy > 4.0 or by == "swim" and GameState.energy > 40.0 else 0.0)

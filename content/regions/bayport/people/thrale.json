@@ -1,7 +1,7 @@
 {
 	"id": "bayport.thrale",
 	"name": {"en": "Corwin Thrale"},
-	"look": {"shirt": "sign_blue", "pants": "dark", "skin": "skin_light"},
+	"look": {"shirt": "sign_blue", "pants": "dark", "skin": "skin_light", "build": {"woman": false, "size": 1.05, "weight": 0.8, "broad": 0.8, "age": 0.7, "head": "swept", "hair_color": "#a9a49c", "top": "blazer", "under": "white", "legs": "trousers", "beard": 0.0, "glasses": "", "hat": "", "face": 5}},
 	"about": {
 		"en": "Marine superintendent, Halden Harbour Group. Calls everyone shipmate. Always has a sandwich.",
 		"id": "Kepala armada Halden Harbour Group. Semua orang dipanggil kawan. Selalu bawa roti lapis."

@@ -117,7 +117,7 @@
 				"seafront": {"hotel": 1},
 				"core": {"tower": 0.35, "garden": 0.65},
 				"tall": [14, 24],
-				"dress": {"shirts": ["wall_pink", "white", "wall_sky", "orange", "yellow", "wall_mint", "red", "wall_salmon"], "pants": ["wall_sand", "white", "denim"]},
+				"dress": {"style": "beach", "shirts": ["wall_pink", "white", "wall_sky", "orange", "yellow", "wall_mint", "red", "wall_salmon"], "pants": ["wall_sand", "white", "denim"]},
 				"vehicles": ["base.hatchback", "base.coupe", "bayport.taxi", "base.hatchback", "base.scooter"],
 				"people": [16, 8, 4, 10, 26, 40, 50, 54, 56, 58, 50, 34],
 				"cars": [12, 6, 4, 10, 20, 26, 28, 28, 30, 32, 28, 20]
@@ -139,7 +139,7 @@
 				"row": {"shop": 7, "office": 3},
 				"core": {"tower": 1},
 				"tall": [28, 52],
-				"dress": {"shirts": ["white", "navy", "wall_sky", "white", "dark", "wall_grey"], "pants": ["dark", "navy", "dark"]},
+				"dress": {"style": "office", "shirts": ["white", "navy", "wall_sky", "white", "dark", "wall_grey"], "pants": ["dark", "navy", "dark"]},
 				"vehicles": ["base.hatchback", "bayport.taxi", "base.coupe", "base.hatchback", "bayport.taxi"],
 				"people": [6, 3, 3, 14, 48, 52, 58, 50, 56, 40, 20, 12],
 				"cars": [8, 5, 5, 18, 36, 34, 34, 34, 38, 30, 20, 14]
@@ -161,7 +161,7 @@
 				"row": {"shop": 8, "club": 3, "hotel": 0.5},
 				"core": {"tower": 0.6, "garden": 0.2},
 				"tall": [12, 24],
-				"dress": {"shirts": ["dark", "red", "mustard", "teal_dark", "orange", "white"], "pants": ["denim", "dark"]},
+				"dress": {"style": "night", "shirts": ["dark", "red", "mustard", "teal_dark", "orange", "white"], "pants": ["denim", "dark"]},
 				"vehicles": ["bayport.taxi", "base.hatchback", "bayport.taxi", "base.coupe", "base.scooter"],
 				"people": [56, 40, 14, 8, 14, 22, 30, 32, 40, 52, 60, 60],
 				"cars": [30, 22, 8, 8, 16, 20, 22, 24, 28, 32, 34, 34]
@@ -187,7 +187,7 @@
 				"row": {"shop": 1},
 				"core": {"garden": 1},
 				"tall": [8, 10],
-				"dress": {"shirts": ["blue", "green", "white", "wall_mint", "wall_sky", "mustard"], "pants": ["denim", "wall_sand"]},
+				"dress": {"style": "home", "shirts": ["blue", "green", "white", "wall_mint", "wall_sky", "mustard"], "pants": ["denim", "wall_sand"]},
 				"vehicles": ["base.hatchback", "base.hatchback", "base.pickup", "base.scooter"],
 				"people": [3, 2, 2, 12, 24, 20, 18, 20, 28, 26, 16, 8],
 				"cars": [3, 2, 2, 10, 14, 10, 10, 10, 14, 14, 8, 5]
@@ -213,7 +213,7 @@
 				"row": {"shop": 6, "workshop": 4},
 				"core": {"tower": 0.3},
 				"tall": [10, 18],
-				"dress": {"shirts": ["dark", "denim", "wall_terracotta", "navy", "wall_olive"], "pants": ["denim", "dark"]},
+				"dress": {"style": "work", "shirts": ["dark", "denim", "wall_terracotta", "navy", "wall_olive"], "pants": ["denim", "dark"]},
 				"vehicles": ["base.pickup", "base.hatchback", "base.pickup", "base.scooter"],
 				"people": [4, 3, 4, 16, 30, 28, 26, 28, 30, 18, 12, 8],
 				"cars": [4, 3, 5, 14, 20, 20, 20, 20, 20, 12, 8, 6]
@@ -236,7 +236,7 @@
 				"row": {"shop": 5, "workshop": 3},
 				"core": {"tower": 0},
 				"tall": [8, 12],
-				"dress": {"shirts": ["orange", "orange", "navy", "yellow", "dark"], "pants": ["dark", "navy", "denim"]},
+				"dress": {"style": "work", "shirts": ["orange", "orange", "navy", "yellow", "dark"], "pants": ["dark", "navy", "denim"]},
 				"vehicles": ["base.pickup", "base.pickup", "base.hatchback"],
 				"people": [4, 4, 8, 18, 24, 22, 20, 22, 20, 10, 6, 4],
 				"cars": [4, 4, 8, 16, 18, 18, 18, 18, 16, 8, 6, 4]
@@ -259,7 +259,7 @@
 				"seafront": {"hotel": 2, "shop": 5},
 				"core": {"garden": 0.7, "tower": 0.3},
 				"tall": [16, 26],
-				"dress": {"shirts": ["white", "navy", "wall_sky", "red", "white"], "pants": ["wall_sand", "white", "denim"]},
+				"dress": {"style": "home", "shirts": ["white", "navy", "wall_sky", "red", "white"], "pants": ["wall_sand", "white", "denim"]},
 				"vehicles": ["base.coupe", "base.hatchback", "base.coupe", "bayport.taxi"],
 				"people": [8, 4, 3, 8, 22, 30, 34, 34, 38, 40, 30, 16],
 				"cars": [8, 4, 3, 8, 18, 20, 20, 20, 24, 24, 16, 12]

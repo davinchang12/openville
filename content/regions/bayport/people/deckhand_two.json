@@ -1,7 +1,7 @@
 {
 	"id": "bayport.deckhand_two",
 	"name": {"en": "Thrale's other man", "id": "Anak buah Thrale yang satunya"},
-	"look": {"shirt": "wall_grey", "pants": "dark", "skin": "skin_dark"},
+	"look": {"shirt": "wall_grey", "pants": "dark", "skin": "skin_dark", "build": {"woman": false, "weight": -0.4, "broad": 0.2, "age": 0.4, "head": "dreads", "top": "hoodie", "legs": "cargo", "beard": 0.25, "hat": "", "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

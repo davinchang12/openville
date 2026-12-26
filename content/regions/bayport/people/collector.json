@@ -1,7 +1,7 @@
 {
 	"id": "bayport.collector",
 	"name": {"en": "Mr. Brand", "id": "Pak Brand"},
-	"look": {"shirt": "dark", "pants": "dark", "skin": "skin"},
+	"look": {"shirt": "dark", "pants": "dark", "skin": "skin", "build": {"woman": false, "size": 1.05, "weight": 0.6, "broad": 1.0, "age": 0.5, "head": "shaved", "top": "blazer", "under": "white", "legs": "trousers", "beard": 0.12, "glasses": "", "hat": "", "face": 1}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

@@ -1,7 +1,7 @@
 {
 	"id": "bayport.kit",
 	"name": {"en": "Kit Sorrel"},
-	"look": {"shirt": "wall_mint", "pants": "dark", "skin": "skin_light"},
+	"look": {"shirt": "wall_mint", "pants": "dark", "skin": "skin_light", "build": {"size": 0.965, "weight": -0.75, "broad": -0.4, "age": 0.1, "top": "hoodie", "legs": "slim", "glasses": "", "hat": "beanie", "cloth": "dark"}},
 	"skills": {"box": 4},
 	"cut": 0.15,
 	"about": {

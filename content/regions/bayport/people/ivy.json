@@ -4,7 +4,7 @@
 	"letter": "I",
 	"at": {"shop": "USED BOOKS", "offset": [1.2, 0, 0.5], "turn": 15},
 	"hours": [9, 18],
-	"look": {"shirt": "wall_grey", "pants": "navy", "skin": "skin_dark"},
+	"look": {"shirt": "wall_grey", "pants": "navy", "skin": "skin_dark", "build": {"woman": true, "size": 0.985, "weight": -0.35, "broad": 0.0, "age": 0.45, "head": "pixie", "hair_color": "#15110f", "top": "blazer", "under": "white", "legs": "slim", "glasses": "square", "hat": "", "face": 1}},
 	"about": {
 		"en": "Loss adjuster, Lanyard Mutual. Has seen every kind of accident, and most of them were on purpose.",
 		"id": "Penaksir kerugian di Lanyard Mutual. Sudah lihat segala macam kecelakaan, dan kebanyakan disengaja."

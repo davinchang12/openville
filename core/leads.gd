@@ -489,7 +489,7 @@ func hide_car(car: Node3D, away: bool) -> void:
 ## What they look like, for a body, a seat (core/model.gd `sit`) or a stand-in.
 func look_of(id: String) -> Dictionary:
 	var how: Dictionary = (Content.people.get(id, {}).get("look", {}) as Dictionary).duplicate()
-	how["build"] = defs().get(id, {}).get("build", {})
+	how["build"] = defs().get(id, {}).get("build", how.get("build", {}))
 	how["dress"] = _dress_of(id).merged({"motifs": _system("clothes")._sheet})
 	return how
 

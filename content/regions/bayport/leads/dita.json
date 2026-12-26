@@ -2,7 +2,7 @@
 	"id": "bayport.dita",
 	"order": 2,
 	"ability": "steel",
-	"build": {"woman": true, "size": 0.975, "weight": 0.35},
+	"build": {"woman": true, "size": 0.975, "weight": 0.35, "broad": 0.7, "face": 3, "age": 0.2},
 	"wears": {"top": "base.tee:white", "jacket": "base.bomber:brick", "bottom": "base.trousers:olive", "shoes": "base.boots:dark"},
 	"hair": {"cut": "tail", "color": "dark", "beard": "none"},
 	"money": 180,

@@ -6,6 +6,7 @@
   "hours": [10, 20],
   "deep": 11.0,
   "aisle": 0.0,
+  "wardrobe": "office",
   "walls": {"color": "#ece4d6", "dado": "#5b4636", "dado_look": "panels"},
   "floor": {"color": "#d9cdb8", "look": "stone"},
   "ceiling": "#f5efe4",

@@ -3,7 +3,7 @@
 	"name": {"en": "Gideon Frome"},
 	"letter": "G",
 	"at": {"shop": "BAKERY", "offset": [2.2, 0, 0.5], "turn": -10},
-	"look": {"shirt": "wall_sand", "pants": "dark", "skin": "skin_tan"},
+	"look": {"shirt": "wall_sand", "pants": "dark", "skin": "skin_tan", "build": {"woman": false, "size": 1.04, "weight": -0.6, "broad": -0.2, "age": 0.9, "head": "slick", "hair_color": "#a9a49c", "top": "blazer", "under": "white", "legs": "trousers", "beard": 0.0, "glasses": "", "hat": "", "face": 3}},
 	"about": {
 		"en": "Steward of the Linnet, and the only one to walk home from her. Meets every train.",
 		"id": "Pelayan kapal Linnet, dan satu-satunya yang pulang dari sana. Selalu menunggu setiap kereta."

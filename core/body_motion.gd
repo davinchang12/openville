@@ -20,22 +20,43 @@ const STANDING_SECONDS := 9.0
 ## Ways to stay in one place: arms hanging, hands held in front, behind the back, on a
 ## belt; the back against a wall 0.22 m behind, arms crossed, one sole up on it; crouched;
 ## on one knee, at work on something low in front; dancing. And on one leg, the other foot
-## ahead and turned out: arms hanging, crossed, a hand on the hip, both in the pockets. Where
+## ahead and turned out: arms hanging, crossed, a hand on the hip, both in the pockets, one of
+## them, a hand on the other arm. Where
 ## the hands are in some: [the left, the right] (null: that arm hangs) and where the elbows
 ## point, for a right arm.
-enum { LOOSE, FRONT, BEHIND, BELT, LEANING, CROUCHED, KNEELING, DANCING, EASY_LEFT, EASY_RIGHT, CROSSED, ON_HIP, POCKETS }
+enum { LOOSE, FRONT, BEHIND, BELT, LEANING, CROUCHED, KNEELING, DANCING, EASY_LEFT, EASY_RIGHT, CROSSED, ON_HIP, POCKETS, ONE_POCKET, HOLDS_ARM }
 const HANDS := {
 	FRONT: [Vector3(0.012, 0.915, -0.165), Vector3(0.020, 0.940, -0.190), Vector3(1.0, 0.0, 0.5)],
 	BEHIND: [Vector3(0.018, 0.960, 0.195), Vector3(0.012, 0.935, 0.215), Vector3(1.0, 0.0, 0.3)],
 	BELT: [Vector3(0.118, 1.000, -0.155), Vector3(0.118, 1.000, -0.155), Vector3(0.8, 0.0, 1.0)],
 	LEANING: [Vector3(-0.075, 1.150, -0.215), Vector3(-0.095, 1.195, -0.185), Vector3(1.0, -0.8, 0.2)],
-	CROSSED: [Vector3(-0.075, 1.150, -0.215), Vector3(-0.095, 1.195, -0.185), Vector3(1.0, -0.8, 0.2)],
+	CROSSED: [Vector3(-0.140, 1.165, -0.205), Vector3(-0.150, 1.215, -0.190), Vector3(1.0, -0.8, 0.2)],
 	ON_HIP: [null, Vector3(0.212, 1.005, -0.030), Vector3(1.0, 0.0, 0.25)],
 	POCKETS: [Vector3(0.152, 0.940, -0.045), Vector3(0.152, 0.940, -0.045), Vector3(1.0, 0.0, 0.9)],
+	ONE_POCKET: [Vector3(0.152, 0.940, -0.045), null, Vector3(1.0, 0.0, 0.9)],
+	HOLDS_ARM: [null, Vector3(-0.108, 1.095, -0.140), Vector3(1.0, -0.7, 0.3)],
 }
+## How far their hands are closed then, round an arm or in a pocket.
+const FOLDED := {CROSSED: [0.55, 0.60], HOLDS_ARM: [0.2, 0.65], LEANING: [0.4, 0.4], FRONT: [0.35, 0.45], BEHIND: [0.45, 0.35], BELT: [0.6, 0.6], ON_HIP: [0.2, 0.45]}
 ## The leg that carries most of the weight all the time (-1: the left), in the ways to stand
 ## that have one. In the others it goes from one to the other.
-const CARRIES := {EASY_LEFT: -1.0, EASY_RIGHT: 1.0, CROSSED: 1.0, ON_HIP: 1.0, POCKETS: -1.0}
+const CARRIES := {EASY_LEFT: -1.0, EASY_RIGHT: 1.0, CROSSED: 1.0, ON_HIP: 1.0, POCKETS: -1.0, ONE_POCKET: 1.0, HOLDS_ARM: -1.0}
+## How somebody walks, by who they are: as anybody, heavily (wide, from side to side), as the
+## old do (bent, short steps, the arms hardly moving), as if late, with the hips, and with the
+## shoulders hanging. "arms": how far each swings, "late": how far behind the legs they are
+## (cycles), "bend" of the elbows, "lean", "head" and "chest" (degrees: on top of the rest),
+## "roll" and "turn" of the hips, "bob", "wide": the feet apart (m), "toes" (degrees out),
+## "steps": how long one takes, "sway" of the shoulders (degrees).
+enum { ANYHOW, HEAVY, OLD, BRISK, SWAYING, SLOUCHED }
+const MANNERS := [
+	{"arms": [1.0, 0.84], "late": 0.030, "sway": 1.0},
+	{"arms": [0.75, 0.85], "late": 0.045, "bend": 9.0, "hang": 6.0, "lean": -2.5, "roll": 1.35, "turn": 0.9, "bob": 1.25, "wide": 0.024, "toes": 9.0, "steps": 1.05, "sway": 3.6},
+	{"arms": [0.40, 0.28], "late": 0.02, "bend": 17.0, "hang": 2.0, "lean": 7.0, "head": 9.0, "roll": 0.8, "turn": 0.6, "bob": 0.7, "wide": 0.012, "toes": 6.0, "steps": 0.84, "sway": 2.0},
+	{"arms": [1.25, 1.15], "late": 0.015, "bend": 17.0, "hang": 1.0, "lean": 3.5, "head": -1.0, "turn": 1.15, "bob": 1.1, "steps": 0.93, "sway": 0.5},
+	{"arms": [0.95, 0.70], "late": 0.050, "bend": 4.0, "hang": 4.0, "lean": -1.5, "head": -2.0, "roll": 1.75, "turn": 1.35, "wide": -0.026, "toes": -1.0, "sway": 1.6},
+	{"arms": [0.55, 0.80], "late": 0.060, "bend": 2.0, "hang": 5.0, "lean": 1.0, "head": 8.0, "chest": -5.0, "roll": 1.1, "bob": 1.3, "wide": 0.010, "toes": 7.0, "steps": 1.08, "sway": 3.0}]
+## From this pace on everybody runs alike (which of SPEEDS).
+const ALIKE := 3
 ## Crouched, the hips are no higher than this (m).
 const CROUCH_HIPS := 0.62
 ## How far down the forearm the palm is (m from the elbow).
@@ -138,25 +159,29 @@ static func standing(way := LOOSE) -> Gait:
 ## The one for the `i`th of SPEEDS, upright or `low` (crouched: nobody runs like that, so the
 ## fastest are a quick step). Worked out when it is first asked for: all of them at once
 ## take a phone longer than a picture (core/made_ready.gd does it under the title).
-static func gait(i: int, low := false) -> Gait:
-	var key := i + (SPEEDS.size() if low else 0)
+static func gait(i: int, low := false, manner := ANYHOW) -> Gait:
+	manner = ANYHOW if low or i >= ALIKE else manner
+	var key := i + (SPEEDS.size() if low else 0) + 100 * manner
 	if not _gaits.has(key):
-		_gaits[key] = _gait(minf(SPEEDS[i], 2.8) if low else SPEEDS[i], low)
+		_gaits[key] = _gait(minf(SPEEDS[i], 2.8) if low else SPEEDS[i], low, MANNERS[manner])
 	return _gaits[key]
 
 
 ## The one for someone who keeps to a speed, 0.7 m/s or more: made of the two nearest once,
 ## so that what they do needs only looking up. (Good for a little faster or slower too:
 ## the ground a cycle covers goes with its strides.)
-static func steady(speed: float, low := false) -> Gait:
+static func steady(speed: float, low := false, manner := ANYHOW) -> Gait:
 	var tenths := roundi(clampf(speed, SPEEDS[0], SPEEDS[-1]) * 10.0)
-	var key := tenths + (1000 if low else 0)
+	if manner != ANYHOW:
+		# (Fewer paces of each: there are more of them.)
+		tenths = maxi(7, roundi(tenths / 3.0) * 3)
+	var key := tenths + (1000 if low else 0) + 10000 * manner
 	if not _steady.has(key):
 		var i := 1
 		while i < SPEEDS.size() - 1 and tenths * 0.1 > SPEEDS[i]:
 			i += 1
-		var slower := gait(i - 1, low)
-		var faster := gait(i, low)
+		var slower := gait(i - 1, low, manner)
+		var faster := gait(i, low, manner)
 		var share := clampf((tenths * 0.1 - SPEEDS[i - 1]) / (SPEEDS[i] - SPEEDS[i - 1]), 0.0, 1.0)
 		var out := Gait.new()
 		for n in slower.turns.size():
@@ -168,20 +193,24 @@ static func steady(speed: float, low := false) -> Gait:
 	return _steady[key]
 
 
-static func _gait(speed: float, low := false) -> Gait:
-	var g := {}
+static func _gait(speed: float, low: bool, manner: Dictionary) -> Gait:
+	var g := {"arms": manner["arms"]}
+	for key: String in ["late", "bend", "hang", "head", "chest", "wide", "toes", "sway"]:
+		g[key] = manner.get(key, 0.0)
+	for key: String in ["roll", "turn", "bob"]:
+		g[key] = manner.get(key, 1.0)
 	var run := 0.0 if low else smoothstep(2.0, 2.8, speed)
 	g["run"] = run
 	g["low"] = 1.0 if low else 0.0
 	# How long a cycle takes, and how much of it each foot is on the ground.
-	var seconds := lerpf(1.036 * pow(1.4 / speed, 0.55), 0.785 - 0.031 * speed, run) * (0.82 if low else 1.0)
+	var seconds := lerpf(1.036 * pow(1.4 / speed, 0.55), 0.785 - 0.031 * speed, run) * (0.82 if low else 1.0) * float(manner.get("steps", 1.0))
 	g["stance"] = lerpf(0.62, 0.36 - 0.02 * speed, run)
 	g["back"] = speed * seconds * g["stance"]
 	g["strike"] = deg_to_rad(lerpf(minf(20.0, 13.0 * speed), 6.0, run))
 	g["push"] = deg_to_rad(lerpf(minf(62.0, 28.0 + 24.0 * speed), 52.0, run))
 	g["rise"] = lerpf(0.35, 0.45, run)
 	g["lift"] = lerpf(0.035, 0.07 + 0.032 * speed, run)
-	g["lean"] = deg_to_rad(30.0 if low else lerpf(2.0, 5.0 + 1.3 * speed, run))
+	g["lean"] = deg_to_rad(30.0 if low else lerpf(2.0 + float(manner.get("lean", 0.0)), 5.0 + 1.3 * speed, run))
 	g["share"] = clampf(speed / 1.4, 0.4, 1.0)
 	g["speed"] = speed
 	# Where the foot comes down, so that the ankle goes as far behind the hips as before.
@@ -210,7 +239,7 @@ static func _gait(speed: float, low := false) -> Gait:
 ## The height of the hips above their mean: walking they are lowest with both feet down,
 ## running while a foot is.
 static func _bob(at: float, g: Dictionary) -> float:
-	return lerpf(0.022 * g["share"] * cos(2.0 * TAU * (at - 0.31)), -0.032 * cos(2.0 * TAU * (at - g["stance"] * 0.5)), g["run"])
+	return lerpf(0.022 * g["share"] * g["bob"] * cos(2.0 * TAU * (at - 0.31)), -0.032 * cos(2.0 * TAU * (at - g["stance"] * 0.5)), g["run"])
 
 
 ## Where a foot is at a moment of its own cycle, which begins as it comes down: how far the
@@ -245,23 +274,26 @@ static func _go_at(at: float, g: Dictionary) -> Array:
 	var share: float = g["share"]
 	var turn := cos(TAU * at)  # 1: the left foot is ahead
 	var carry := cos(TAU * (at - g["stance"] * 0.5))  # 1: the left foot carries
-	var hips_yaw := -deg_to_rad(lerpf(7.0, 8.0, run)) * share * turn
-	var hips_roll := -deg_to_rad(lerpf(4.0, 3.0, run)) * share * carry
+	var hips_yaw := -deg_to_rad(lerpf(7.0 * g["turn"], 8.0, run)) * share * turn
+	var hips_roll := -deg_to_rad(lerpf(4.0 * g["roll"], 3.0, run)) * share * carry
 	var chest_yaw := deg_to_rad(lerpf(6.0, 11.0, run)) * share * turn
 	var hips := Quaternion.from_euler(Vector3(-g["lean"] * 0.3, hips_yaw, hips_roll))
 	var middle := Vector3(-lerpf(0.022, 0.008, run) * carry, g["high"] + _bob(at, g), 0.0)
 	var out := _rest()
 	out[Body.HIPS] = hips
-	out[Body.SPINE] = Quaternion.from_euler(Vector3(-g["lean"] * 0.7, chest_yaw - hips_yaw, -hips_roll * 1.2))
-	out[Body.HEAD] = Quaternion.from_euler(Vector3(g["lean"] * 0.8, -chest_yaw * 0.85, hips_roll * 0.2))
+	out[Body.SPINE] = Quaternion.from_euler(Vector3(-g["lean"] * 0.7 + deg_to_rad(g["chest"]) * (1.0 - run), chest_yaw - hips_yaw, -hips_roll * 1.2 + deg_to_rad(g["sway"]) * (1.0 - run) * share * carry))
+	out[Body.HEAD] = Quaternion.from_euler(Vector3(g["lean"] * 0.8 + deg_to_rad(-g["head"] - g["chest"]) * (1.0 - run), -chest_yaw * 0.85, hips_roll * 0.2 - deg_to_rad(g["sway"]) * 0.7 * (1.0 - run) * share * carry))
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var foot := _foot(fposmod(at + 0.5 * i, 1.0), g)
-		_reach(out, i, middle, hips, Vector3(side * (lerpf(0.082, 0.06, run) + 0.02 * g["low"]), foot.y, -foot.x), foot.z, deg_to_rad(6.0))
-		var ahead: float = turn * side  # 1: this arm is ahead, the other side's leg being
-		var swing := deg_to_rad(lerpf(-3.0 + 18.0 * share * ahead, -13.0 + (24.0 + 1.5 * g["speed"]) * ahead, run))
-		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(swing + g["lean"], 0.0, side * deg_to_rad(lerpf(5.0, 9.0, run))))
-		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(lerpf(12.0 + 38.0 * g["low"] + 4.0 * share * (ahead + 1.0), 90.0 + 5.0 * ahead, run)))
+		_reach(out, i, middle, hips, Vector3(side * (lerpf(0.082 + g["wide"], 0.06, run) + 0.02 * g["low"]), foot.y, -foot.x), foot.z, deg_to_rad(6.0 + g["toes"] * (1.0 - run)))
+		# (An arm hangs from the shoulder: it comes a little after the leg, and the forearm after that.)
+		var late: float = g["late"] * (1.0 - run)
+		var after := cos(TAU * (at - late * 2.2)) * side
+		var ahead: float = cos(TAU * (at - late)) * side  # 1: this arm is ahead, the other side's leg being
+		var swing := deg_to_rad(lerpf(-3.0 + 18.0 * share * ahead * float(g["arms"][i]), -13.0 + (24.0 + 1.5 * g["speed"]) * ahead, run))
+		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(swing + g["lean"], 0.0, side * deg_to_rad(lerpf(5.0 + g["hang"], 9.0, run))))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(lerpf(11.0 + g["bend"] + 38.0 * g["low"] + 7.5 * share * float(g["arms"][i]) * (after + 1.0), 90.0 + 5.0 * ahead, run)))
 	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
 
 
@@ -272,15 +304,17 @@ static func _stand_at(at: float, way: int) -> Array:
 	var over := clampf(1.5 * sin(TAU * at), -1.0, 1.0)
 	over = over * (1.5 - 0.5 * over * over)
 	var carries: float = CARRIES.get(way, 0.0)
+	# Now and then something to one side, then to the other.
+	var looks := 17.0 * (smoothstep(0.20, 0.25, at) - smoothstep(0.39, 0.46, at)) - 13.0 * (smoothstep(0.66, 0.71, at) - smoothstep(0.80, 0.87, at))
 	if carries != 0.0:
 		over = carries * (1.25 + 0.15 * sin(TAU * at))
 	var breath := sin(2.0 * TAU * at)
-	var hips := Quaternion.from_euler(Vector3(0.0, deg_to_rad(4.0) * over, deg_to_rad(4.2) * over))
-	var middle := Vector3(0.036 * over, Body.HIP_HEIGHT - 0.003 - 0.006 * absf(over) - 0.004 * absf(carries), 0.0)
+	var hips := Quaternion.from_euler(Vector3(deg_to_rad(1.5), deg_to_rad(5.0) * over, deg_to_rad(5.4) * over))
+	var middle := Vector3(0.042 * over, Body.HIP_HEIGHT - 0.004 - 0.006 * absf(over) - 0.002 * absf(carries), -0.008 - 0.026 * absf(carries))  # (over the feet, one of which is ahead)
 	var out := _rest()
 	out[Body.HIPS] = hips
-	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-1.0 + 0.9 * breath), deg_to_rad(-3.0) * over, deg_to_rad(-6.2) * over))
-	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(0.6 - 0.8 * breath), deg_to_rad(6.0) * sin(TAU * at + 0.8), deg_to_rad(2.0) * over))
+	out[Body.SPINE] = Quaternion.from_euler(Vector3(deg_to_rad(-1.6 + 1.3 * breath), deg_to_rad(-6.0) * over, deg_to_rad(-8.6) * over))
+	out[Body.HEAD] = Quaternion.from_euler(Vector3(deg_to_rad(0.6 - 1.1 * breath), deg_to_rad(5.0 * sin(TAU * at + 0.8) + looks), deg_to_rad(3.4) * over))
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		if carries == 0.0:
