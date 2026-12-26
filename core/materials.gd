@@ -185,6 +185,18 @@ func shade_material() -> Material:
 	return _cache["shade"]
 
 
+## The same for what throws it in place of something finer: a little inside that, or its corners would
+## lie as dark patches on the thing itself.
+func shade_within() -> Material:
+	if not _cache.has("shade_within"):
+		var m := StandardMaterial3D.new()
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.grow = true
+		m.grow_amount = -0.05
+		_cache["shade_within"] = m
+	return _cache["shade_within"]
+
+
 ## The color a material was asked for (white if it goes by vertex).
 func color_of(material: Material) -> Color:
 	return material.get_meta("color", Color.WHITE)
