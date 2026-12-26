@@ -11,6 +11,9 @@ extends Node3D
 const SIGNAL_COLOR := Color(1.0, 0.62, 0.1)
 const BLINK_HZ := 1.6
 const BRAKE_GLOW := 9.0
+## What there is of green and blue in a tail lamp's light, of what is in the lamp's own color:
+## as bright as it gets, more of them would make it white.
+const RED_ONLY := 0.1
 ## A turn signal keeps blinking this long after the wheel straightens.
 const SIGNAL_HOLD := 0.6
 
@@ -42,6 +45,7 @@ func setup(model: Node3D) -> void:
 	var bounds: AABB = model.get_meta("aabb")
 	if model.brake_lamps:
 		var own: StandardMaterial3D = model.brake_lamps.material_override.duplicate()
+		own.emission = Color(own.emission.r, own.emission.g * RED_ONLY, own.emission.b * RED_ONLY)
 		model.brake_lamps.material_override = own
 		_brake_materials.append(own)
 	for side in [-1, 1]:

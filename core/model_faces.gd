@@ -10,7 +10,7 @@ const CREASE := 42.0
 const CREASE_FAR := 75.0
 ## The stand-in for afar: this few points round a skin, no section that changes its shape
 ## by less than this (or this, so near to the one before it), no underside, no mark
-## narrower than this (but for lamps) and no part smaller than this share of the whole
+## narrower than this (or this, a lamp) and no part smaller than this share of the whole
 ## model's length (but for lamps, and up to a car's).
 const FAR_POINTS := 8
 const FAR_BEND := 0.045
@@ -18,17 +18,79 @@ const FAR_BEND_NEAR := 0.12
 const FAR_SECTIONS := 0.16
 const FAR_PART := 0.18
 const FAR_PART_MOST := 0.75
-const FAR_MARK := 0.12
-const TYRE_POINTS := 20
-const TYRE_POINTS_FAR := 14
-const OPEN_POINTS := 18
-const ARCH_STEPS := 8
+const FAR_MARK := 0.136
+const FAR_LAMP := 0.036
+## A grille is there down to this, and what a lamp is let into down to that: a car's face. What is
+## round and narrower than the next is a box, and what a frame shows round by no more than the
+## last is as large as the frame, which is not there.
+const FAR_GRILLE := 0.11
+const FAR_HOUSING := 0.06
+const FAR_ROUND := 0.15
+const FAR_FRAME := 0.03
+const TYRE_POINTS := 28
+const TYRE_POINTS_FURTHER := 16
+const TYRE_POINTS_FAR := 12
+const OPEN_POINTS := 36
+const OPEN_POINTS_FURTHER := 16
+## A wheel arch: so many steps round it, and how far in the dark goes behind it (m).
+const ARCH_STEPS := 14
+const ARCH_STEPS_FURTHER := 8
+const ARCH_DEEP := 0.3
+## From further off a skin has no mark narrower than this (m), a lamp's than that, and nothing
+## in its cross-section that stands out by less than this share of it. Of other parts, what is
+## rounded and no larger than that (m) is a box, and so is a rod no thicker than this.
+const FURTHER_MARK := 0.06
+const FURTHER_LAMP := 0.016
+const FURTHER_BEND := 0.028
+const FURTHER_PART := 0.8
+const FURTHER_ROD := 0.07
+## A face's finish is [color name, material kind, role], and where it matters a fourth: seen
+## only from close by, or only from further off (a part's "seen"; which of them is drawn is
+## the engine's choice, by how large they are in the picture: core/recipe.gd). A fifth is from
+## how low to how high a number plate goes.
+enum { SEEN_BOTH, SEEN_CLOSE, SEEN_FURTHER }
+const SEEN := {"close": SEEN_CLOSE, "further": SEEN_FURTHER}
+## Cross-sections with a shape of their own (a loft's "profile"), in place of a rounded
+## rectangle: one half, from the underside out and up to the middle of the top, each point
+## [share of the half width at that height, share of the height]. A body is drawn in under its
+## doors, has a sill below that, and a shoulder that catches the light; a cabin leans in and
+## bends over to the roof.
+const PROFILES := {
+	"soft": [[0.78, 0.0], [0.93, 0.02], [0.965, 0.065], [0.955, 0.15], [0.972, 0.34], [0.995, 0.55], [1.0, 0.655], [0.99, 0.71], [0.968, 0.79], [0.955, 0.88], [0.915, 0.95], [0.83, 0.985], [0.45, 0.999], [0.0, 1.0]],
+	"crisp": [[0.78, 0.0], [0.935, 0.02], [0.97, 0.06], [0.972, 0.125], [0.947, 0.165], [0.957, 0.34], [0.985, 0.54], [1.0, 0.65], [0.997, 0.672], [0.968, 0.735], [0.958, 0.86], [0.928, 0.94], [0.85, 0.983], [0.45, 0.998], [0.0, 1.0]],
+	"square": [[0.8, 0.0], [0.95, 0.015], [0.977, 0.05], [0.977, 0.19], [0.955, 0.225], [0.968, 0.45], [1.0, 0.64], [1.0, 0.715], [0.98, 0.752], [0.973, 0.9], [0.953, 0.96], [0.9, 0.99], [0.45, 1.0], [0.0, 1.0]],
+	"low": [[0.8, 0.0], [0.95, 0.02], [0.985, 0.075], [0.97, 0.19], [0.93, 0.33], [0.945, 0.48], [1.0, 0.655], [0.997, 0.7], [0.958, 0.79], [0.9, 0.885], [0.8, 0.955], [0.6, 0.988], [0.3, 1.0], [0.0, 1.0]],
+	"hips": [[0.78, 0.0], [0.94, 0.02], [0.965, 0.075], [0.938, 0.15], [0.942, 0.36], [0.985, 0.55], [1.0, 0.65], [0.995, 0.685], [0.957, 0.76], [0.946, 0.88], [0.915, 0.955], [0.84, 0.988], [0.45, 1.0], [0.0, 1.0]],
+	"van": [[0.8, 0.0], [0.95, 0.007], [0.985, 0.028], [0.985, 0.09], [0.968, 0.108], [0.978, 0.3], [1.0, 0.425], [1.0, 0.45], [0.984, 0.472], [0.988, 0.8], [0.972, 0.92], [0.925, 0.97], [0.8, 0.992], [0.4, 1.0], [0.0, 1.0]],
+	"cabin": [[1.0, 0.0], [1.0, 0.3], [0.995, 0.6], [0.975, 0.8], [0.93, 0.91], [0.84, 0.97], [0.55, 0.996], [0.0, 1.0]],
+	"cabin_square": [[1.0, 0.0], [1.0, 0.68], [0.985, 0.85], [0.95, 0.94], [0.87, 0.985], [0.5, 1.0], [0.0, 1.0]],
+}
+## The same from afar: a body and a cabin.
+const PROFILE_FAR := [[0.93, 0.0], [0.955, 0.3], [1.0, 0.67], [0.94, 0.92], [0.6, 1.0]]
+const PROFILE_FAR_CABIN := [[1.0, 0.0], [0.99, 0.66], [0.9, 0.94], [0.5, 1.0]]
+const PROFILE_FAR_VAN := [[0.95, 0.0], [1.0, 0.44], [0.985, 0.85], [0.8, 0.99], [0.4, 1.0]]
+## The spokes of a wheel by its "style": those between one bolt and the next, each [off the
+## middle at the hub, at the rim, half as wide as this at the hub, at the rim], as shares of
+## the rim's radius.
+const STYLES := {
+	"star": [[0.0, 0.0, 0.17, 0.115]],
+	"twin": [[-0.10, -0.15, 0.052, 0.055], [0.10, 0.15, 0.052, 0.055]],
+	"fork": [[-0.045, -0.27, 0.06, 0.05], [0.045, 0.27, 0.06, 0.05]],
+	"blade": [[-0.04, 0.2, 0.12, 0.075]],
+	"slim": [[0.0, 0.0, 0.055, 0.045]],
+}
+## A mark is on the faces that look its way by this much; if it has a depth, by that.
+const LOOKS := 0.2
+const LOOKS_AT_ALL := 0.06
 ## Where a mark is seen from: [the axis it is projected along, the side it is put on
 ## (0: both), the axes its shape is drawn in].
 const SEEN_FROM := {
 	"front": [2, -1, 0, 1], "back": [2, 1, 0, 1], "top": [1, 1, 0, 2],
 	"side": [0, 0, 2, 1], "left": [0, -1, 2, 1], "right": [0, 1, 2, 1],
 }
+
+
+static var _fewer := {}  # a profile -> as it is from further off
 
 
 static func finish_of(entry: Dictionary, role := "") -> Array:
@@ -42,7 +104,7 @@ static func finish_of(entry: Dictionary, role := "") -> Array:
 ## same three steps one by one.)
 static func of_part(part: Dictionary, far_length := 0.0) -> Array:
 	var faces := bare(part, far_length > 0.0)
-	for mark: Dictionary in marks_of(part):
+	for mark: Dictionary in marks_of(part, far_length > 0.0):
 		faces = paint(faces, mark, far_length > 0.0)
 	return place(part, faces, far_length)
 
@@ -58,6 +120,8 @@ static func bare(part: Dictionary, far: bool) -> Array:
 	if type == "seat":
 		var made := Shapes.seat(size, int(part.get("places", 1)))
 		return _triangles(made[0], Vector3.ONE, finish_of(part)) + _triangles(made[1], Vector3.ONE, finish_of({"color": part.get("shell", part.get("color")), "material": "plastic"}))
+	if type == "helm":
+		return _triangles(Shapes.helm(size), Vector3.ONE, finish_of(part))
 	if type == "ring":
 		return _triangles(Shapes.hoop(size, float(part["hole"])), Vector3.ONE, finish_of(part))
 	if type == "rounded":
@@ -65,28 +129,149 @@ static func bare(part: Dictionary, far: bool) -> Array:
 	return _triangles(MeshBatcher.unit_arrays(type), unit_scale(type, size), finish_of(part))
 
 
-## What is painted on a part. (Only skins can be painted on.) An open hull is hollowed out
-## once it is painted: what is on its sides is not on the inside of them.
-static func marks_of(part: Dictionary) -> Array:
+## What is painted on a part. (Only skins can be painted on.) Its wheel arches are cut out
+## after that, from afar not at all, and then an open hull is hollowed out: what is on its
+## sides is not on the inside of them. lining: the inside is made from this, so of the marks only
+## its windows count, but one by one.
+static func marks_of(part: Dictionary, far: bool, lining := false) -> Array:
 	if part.get("type", "box") != "loft":
 		return []
-	var marks: Array = part.get("marks", [])
-	return marks + [{"hollows": part}] if part.has("well") else marks
+	var out := []
+	for mark: Dictionary in part.get("marks", []):
+		# (From afar no pane in a frame that is dark anyway, no door in the color it is on, and nothing narrow.)
+		if lining:
+			if mark.get("color", "") == "glass":
+				out.append(mark)
+			continue
+		if far and (mark.get("seen", "") == "close" or (Content.PANELS.has(mark.get("role", "")) and finish_of(mark) == finish_of(part))):
+			continue
+		if far:
+			mark = _mark_afar(mark)
+			if not out.is_empty() and _frames(out[-1], mark):
+				mark["shape"] = out.pop_back()["shape"]
+		out.append(mark)
+	if far:
+		out = range(out.size()).filter(func(i: int) -> bool: return _wide_enough_afar(out, i)).map(func(i: int) -> Dictionary: return out[i])
+	if not far:
+		for arch: Array in part.get("arches", []):
+			out.append({"opens": part, "arch": arch})
+	if part.has("well"):
+		out.append({"hollows": part})
+	if part.has("lip") and not far:
+		out.append({"lips": part})
+	return out
+
+
+## What stands in for a part of a vehicle from further off ("seen"), if anything does: a skin
+## with less on it, a box for a seat and for what is rounded.
+static func further(part: Dictionary) -> Dictionary:
+	if part.has("seen") or part.has("well") and part.get("profile", "") == "":
+		return {}
+	var out := part.duplicate()
+	out["seen"] = "further"
+	match String(part.get("type", "box")):
+		"rounded":
+			out["type"] = "box"
+			return out if Content.vec3(part.get("size")).length() < FURTHER_PART else {}
+		"cylinder":
+			var across := float(part["size"][0])
+			out.merge({"type": "box", "size": [across * 0.88, part["size"][1], across * 0.88]}, true)
+			return out if across <= FURTHER_ROD else {}
+		"seat":
+			var size: Vector3 = Content.vec3(part.get("size"))
+			var at: Vector3 = Content.vec3(part.get("offset", [0, 0, 0]))
+			out.merge({"type": "box", "size": [size.x * 0.92, size.y * 0.72, 0.14], "offset": [at.x, at.y + size.y * 0.12, at.z + size.z * 0.36]}, true)
+			return out if not part.has("rot") else {}
+		"loft":
+			var marks: Array = part.get("marks", [])
+			if marks.is_empty() and not part.has("profile") and int(part.get("points", 16)) <= 10:
+				return {}
+			out.erase("lip")
+			out["steps"] = ARCH_STEPS_FURTHER
+			# (Glass is a mesh of its own, and stays as it is: so does what it is let into.)
+			if not marks.any(func(mark: Dictionary) -> bool: return mark.get("color", "") == "glass"):
+				out["fewer"] = true
+				out["points"] = maxi(10, int(part.get("points", 16)) * 2 / 3)
+				var sections: Array = part["sections"]
+				if absf(float(sections[-1][0]) - float(sections[0][0])) < 0.25:  # (a mirror)
+					out["points"] = 8
+					out["sections"] = [sections[0], sections[sections.size() / 2], sections[-1]]
+			out["marks"] = marks.filter(_worth_it_further.bind(finish_of(part))).map(_mark_further)
+			return out
+	return {}
+
+
+static func _worth_it_further(mark: Dictionary, on: Array) -> bool:
+	var role := String(mark.get("role", ""))
+	if role in ["tail_lamp", "driver_window"] or mark.get("color", "") == "glass":
+		return true
+	if Content.PANELS.has(role):
+		return finish_of(mark) != on
+	return _narrowest(_outline(mark["shape"])) >= (FURTHER_LAMP if role == "head_lamp" else FURTHER_MARK)
+
+
+static func _mark_afar(mark: Dictionary) -> Dictionary:
+	var out := mark.duplicate()
+	var shape := _outline(mark["shape"])
+	if shape.size() >= 8 and _narrowest(shape) < FAR_ROUND:
+		var box := _box_of(shape)
+		out["shape"] = [[box.position.x, box.position.y], [box.end.x, box.end.y]]
+	return out
+
+
+static func _wide_enough_afar(marks: Array, i: int) -> bool:
+	var least := FAR_LAMP if marks[i].has("role") else FAR_GRILLE if marks[i].get("material", "") in ["bars", "net"] else FAR_MARK
+	if i + 1 < marks.size() and marks[i + 1].get("role", "") == "head_lamp" and _within(marks[i + 1], marks[i]):
+		least = FAR_HOUSING
+	return _narrowest(_outline(marks[i]["shape"])) >= least
+
+
+static func _within(mark: Dictionary, other: Dictionary) -> bool:
+	return mark.get("from", "side") == other.get("from", "side") and mark.get("mirror", false) == other.get("mirror", false) \
+			and _box_of(_outline(other["shape"])).encloses(_box_of(_outline(mark["shape"])))
+
+
+## Whether a mark is no more than an edge round the one after it.
+static func _frames(mark: Dictionary, next: Dictionary) -> bool:
+	if mark.has("role") or not _within(next, mark):
+		return false
+	var edge := _box_of(_outline(mark["shape"])).size - _box_of(_outline(next["shape"])).size
+	return maxf(edge.x, edge.y) <= FAR_FRAME * 2.0
+
+
+static func _mark_further(mark: Dictionary) -> Dictionary:
+	var out := mark.duplicate()
+	out.erase("sunk")
+	if Content.PANELS.has(out.get("role", "")):
+		out.erase("role")
+	if out["shape"].size() >= 8 and not out.get("role", "") == "tail_lamp":
+		out["shape"] = range(0, out["shape"].size(), 2).map(func(i: int) -> Array: return mark["shape"][i])
+	return out
 
 
 ## Faces of `bare` where the part puts them; none of them if they are too small for the
 ## stand-in of a model `far_length` long.
 static func place(part: Dictionary, faces: Array, far_length := 0.0) -> Array:
-	if faces.is_empty() or far_length > 0.0 and finish_of(part)[1] != "light" and box_round(faces).size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
+	var seen: int = SEEN.get(part.get("seen", ""), SEEN_BOTH)
+	if faces.is_empty() or (far_length > 0.0 and seen != SEEN_BOTH):
+		return []
+	if far_length > 0.0 and finish_of(part)[1] != "light" and box_round(faces).size.length() < minf(FAR_PART * far_length, FAR_PART_MOST):
 		return []
 	var at := placement(part)
+	var turn := Transform3D(at.basis, Vector3.ZERO)
+	var stays := at == Transform3D.IDENTITY
 	var out := []
+	var last := []  # (faces next to each other mostly have the same finish)
+	var finish := []
 	for face in faces:
-		var points: PackedVector3Array = at * (face[0] as PackedVector3Array)
-		var normals: PackedVector3Array = Transform3D(at.basis, Vector3.ZERO) * (face[1] as PackedVector3Array)
-		out.append([points, normals, face[2]])
+		var points: PackedVector3Array = face[0] if stays else at * (face[0] as PackedVector3Array)
+		var normals: PackedVector3Array = face[1] if stays else turn * (face[1] as PackedVector3Array)
+		if not is_same(last, face[2]):
+			last = face[2]
+			finish = last if seen == SEEN_BOTH else [last[0], last[1], last[2], seen] + last.slice(4)
+		out.append([points, normals, finish])
 		if part.get("mirror", false):
-			out.append([_mirrored(points), _mirrored(normals), face[2]])
+			out.append([_mirrored(points), _mirrored(normals), finish])
 	return out
 
 
@@ -100,7 +285,7 @@ static func box_round(faces: Array) -> AABB:
 
 ## From afar anything that is not a skin is a box.
 static func _plain(part: Dictionary, size: Vector3) -> Array:
-	if part.get("type", "") in ["seat", "ring"]:  # (behind windows that are only painted on; a hole filled in)
+	if part.get("type", "") in ["seat", "ring", "helm"]:  # (behind windows that are only painted on; a hole filled in)
 		return []
 	return _triangles(MeshBatcher.unit_arrays("box"), size, finish_of(part))
 
@@ -136,90 +321,183 @@ static func _triangles(shape: Array, scale: Vector3, finish: Array) -> Array:
 ## The faces of a "loft" part as nothing but their points, which loft() makes faces of.
 ## (Each of the two takes long enough to be done on its own: core/recipe.gd.)
 static func loft_points(part: Dictionary, far: bool) -> Array[PackedVector3Array]:
-	var arches: Array = [] if far else part.get("arches", [])
-	return _split_at_arches(Shapes.skin_faces(_rings(part, part.get("sections", []), arches, far)), arches)
+	return Shapes.skin_faces(_rings(part, part.get("sections", []), far))
 
 
 static func loft(part: Dictionary, points: Array[PackedVector3Array], far: bool) -> Array:
-	var arches: Array = [] if far else part.get("arches", [])
 	var normals := Shapes.crease(points, CREASE_FAR if far else CREASE)
 	var finish := finish_of(part)
 	var out := []
 	for f in points.size():
-		var own := finish
-		if _in_arch(points[f], arches):
-			own = ["dark", "dark", ""]
-		elif (far or part.get("open", false)) and Shapes.outward(points[f]).normalized().y < (-0.9 if far else -0.5):
+		if (far or part.get("open", false)) and Shapes.outward(points[f]).normalized().y < (-0.9 if far else -0.5):
 			continue
-		out.append([points[f], normals[f], own])
+		out.append([points[f], normals[f], finish])
 	return out
 
 
-## A face of four points that is half the inside of an arch and half the skin beside it
-## bends along the arch's edge: there it is two.
-static func _split_at_arches(faces: Array[PackedVector3Array], arches: Array) -> Array[PackedVector3Array]:
-	if arches.is_empty():
-		return faces
+## The skin's rings, one for each section.
+static func _rings(part: Dictionary, sections: Array, far: bool) -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
-	for face in faces:
-		var whole := true
-		if face.size() == 4 and not _in_arch(face, arches):
-			for k in 2:
-				var one := PackedVector3Array([face[k], face[k + 1], face[k + 2]])
-				var two := PackedVector3Array([face[k + 2], face[(k + 3) % 4], face[k]])
-				if _in_arch(one, arches) != _in_arch(two, arches):
-					Shapes.keep_face(out, one)
-					Shapes.keep_face(out, two)
-					whole = false
-					break
-		if whole:
-			out.append(face)
-	return out
-
-
-## The inside of a wheel arch: every point of it on the arch or below.
-static func _in_arch(face: PackedVector3Array, arches: Array) -> bool:
-	for arch in arches:
-		var inside := true
-		for p in face:
-			var off := absf(p.z - float(arch[0]))
-			var radius := float(arch[2])
-			if off > radius + 0.0001 or p.y > float(arch[1]) + sqrt(maxf(0.0, radius * radius - off * off)) + 0.001:
-				inside = false
-				break
-		if inside:
-			return true
-	return false
-
-
-## The skin's rings: one for each section, and a few along each wheel arch, whose lower
-## edge is lifted to the arch.
-static func _rings(part: Dictionary, sections: Array, arches: Array, far: bool) -> Array[PackedVector3Array]:
-	var corner := float(part.get("corner", 0.4))
-	var count := FAR_POINTS if far else int(part.get("points", 16))
-	var cuts := []  # [z, the arch's height there]
+	var before: Array = []
 	for i in sections.size():
-		var z := float(sections[i][0])
-		var inside := arches.any(func(arch: Array) -> bool: return absf(z - float(arch[0])) < float(arch[2]) + 0.02)
-		var spare := false
 		if far and i > 0 and i < sections.size() - 1:
-			var bend := _bend(_section_at(sections, cuts[-1][0]), sections[i], sections[i + 1])
-			spare = bend < (FAR_BEND_NEAR if z - float(cuts[-1][0]) < FAR_SECTIONS else FAR_BEND)
-		if not inside and not spare:
-			cuts.append([z, -INF])
-	for arch in arches:
-		for k in ARCH_STEPS + 1:
-			var angle := PI * k / ARCH_STEPS
-			var z := float(arch[0]) - float(arch[2]) * cos(angle)
-			cuts.append([z, float(arch[1]) + float(arch[2]) * sin(angle)])
-			if k == 0 or k == ARCH_STEPS:
-				cuts.append([z + (-0.00001 if k == 0 else 0.00001), -INF])  # (the arch's upright edge)
-	cuts.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	var out: Array[PackedVector3Array] = []
-	for cut in cuts:
-		var s := _section_at(sections, cut[0])
-		var ring := Shapes.ring(cut[0], s[1], s[2], s[3], s[4], corner, count)
-		out.append(_lift(ring, cut[1]) if cut[1] > s[3] else ring)
+			var bend := _bend(before, sections[i], sections[i + 1])
+			if bend < (FAR_BEND_NEAR if float(sections[i][0]) - float(before[0]) < FAR_SECTIONS else FAR_BEND):
+				continue
+		before = sections[i]
+		out.append(_ring(part, before, far))
+	return out
+
+
+static func _ring(part: Dictionary, s: Array, far := false) -> PackedVector3Array:
+	var half := _profile(part, far)
+	if half.is_empty():
+		return Shapes.ring(s[0], s[1], s[2], s[3], s[4], float(part.get("corner", 0.4)), FAR_POINTS if far else int(part.get("points", 16)))
+	var out := PackedVector3Array()
+	for p: Array in half:
+		out.append(Vector3(float(p[0]) * lerpf(s[1], s[2], p[1]), lerpf(s[3], s[4], p[1]), s[0]))
+	for i in range(half.size() - 1, -1, -1):
+		if out[i].x > 0.0:
+			out.append(out[i] * Vector3(-1, 1, 1))
+	return out
+
+
+static func _profile(part: Dictionary, far := false) -> Array:
+	var its := String(part.get("profile", ""))
+	if its == "" or not (far or part.get("fewer", false)):
+		return PROFILES.get(its, [])
+	if not far:
+		if not _fewer.has(its):
+			_fewer[its] = _straightened(PROFILES[its])
+		return _fewer[its]
+	return PROFILE_FAR_VAN if its == "van" else PROFILE_FAR_CABIN if its.begins_with("cabin") else PROFILE_FAR
+
+
+## A line of points without those that are next to straight between the ones that stay.
+static func _straightened(line: Array) -> Array:
+	var out := [line[0]]
+	for i in range(1, line.size() - 1):
+		var from := Vector2(out[-1][0], out[-1][1])
+		var way := (Vector2(line[i + 1][0], line[i + 1][1]) - from).normalized()
+		if absf(way.cross(Vector2(line[i][0], line[i][1]) - from)) > FURTHER_BEND:
+			out.append(line[i])
+	return out + [line[-1]]
+
+
+## How far out a skin is `y` up, at a section of it.
+static func _wide_at(part: Dictionary, s: Array, y: float) -> float:
+	var half := _profile(part)
+	if half.is_empty():
+		return _half_at(s, y, float(part.get("corner", 0.4)))
+	var up := clampf(inverse_lerp(s[3], s[4], y), 0.0, 1.0)
+	for i in half.size() - 1:
+		var a: Array = half[i]
+		var b: Array = half[i + 1]
+		if up <= float(b[1]):
+			return lerpf(float(a[0]) * lerpf(s[1], s[2], a[1]), float(b[0]) * lerpf(s[1], s[2], b[1]), inverse_lerp(a[1], b[1], up) if b[1] > a[1] else 0.0)
+	return 0.0
+
+
+## How high it is so far out from its middle: the top of it.
+static func _high_at(part: Dictionary, s: Array, x: float) -> float:
+	var half := _profile(part)
+	if half.is_empty():
+		return _deck_at(s, x, float(part.get("corner", 0.4)))
+	for i in range(half.size() - 1, 0, -1):
+		var inner := float(half[i][0]) * lerpf(s[1], s[2], half[i][1])
+		var outer := float(half[i - 1][0]) * lerpf(s[1], s[2], half[i - 1][1])
+		if x <= outer and outer > inner:
+			return lerpf(s[3], s[4], lerpf(half[i][1], half[i - 1][1], clampf(inverse_lerp(inner, outer, x), 0.0, 1.0)))
+	return s[3]
+
+
+# --- Wheel arches -----------------------------------------------------------------------
+
+## The edge of an arch from the front of its foot up and over to the back: [z, y] of each, and
+## which way is out of the arch there.
+static func _arch_edge(part: Dictionary, arch: Array) -> Array:
+	var line := PackedVector2Array()
+	var ways := PackedVector2Array()
+	var middle := Vector2(arch[0], arch[1])
+	var radius := float(arch[2])
+	var steps := int(part.get("steps", ARCH_STEPS))
+	for k in steps + 1:
+		var way := Vector2.from_angle(PI - PI * k / steps)
+		line.append(middle + way * radius)
+		ways.append(way)
+	for side: float in [-1.0, 1.0]:
+		var foot := Vector2(middle.x + side * radius, 0.0)
+		foot.y = float(_section_at(part["sections"], foot.x)[3])
+		if foot.y < middle.y - 0.01:
+			line.insert(0 if side < 0.0 else line.size(), foot)
+			ways.insert(0 if side < 0.0 else ways.size(), Vector2(side, 0.0))
+	return [line, ways]
+
+
+## An opening in the skin for a wheel, on both sides, and the dark of the inside of it.
+static func _opened(faces: Array, part: Dictionary, arch: Array) -> Array:
+	var line: PackedVector2Array = _arch_edge(part, arch)[0]
+	var shape := line.duplicate()
+	shape.append(Vector2(line[line.size() - 1].x, line[0].y - 1.0))
+	shape.append(Vector2(line[0].x, line[0].y - 1.0))
+	if _area(shape) < 0.0:
+		shape.reverse()
+	var gone := ["dark", "dark", "gone"]
+	var out := _paint_shape(faces, shape, SEEN_FROM["side"], [], gone).filter(func(face: Array) -> bool: return face[2] != gone)
+	var edge := PackedVector3Array()
+	var least := INF
+	for at in line:
+		edge.append(Vector3(_wide_at(part, _section_at(part["sections"], at.x), at.y), at.y, at.x))
+		least = minf(least, edge[edge.size() - 1].x)
+	var inside: Array[PackedVector3Array] = []
+	var middle := Vector3(0.0, arch[1], arch[0])
+	for side: float in [1.0, -1.0]:
+		var wall := PackedVector3Array()
+		for i in edge.size():
+			var a := edge[i] * Vector3(side, 1, 1)
+			var a_in := Vector3(maxf(0.05, least - ARCH_DEEP) * side, a.y, a.z)
+			wall.append(a_in)
+			if i + 1 < edge.size():
+				var b := edge[i + 1] * Vector3(side, 1, 1)
+				inside.append(_facing(PackedVector3Array([a, b, Vector3(a_in.x, b.y, b.z), a_in]), (middle - a) * Vector3(0, 1, 1)))
+		inside.append(_facing(wall, Vector3(side, 0, 0)))
+	_append(out, inside, ["dark", "dark", ""])
+	return out
+
+
+## The edge of each arch turned outwards a little, or a strip of plastic round it: a part's
+## "lip" is [how wide, how far it stands out], and a color and a material if not its own.
+static func _lipped(faces: Array, part: Dictionary) -> Array:
+	var lip: Array = part["lip"]
+	var wide := float(lip[0])
+	var proud := float(lip[1])
+	var own := finish_of(part) if lip.size() < 4 else [lip[2], lip[3], ""]
+	var round_it: Array[PackedVector3Array] = []
+	for arch: Array in part.get("arches", []):
+		var edge := _arch_edge(part, arch)
+		var strips: Array[PackedVector3Array] = []
+		for i in edge[0].size():
+			var at: Vector2 = edge[0][i]
+			var way: Vector2 = edge[1][i]
+			var strip := PackedVector3Array()
+			for step: Array in [[1.0, 0.0], [0.6, proud], [0.12, proud * 1.1], [0.0, proud * 0.6], [0.0, 0.0]]:
+				var p: Vector2 = at + way * wide * float(step[0])
+				strip.append(Vector3(_wide_at(part, _section_at(part["sections"], p.x), p.y) + float(step[1]), p.y, p.x))
+			strips.append(strip)
+		for side: float in [1.0, -1.0]:
+			for i in strips.size() - 1:
+				for k in strips[i].size() - 1:
+					var face := PackedVector3Array([strips[i][k], strips[i + 1][k], strips[i + 1][k + 1], strips[i][k + 1]])
+					var toward := Vector3(1, 0, 0) if k < 3 else Vector3(0, float(arch[1]), float(arch[0])) - face[0] * Vector3(0, 1, 1)
+					Shapes.keep_face(round_it, Transform3D(Basis.from_scale(Vector3(side, 1, 1)), Vector3.ZERO) * (_facing(face, toward) if side > 0.0 else _turned_over(_facing(face, toward))))
+	var out := faces.duplicate()
+	_append(out, round_it, [own[0], own[1], "", SEEN_CLOSE])
+	return out
+
+
+static func _turned_over(face: PackedVector3Array) -> PackedVector3Array:
+	var out := face.duplicate()
+	out.reverse()
 	return out
 
 
@@ -242,32 +520,16 @@ static func _section_at(sections: Array, z: float) -> Array:
 	return sections[0] if z < float(sections[0][0]) else sections[-1]
 
 
-## A ring with everything below `height` lifted to it, its new edge still on the skin.
-static func _lift(ring: PackedVector3Array, height: float) -> PackedVector3Array:
-	var out := ring.duplicate()
-	var count := ring.size()
-	var edge := 0.0
-	for i in count:
-		var a := ring[i]
-		var b := ring[(i + 1) % count]
-		if (a.y < height) != (b.y < height):
-			edge = maxf(edge, absf(lerpf(a.x, b.x, inverse_lerp(a.y, b.y, height))))
-	for i in count:
-		if ring[i].y < height:
-			var beside := maxf(ring[(i + 1) % count].y, ring[(i + count - 1) % count].y) >= height
-			out[i] = Vector3(signf(ring[i].x) * (edge if beside else minf(absf(ring[i].x), edge)), height, ring[i].z)
-	return out
-
-
 # --- Open hulls -------------------------------------------------------------------------
 
 ## A boat is open on top. Its "well" goes from one z to another, `wall` in from the skin and
 ## down to `floor`: the deck over it is cut away, and sides, a floor and a rim round it are put
 ## in. From afar it is only painted on.
 static func _hollowed(faces: Array, part: Dictionary, far: bool) -> Array:
+	if far and part.has("profile"):  # (a car, whose cabin is over it)
+		return faces
 	var sections: Array = part["sections"]
 	var well: Dictionary = part["well"]
-	var corner := float(part.get("corner", 0.4))
 	var wall := float(well["wall"])
 	var bottom := float(well["floor"])
 	var cuts := [float(well["from"])]
@@ -282,8 +544,8 @@ static func _hollowed(faces: Array, part: Dictionary, far: bool) -> Array:
 		for z: float in cuts:
 			var s := _section_at(sections, z)
 			var half := float(s[2]) - wall
-			above.append(Vector3(side * half, _deck_at(s, half, corner), z))
-			below.append(Vector3(side * maxf(0.05, _half_at(s, bottom, corner) - wall), bottom, z))
+			above.append(Vector3(side * half, _high_at(part, s, half), z))
+			below.append(Vector3(side * maxf(0.05, _wide_at(part, s, bottom) - wall), bottom, z))
 		cuts.reverse()
 	var shape := PackedVector2Array()
 	for p in above:
@@ -354,18 +616,52 @@ static func _half_at(s: Array, height: float, corner: float) -> float:
 static func paint(faces: Array, mark: Dictionary, far: bool) -> Array:
 	if mark.has("hollows"):
 		return _hollowed(faces, mark["hollows"], far)
+	if mark.has("opens"):
+		return _opened(faces, mark["opens"], mark["arch"])
+	if mark.has("lips"):
+		return _lipped(faces, mark["lips"])
 	var seen: Array = SEEN_FROM[String(mark.get("from", "side"))]
 	var shape := _outline(mark.get("shape", []))
-	if far and not mark.has("role") and _narrowest(shape) < FAR_MARK:
-		return faces
 	var finish := finish_of(mark, String(mark.get("role", "")))
-	faces = _paint_shape(faces, shape, seen, mark.get("depth", []), finish)
+	if finish[1] == "plate":
+		var box := _box_of(shape)
+		finish.append_array([SEEN_BOTH, Vector2(box.position.y, box.end.y)])
+	var sunk := 0.0 if far else float(mark.get("sunk", 0.0))
+	faces = _paint_shape(faces, shape, seen, mark.get("depth", []), finish, sunk)
 	if mark.get("mirror", false):
 		var other := PackedVector2Array()
 		for i in range(shape.size() - 1, -1, -1):
 			other.append(shape[i] * Vector2(-1, 1))
-		faces = _paint_shape(faces, other, seen, mark.get("depth", []), finish)
+		faces = _paint_shape(faces, other, seen, mark.get("depth", []), finish, sunk)
 	return faces
+
+
+## Of these faces those that may take a mark from this side, and the rest. (It is done once for
+## all marks that follow each other from one side: a car has fifty.)
+static func looking(faces: Array, side: String) -> Array:
+	var seen: Array = SEEN_FROM[side]
+	var out := [[], []]
+	for face in faces:
+		_measured(face)
+		var look: float = face[4][seen[0]]
+		out[0 if (absf(look) if seen[1] == 0 else look * float(seen[1])) >= LOOKS_AT_ALL else 1].append(face)
+	return out
+
+
+## The box round a face and the way it looks are kept with it.
+static func _measured(face: Array) -> void:
+	if face.size() < 5:
+		face.resize(5)
+		face[3] = box_round([face])
+		face[4] = Shapes.outward(face[0]).normalized()
+
+
+## From where to where a mark goes along the skin it is on.
+static func span_of(mark: Dictionary) -> Vector2:
+	var span := Vector2(INF, -INF)
+	for at: Array in mark["shape"]:
+		span = Vector2(minf(span.x, at[0]), maxf(span.y, at[0]))
+	return span
 
 
 ## Two points are the corners of a rectangle. Always counter-clockwise.
@@ -388,20 +684,27 @@ static func _area(shape: PackedVector2Array) -> float:
 
 
 static func _narrowest(shape: PackedVector2Array) -> float:
+	var box := _box_of(shape)
+	return minf(minf(box.size.x, box.size.y), absf(_area(shape)) / maxf(box.size.x, box.size.y))
+
+
+static func _box_of(shape: PackedVector2Array) -> Rect2:
 	var box := Rect2(shape[0], Vector2.ZERO)
 	for p in shape:
 		box = box.expand(p)
-	return minf(box.size.x, box.size.y)
+	return box
 
 
-static func _paint_shape(faces: Array, shape: PackedVector2Array, seen: Array, depth: Array, finish: Array) -> Array:
+## sunk: so far into the skin (m; less than nothing: out of it), with its sides round it. What
+## hardly looks that way is left out, unless a depth says where the shape ends, or it is to be
+## "gone" altogether.
+static func _paint_shape(faces: Array, shape: PackedVector2Array, seen: Array, depth: Array, finish: Array, sunk := 0.0) -> Array:
 	var along: int = seen[0]
 	var u: int = seen[2]
 	var v: int = seen[3]
-	var box := Rect2(shape[0], Vector2.ZERO)
+	var box := _box_of(shape)
 	var edges := []  # [direction into the shape, how far along it the edge is]
 	for i in shape.size():
-		box = box.expand(shape[i])
 		var way := shape[(i + 1) % shape.size()] - shape[i]
 		var inward := Vector3.ZERO
 		inward[u] = -way.y
@@ -416,32 +719,61 @@ static func _paint_shape(faces: Array, shape: PackedVector2Array, seen: Array, d
 		edges.append([inward, float(depth[0])])
 		edges.append([-inward, -float(depth[1])])
 	var out := []
+	var end := box.end
+	var least_look := -1.0 if finish[2] == "gone" and seen[1] == 0 else LOOKS if depth.is_empty() else LOOKS_AT_ALL
 	for face in faces:
-		var points: PackedVector3Array = face[0]
-		var least := Vector2(INF, INF)
-		var most := -least
-		for p in points:
-			var flat := Vector2(p[u], p[v])
-			least = least.min(flat)
-			most = most.max(flat)
-		if most.x <= box.position.x or most.y <= box.position.y or least.x >= box.end.x or least.y >= box.end.y:
+		_measured(face)
+		var from: Vector3 = face[3].position
+		var to: Vector3 = face[3].end
+		if to[u] <= box.position.x or to[v] <= box.position.y or from[u] >= end.x or from[v] >= end.y or (not depth.is_empty() and (to[along] <= float(depth[0]) or from[along] >= float(depth[1]))):
 			out.append(face)
 			continue
-		var look: float = Shapes.outward(points).normalized()[along]
-		if (absf(look) if seen[1] == 0 else look * float(seen[1])) < 0.2:
+		var look: float = face[4][along]
+		if (absf(look) if seen[1] == 0 else look * float(seen[1])) < least_look:
 			out.append(face)
 			continue
-		_cut(face, edges, finish, out)
+		var inside := _cut(face, edges, out)
+		if inside.is_empty():
+			continue
+		var own := finish
+		if finish[2] == "" and Content.PANELS.has(face[2][2]):
+			own = finish.duplicate()
+			own[2] = face[2][2]  # (a handle painted on a door goes with the door)
+		if sunk == 0.0:
+			out.append([inside[0], inside[1], own])
+		else:
+			var by := Vector3.ZERO
+			by[along] = -sunk * signf(look)
+			_sink(out, inside, by, edges, own, sunk > 0.0)
 	return out
 
 
-## Appends to `out` the pieces of a face inside all the edges, with `finish`, and the
-## rest as they were.
-static func _cut(face: Array, edges: Array, finish: Array, out: Array) -> void:
+## A piece of a skin moved into it (or out), and its sides, along those of its edges that are
+## edges of what was painted.
+static func _sink(out: Array, piece: Array, by: Vector3, edges: Array, finish: Array, inward: bool) -> void:
+	var points: PackedVector3Array = piece[0]
+	out.append([Transform3D(Basis.IDENTITY, by) * points, piece[1], finish])
+	var beside: Array = ["dark", "plastic", finish[2]] if inward else [finish[0], finish[1], finish[2]]
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		if a.distance_squared_to(b) < 1e-7:
+			continue
+		for edge: Array in edges:
+			var way: Vector3 = edge[0]
+			var near := 0.0002 * way.length()
+			if absf(way.dot(a) - float(edge[1])) < near and absf(way.dot(b) - float(edge[1])) < near:
+				var side := _facing(PackedVector3Array([a, b, b + by, a + by]), way if inward else -way)
+				var flat := Shapes.outward(side).normalized()
+				out.append([side, PackedVector3Array([flat, flat, flat, flat]), beside])
+				break
+
+
+## The piece of a face inside all the edges, as [points, normals] (nothing if there is none);
+## the rest of it goes into `out` as it was.
+static func _cut(face: Array, edges: Array, out: Array) -> Array:
 	var points: PackedVector3Array = face[0]
 	var normals: PackedVector3Array = face[1]
-	if finish[2] == "" and Content.PANELS.has(face[2][2]):
-		finish = [finish[0], finish[1], face[2][2]]  # (a handle painted on a door goes with the door)
 	var rest := []
 	for edge in edges:
 		var way: Vector3 = edge[0]
@@ -457,7 +789,7 @@ static func _cut(face: Array, edges: Array, finish: Array, out: Array) -> void:
 			continue
 		if most <= 0.000001:
 			out.append(face)
-			return
+			return []
 		var inside := [PackedVector3Array(), PackedVector3Array()]
 		var outside := [PackedVector3Array(), PackedVector3Array()]
 		for i in points.size():
@@ -476,9 +808,14 @@ static func _cut(face: Array, edges: Array, finish: Array, out: Array) -> void:
 		rest.append([outside[0], outside[1], face[2]])
 		points = inside[0]
 		normals = inside[1]
-	for piece in rest + [[points, normals, finish]]:
-		if piece[0].size() > 2 and Shapes.outward(piece[0]).length_squared() > 1e-14:
+	for piece in rest:
+		if _is_something(piece[0]):
 			out.append(piece)
+	return [points, normals] if _is_something(points) else []
+
+
+static func _is_something(points: PackedVector3Array) -> bool:
+	return points.size() > 2 and Shapes.outward(points).length_squared() > 1e-14
 
 
 ## The half of a lamp toward the middle of the car (its faces are all on one side of it).
@@ -491,46 +828,36 @@ static func inner_half(lamp: Array) -> Array:
 			most = maxf(most, p.x)
 	var middle := (least + most) * 0.5
 	var inward := Vector3(-signf(middle), 0, 0)
-	var finish := ["white", "light", "reverse_lamp"]
 	var out := []
 	for face in lamp:
-		_cut(face, [[inward, inward.x * middle]], finish, out)
-	return out.filter(func(face: Array) -> bool: return face[2] == finish)
+		var half := _cut(face, [[inward, inward.x * middle]], [])
+		if not half.is_empty():
+			out.append(half + [["white", "light", "reverse_lamp"]])
+	return out
 
 
 # --- Wheels -----------------------------------------------------------------------------
 
 ## A wheel round its own middle: the tyre, and a rim that looks to +X, or both ways
-## (`both`: a scooter's, seen from either side).
+## (`both`: a scooter's, seen from either side). Twice, but for the one from afar: as it is
+## seen from close by, and with less of it from further off.
 static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	var size: Vector3 = Content.vec3(part.get("size", [0.2, 0.6, 0.6]))
 	var wide := size.x * 0.5
 	var tall := size.y * 0.5
-	var count := TYRE_POINTS_FAR if far else TYRE_POINTS
-	var spokes := int(part.get("spokes", 5))
-	var rubber := ["rubber", "rubber", ""]
-	var metal := ["silver", "metal", ""] if not part.has("color") else [String(part["color"]), String(part.get("material", "metal")), ""]
-	var inner := [Vector2(0, tall)] if both else ([Vector2(-wide, tall)] if far else [Vector2(-wide, 0), Vector2(-wide, tall)])
 	var out := []
 	if part.get("open", false):
-		return _open_wheel(wide, tall, spokes, rubber, metal, far)
+		if far:
+			return _open_wheel(part, wide, tall, SEEN_BOTH, true)
+		return _open_wheel(part, wide, tall, SEEN_CLOSE) + _open_wheel(part, wide, tall, SEEN_FURTHER)
 	if far:
 		# (Of the tread only the lower half: the rest is in the body.)
-		_turned(out, inner + [Vector2(wide, tall)], count, rubber, 0 if both else count / 2)
-		_turned(out, [Vector2(wide, tall), Vector2(wide, tall * 0.62)], count, rubber)
-		var disc := PackedVector3Array()
-		for i in count:
-			disc.append(Vector3(wide, tall * 0.62 * sin(TAU * i / count), tall * 0.62 * cos(TAU * i / count)))
-		_append(out, [disc], metal)
+		_turned(out, [Vector2(0 if both else -wide, tall), Vector2(wide, tall)], TYRE_POINTS_FAR, ["rubber", "rubber", ""], 0 if both else TYRE_POINTS_FAR / 2)
+		_turned(out, [Vector2(wide, tall), Vector2(wide, tall * 0.66)], TYRE_POINTS_FAR, ["rubber", "rubber", ""])
+		_turned(out, [Vector2(wide, tall * 0.66), Vector2(wide, 0)], TYRE_POINTS_FAR, _rim_of(part))
 	else:
-		_turned(out, inner + [Vector2(wide * 0.72, tall), Vector2(wide, tall * 0.9), Vector2(wide, tall * 0.66)], count, rubber)
-		if spokes == 0:  # a plain steel wheel
-			_turned(out, [Vector2(wide, tall * 0.66), Vector2(wide * 0.6, tall * 0.56), Vector2(wide * 0.85, tall * 0.3), Vector2(wide * 0.85, 0)], count, metal)
-		else:
-			_turned(out, [Vector2(wide, tall * 0.66), Vector2(wide * 0.45, tall * 0.58)], count, metal)
-			_turned(out, [Vector2(wide * 0.45, tall * 0.58), Vector2(wide * 0.45, 0)], count, ["dark", "dark", ""])
-			_spokes(out, wide, tall, spokes, metal)
-			_turned(out, [Vector2(wide * 0.8, tall * 0.17), Vector2(wide * 0.95, tall * 0.13), Vector2(wide * 0.95, 0)], 6, metal)
+		_wheel_close(out, part, wide, tall, both)
+		_wheel_further(out, part, wide, tall, both)
 	if both:
 		var turn := Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 		for face in out.duplicate():
@@ -538,16 +865,106 @@ static func wheel(part: Dictionary, both: bool, far := false) -> Array:
 	return out
 
 
+static func _rim_of(part: Dictionary) -> Array:
+	return ["silver", "metal", ""] if not part.has("color") else [String(part["color"]), String(part.get("material", "metal")), ""]
+
+
+## A tyre with a tread, shoulders and a wall that bulges; in it a rim as deep as the tyre is
+## wide, with the brake's disc behind its spokes.
+static func _wheel_close(out: Array, part: Dictionary, wide: float, tall: float, both: bool) -> void:
+	var rim := tall * float(part.get("rim", 0.68))
+	var tint := _rim_of(part)
+	var rubber := ["rubber", "rubber", "", SEEN_CLOSE]
+	var metal := [tint[0], tint[1], "", SEEN_CLOSE]
+	var inner := [String(part.get("inside", "gunmetal")), "metal", "", SEEN_CLOSE]
+	var dark := ["dark", "dark", "", SEEN_CLOSE]
+	var tyre := [Vector2(wide * 0.78, tall), Vector2(wide * 0.96, tall * 0.955), Vector2(wide, tall * 0.87), Vector2(wide * 0.9, rim)]
+	if both:
+		tyre.push_front(Vector2(0, tall))
+	else:
+		tyre = [Vector2(-wide, tall * 0.9), Vector2(-wide * 0.78, tall)] + tyre
+		_turned(out, [Vector2(-wide, 0), Vector2(-wide, tall * 0.9)], 16, dark)
+	_turned(out, tyre, TYRE_POINTS, rubber)
+	if int(part.get("spokes", 5)) == 0:  # a pressed steel wheel: a dish with holes round it
+		_turned(out, [Vector2(wide * 0.9, rim), Vector2(wide * 0.95, rim * 0.95), Vector2(wide * 0.42, rim * 0.86), Vector2(wide * 0.38, rim * 0.74), Vector2(wide * 0.68, rim * 0.5), Vector2(wide * 0.74, rim * 0.3), Vector2(wide * 0.62, rim * 0.27)], 24, metal)
+		_turned(out, [Vector2(wide * 0.62, rim * 0.27), Vector2(wide * 0.78, rim * 0.2), Vector2(wide * 0.78, 0)], 12, inner)
+		var holes: Array[PackedVector3Array] = []
+		for k in 10:
+			var turn := Basis(Vector3.RIGHT, TAU * k / 10)
+			var hole := PackedVector3Array()
+			for corner: Array in [[0.42, 0.73, 0.055], [0.42, 0.73, -0.055], [0.6, 0.585, -0.045], [0.6, 0.585, 0.045]]:
+				hole.append(turn * Vector3(wide * float(corner[0]) + 0.004, rim * float(corner[1]), rim * float(corner[2])))
+			holes.append(_facing(hole, Vector3.RIGHT))
+		_append(out, holes, dark)
+		return
+	var deep := wide * (0.12 if both else 0.2)
+	_turned(out, [Vector2(wide * 0.9, rim), Vector2(wide * 0.95, rim * 0.945)], TYRE_POINTS, metal)
+	_turned(out, [Vector2(wide * 0.95, rim * 0.945), Vector2(deep, rim * 0.9)], TYRE_POINTS, inner)
+	_turned(out, [Vector2(deep, rim * 0.9), Vector2(deep, 0)], TYRE_POINTS / 2, dark)
+	_turned(out, [Vector2(wide * 0.36, rim * 0.68), Vector2(wide * 0.36, rim * 0.3)], 24, ["chrome", "metal", "", SEEN_CLOSE])
+	_spokes(out, part, wide, rim, metal, inner)
+	_turned(out, [Vector2(wide * 0.6, rim * 0.27), Vector2(wide * 0.84, rim * 0.22), Vector2(wide * 0.87, rim * 0.13)], 12, metal)
+	_turned(out, [Vector2(wide * 0.87, rim * 0.13), Vector2(wide * 0.9, 0)], 12, ["dark", "plastic", "", SEEN_CLOSE])
+
+
+static func _wheel_further(out: Array, part: Dictionary, wide: float, tall: float, both: bool) -> void:
+	var rim := tall * float(part.get("rim", 0.68))
+	var tint := _rim_of(part)
+	var rubber := ["rubber", "rubber", "", SEEN_FURTHER]
+	var metal := [tint[0], tint[1], "", SEEN_FURTHER]
+	if not both:
+		_turned(out, [Vector2(-wide, 0), Vector2(-wide, tall)], 8, ["dark", "dark", "", SEEN_FURTHER])
+	_turned(out, [Vector2(0 if both else -wide, tall), Vector2(wide * 0.9, tall), Vector2(wide * 0.95, rim)], TYRE_POINTS_FURTHER, rubber)
+	if int(part.get("spokes", 5)) == 0:
+		_turned(out, [Vector2(wide * 0.95, rim), Vector2(wide * 0.45, rim * 0.8), Vector2(wide * 0.7, rim * 0.4)], 12, metal)
+		_turned(out, [Vector2(wide * 0.7, rim * 0.4), Vector2(wide * 0.75, 0)], 6, metal)
+		return
+	_turned(out, [Vector2(wide * 0.95, rim), Vector2(wide * 0.7, rim * 0.9)], TYRE_POINTS_FURTHER, metal)
+	_turned(out, [Vector2(wide * 0.5, rim * 0.92), Vector2(wide * 0.5, 0)], TYRE_POINTS_FURTHER / 2, ["dark", "dark", "", SEEN_FURTHER])
+	_spokes(out, part, wide, rim, metal, [])
+
+
+## inner: what their sides are made of (none: only their faces, from further off).
+static func _spokes(out: Array, part: Dictionary, wide: float, rim: float, metal: Array, inner: Array) -> void:
+	var count := int(part.get("spokes", 5))
+	var fronts: Array[PackedVector3Array] = []
+	var sides: Array[PackedVector3Array] = []
+	for k in count:
+		var turn := Basis(Vector3.RIGHT, TAU * k / count)
+		for spoke: Array in STYLES[String(part.get("style", "star"))]:
+			var front := PackedVector3Array()
+			var back := PackedVector3Array()
+			for corner: Array in [[0.12, 0, -1.0], [0.12, 0, 1.0], [0.95, 1, 1.0], [0.95, 1, -1.0]]:
+				var end := int(corner[1])
+				var off := rim * (float(spoke[end]) + float(corner[2]) * float(spoke[2 + end]))
+				front.append(turn * Vector3(wide * (0.86 if end == 0 else 0.92), rim * float(corner[0]), off))
+				back.append(turn * Vector3(wide * 0.42, rim * float(corner[0]), off))
+			fronts.append(_facing(front, Vector3.RIGHT))
+			if not inner.is_empty():
+				var middle := (front[0] + front[1] + front[2] + front[3]) * 0.25
+				for pair: Array in [[0, 3], [1, 2]]:
+					var side := PackedVector3Array([front[pair[0]], front[pair[1]], back[pair[1]], back[pair[0]]])
+					sides.append(_facing(side, ((front[pair[0]] + front[pair[1]]) * 0.5 - middle) * Vector3(0, 1, 1)))
+	_append(out, fronts, metal)
+	if not inner.is_empty():
+		_append(out, sides, inner)
+
+
 ## A motorbike's or a bicycle's wheel: a round tyre on a thin rim, and what is between the
-## spokes is air. Seen alike from both sides.
-static func _open_wheel(wide: float, tall: float, spokes: int, rubber: Array, metal: Array, far: bool) -> Array:
+## spokes is air. Seen alike from both sides. "disc": the brake's, as a share of the wheel.
+static func _open_wheel(part: Dictionary, wide: float, tall: float, seen: int, far := false) -> Array:
 	var out := []
+	var spokes := int(part.get("spokes", 5))
+	var tint := _rim_of(part)
+	var rubber := ["rubber", "rubber", "", seen]
+	var metal := [tint[0], tint[1], "", seen]
+	var count := OPEN_POINTS if seen == SEEN_CLOSE else OPEN_POINTS_FURTHER
 	var deep := minf(wide * 2.0, tall * 0.3) if wide > 0.04 else wide * 1.6
 	if far:
 		_turned(out, [Vector2(-wide, tall - deep), Vector2(-wide * 0.7, tall), Vector2(wide * 0.7, tall), Vector2(wide, tall - deep), Vector2(-wide, tall - deep)], 12, rubber)
 		return out
-	_turned(out, [Vector2(-wide, tall - deep * 0.6), Vector2(-wide * 0.6, tall - deep * 0.1), Vector2(0, tall), Vector2(wide * 0.6, tall - deep * 0.1), Vector2(wide, tall - deep * 0.6)], OPEN_POINTS, rubber)
-	_turned(out, [Vector2(wide, tall - deep * 0.6), Vector2(wide * 0.8, tall - deep * 1.15), Vector2(-wide * 0.8, tall - deep * 1.15), Vector2(-wide, tall - deep * 0.6)], OPEN_POINTS, metal)
+	_turned(out, [Vector2(-wide, tall - deep * 0.6), Vector2(-wide * 0.6, tall - deep * 0.1), Vector2(0, tall), Vector2(wide * 0.6, tall - deep * 0.1), Vector2(wide, tall - deep * 0.6)], count, rubber)
+	_turned(out, [Vector2(wide, tall - deep * 0.6), Vector2(wide * 0.8, tall - deep * 1.15), Vector2(-wide * 0.8, tall - deep * 1.15), Vector2(-wide, tall - deep * 0.6)], count, metal)
 	var faces: Array[PackedVector3Array] = []
 	var thick := clampf(tall * 0.35 / maxf(spokes, 1.0), 0.004, 0.02)
 	var along := wide * (0.3 if spokes > 9 else 0.55)
@@ -560,11 +977,13 @@ static func _open_wheel(wide: float, tall: float, spokes: int, rubber: Array, me
 		for i in 4:
 			var next := (i + 1) % 4
 			var side := PackedVector3Array([ends[0][i], ends[1][i], ends[1][next], ends[0][next]])
-			if Shapes.outward(side).dot((side[0] + side[2]) * 0.5 - hub) < 0.0:
-				side.reverse()
-			faces.append(side)
+			faces.append(_facing(side, (side[0] + side[2]) * 0.5 - hub))
 	_append(out, faces, metal)
 	_turned(out, [Vector2(-wide * 1.1, 0), Vector2(-wide * 1.1, tall * 0.12), Vector2(wide * 1.1, tall * 0.12), Vector2(wide * 1.1, 0)], 8, metal)
+	if part.has("disc") and seen == SEEN_CLOSE:
+		var disc := tall * float(part["disc"])
+		_turned(out, [Vector2(-wide * 0.95, disc * 0.62), Vector2(-wide * 0.95, disc), Vector2(-wide * 0.9, disc), Vector2(-wide * 0.9, disc * 0.62)], 28, ["silver", "metal", "", seen])
+		_turned(out, [Vector2(wide * 0.9, disc * 0.62), Vector2(wide * 0.9, disc), Vector2(wide * 0.95, disc), Vector2(wide * 0.95, disc * 0.62)], 28, ["silver", "metal", "", seen])
 	return out
 
 
@@ -580,21 +999,6 @@ static func _turned(out: Array, line: Array, count: int, finish: Array, from := 
 				var angle: float = TAU * corner[1] / count
 				face.append(Vector3(at.x, at.y * sin(angle), at.y * cos(angle)))
 			Shapes.keep_face(faces, face)
-	_append(out, faces, finish)
-
-
-static func _spokes(out: Array, wide: float, tall: float, count: int, finish: Array) -> void:
-	var faces: Array[PackedVector3Array] = []
-	for k in count:
-		var turn := Basis(Vector3.RIGHT, TAU * k / count)
-		var front := PackedVector3Array()
-		var back := PackedVector3Array()
-		for corner in [[0.78, 0.10, -0.115], [0.78, 0.10, 0.115], [0.86, 0.60, 0.085], [0.86, 0.60, -0.085]]:
-			front.append(turn * Vector3(wide * corner[0], tall * corner[1], tall * corner[2]))
-			back.append(turn * Vector3(wide * 0.4, tall * corner[1], tall * corner[2]))
-		faces.append(front)
-		faces.append(PackedVector3Array([front[0], front[3], back[3], back[0]]))
-		faces.append(PackedVector3Array([front[2], front[1], back[1], back[2]]))
 	_append(out, faces, finish)
 
 

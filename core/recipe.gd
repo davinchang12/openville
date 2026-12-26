@@ -16,6 +16,17 @@ const LINING := 0.035
 const WHEELS_OUT := 0.01
 ## Faces that go into a mesh in one piece of the work.
 const AT_ONCE := 150
+## Which of its faces a mesh is drawn with goes by how large it is in the picture: those only
+## for close by (core/model_faces.gd, SEEN) give way to those only for further off where so much
+## (m) is less than the few pixels of the viewport's `mesh_lod_threshold`. About 7 m off on a
+## phone, 20 on a large screen.
+const FINEST := 0.026
+## While marks are painted on a skin from one side its faces lie in so many heaps, one behind
+## the other along it, and those too long for one in a heap of their own: a mark looks only
+## through those it reaches.
+const HEAPS := 7
+## A number plate lower than this (m) has small letters: a motorbike's.
+const SMALL_PLATE := 0.075
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
 const COVER_OFF := 0.012
 
@@ -23,10 +34,16 @@ var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": AABB(), "panels": 
 
 var _model: Dictionary
 var _parts: Array
+var _side := 1.0  # -1: the driver sits on the right
 var _skin: Material  # what the whole of it is finished with, null if each part has its own
 var _todo: Array[Callable] = []
 var _faces: Array = []  # of the part being worked on
-var _simple := {}  # part -> its faces as seen from afar, where they were needed before
+var _aside: Array = []  # those of them that look another way than the marks being painted
+var _heaps: Array[Array] = []  # and those that look that way (none: they are in _faces)
+var _heaps_from := 0.0
+var _heap_long := 1.0
+var _bare := {}  # part -> its faces before anything is painted on it, where they are wanted again
+var _further := {}  # part -> what stands in for it from further off
 var _boxes := {}  # part -> the box round it, of those whose faces say it
 var _near := {}  # material -> faces
 var _lamps := []  # the faces of the tail lamps
@@ -37,14 +54,19 @@ var _far := []
 var _detail := 0.0
 
 
-func _init(model: Dictionary) -> void:
+func _init(model: Dictionary, side := 1.0) -> void:
 	_model = model
+	_side = side
 	_parts = model.get("parts", [])
 	if Content.bodywork(model) != "":
 		_skin = Content.material("white", "carpaint")
 	out["seats"] = model.get("seats", [])
 	for i in _parts.size():
+		var other: Dictionary = ModelFaces.further(_parts[i]) if _skin else {}
 		_todo.append(_begin.bind(i, false, _sort))
+		if not other.is_empty():
+			_further[i] = other
+			_todo.append(_begin.bind(i, false, _sort_further, false, other))
 	_todo.append_array([_line, _measure, _draw_near, _draw_far, _finish])
 
 
@@ -62,30 +84,85 @@ func _next(steps: Array[Callable]) -> void:
 	_todo = steps
 
 
-## A part, a mark at a time, and then what is to be done with its faces.
-func _begin(index: int, far: bool, then: Callable) -> void:
-	var part: Dictionary = _parts[index]
+## A part, a mark at a time, and then what is to be done with its faces. other: in its place.
+func _begin(index: int, far: bool, then: Callable, lining := false, other := {}) -> void:
+	var part: Dictionary = _parts[index] if other.is_empty() else other
 	if part.get("type", "box") == "wheel":
 		then.call(index)
 		return
-	if far and _simple.has(index):
-		_faces = _simple[index]
-		then.call(index)
-		return
 	var steps: Array[Callable] = []
-	if part.get("type", "box") == "loft":
+	if not other.is_empty() and _bare.has(index):
+		_faces = _bare[index]
+	elif part.get("type", "box") == "loft":
 		var points := ModelFaces.loft_points(part, far)
-		steps.append(func() -> void: _faces = ModelFaces.loft(part, points, far))
+		steps.append(_skin_over.bind(index, part, points, far))
 	else:
 		_faces = ModelFaces.bare(part, far)
-	for mark: Dictionary in ModelFaces.marks_of(part):
+	var from := ""
+	for mark: Dictionary in ModelFaces.marks_of(part, far, lining):
+		var side := String(mark.get("from", "side")) if mark.has("shape") else ""
+		if side != from:
+			steps.append(_turn_to.bind(side))
+			from = side
 		steps.append(_mark.bind(mark, far))
+	if from != "":
+		steps.append(_turn_to.bind(""))
 	steps.append(then.bind(index))
 	_next(steps)
 
 
+func _skin_over(index: int, part: Dictionary, points: Array[PackedVector3Array], far: bool) -> void:
+	_faces = ModelFaces.loft(part, points, far)
+	if not far and _further.has(index) and not _further[index].has("fewer"):
+		_bare[index] = _faces
+
+
+## The next marks are from this side: the faces that look another way wait ("": all are back).
+func _turn_to(side: String) -> void:
+	for heap in _heaps:
+		_faces += heap
+	_heaps = []
+	_faces += _aside
+	_aside = []
+	if side == "":
+		return
+	var split := ModelFaces.looking(_faces, side)
+	_faces = []
+	_aside = split[1]
+	var along: int = ModelFaces.SEEN_FROM[side][2]
+	var least := INF
+	var most := -INF
+	for face: Array in split[0]:
+		var box: AABB = face[3]
+		least = minf(least, box.position[along])
+		most = maxf(most, box.end[along])
+	_heaps_from = least
+	_heap_long = maxf((most - least) / HEAPS, 0.01)
+	for i in HEAPS + 1:
+		_heaps.append([])
+	for face: Array in split[0]:
+		var box: AABB = face[3]
+		var first := _heap_at(box.position[along])
+		_heaps[first if first == _heap_at(box.end[along]) else HEAPS].append(face)
+
+
+func _heap_at(place: float) -> int:
+	return clampi(int((place - _heaps_from) / _heap_long), 0, HEAPS - 1)
+
+
 func _mark(mark: Dictionary, far: bool) -> void:
-	_faces = ModelFaces.paint(_faces, mark, far)
+	if _heaps.is_empty():
+		_faces = ModelFaces.paint(_faces, mark, far)
+		return
+	var span := ModelFaces.span_of(mark)
+	var first := _heap_at(span.x)
+	var last := _heap_at(span.y)
+	var mirrored: bool = mark.get("mirror", false)
+	for i in _heaps.size():
+		if _heaps[i].is_empty():
+			continue
+		if i == HEAPS or (i >= first and i <= last) or (mirrored and i >= _heap_at(-span.y) and i <= _heap_at(-span.x)):
+			_heaps[i] = ModelFaces.paint(_heaps[i], mark, far)
 
 
 func _sort(index: int) -> void:
@@ -94,7 +171,10 @@ func _sort(index: int) -> void:
 	if type == "wheel":
 		_add_wheels(part)
 		return
-	var faces := ModelFaces.place(part, _faces)
+	if _further.has(index):
+		part = part.duplicate()
+		part["seen"] = "close"
+	var faces := ModelFaces.place(_on_its_side(part), _faces)
 	if type in ["loft", "rounded"]:
 		_boxes[index] = ModelFaces.box_round(faces)
 	for face in faces:
@@ -112,6 +192,22 @@ func _sort(index: int) -> void:
 			_sort_face(face)
 
 
+## (Its windows and its brake lamps are meshes of their own, the same from close by.)
+func _sort_further(index: int) -> void:
+	for face in ModelFaces.place(_on_its_side(_further[index]), _faces):
+		if face[2][2] != "tail_lamp" and face[2][1] != "glass":
+			_sort_face(face)
+
+
+## What is the driver's goes to the side the driver sits on.
+func _on_its_side(part: Dictionary) -> Dictionary:
+	if not part.get("driver", false) or _side > 0.0:
+		return part
+	var out := part.duplicate()
+	out["offset"] = [-float(part["offset"][0]), part["offset"][1], part["offset"][2]]
+	return out
+
+
 ## The inside of a part with windows in it, as its simpler stand-in has it: what is not
 ## window, dark (or in the part's "lining", and lit at night), a little further in and turned
 ## to look inward.
@@ -121,12 +217,11 @@ func _line() -> void:
 	var steps: Array[Callable] = []
 	for i in _parts.size():
 		if _parts[i].get("marks", []).any(func(mark: Dictionary) -> bool: return mark.get("color", "") == "glass"):
-			steps.append(_begin.bind(i, true, _add_lining))
+			steps.append(_begin.bind(i, true, _add_lining, true))
 	_next(steps)
 
 
 func _add_lining(index: int) -> void:
-	_simple[index] = _faces
 	var looks := [_parts[index]["lining"], "cabin", ""] if _parts[index].has("lining") else ["dark", "cloth", ""]
 	for face in ModelFaces.place(_parts[index], _faces, 0.01):
 		if face[2][1] == "glass" or face[2][1] == "light":
@@ -148,6 +243,7 @@ func _measure() -> void:
 func _draw_near() -> void:
 	var steps: Array[Callable] = []
 	for material_used: Material in _near:
+		_near[material_used] = in_order(_near[material_used])
 		steps.append(_draw.bind(_near[material_used], material_used, _skin != null, _detail, "skin" if _skin else ""))
 		if _skin:
 			steps.append(_name_panels.bind(_near[material_used]))
@@ -170,7 +266,7 @@ func _draw_in_pieces(faces: Array, drawn: Dictionary, finished: bool) -> void:
 	for from in range(0, faces.size(), AT_ONCE):
 		steps.append(_gather.bind(points, faces.slice(from, from + AT_ONCE), finished))
 	steps.append(func() -> void:
-		drawn["mesh"] = _joined(points, finished)
+		drawn["mesh"] = _joined(points, finished, _counts(faces))
 		out["drawn"].append(drawn))
 	if finished:
 		steps.append(func() -> void: drawn["bodywork"] = _bodywork(drawn["mesh"]))
@@ -187,7 +283,7 @@ func _bodywork(mesh: ArrayMesh) -> PackedInt32Array:
 	var finish := CarPaint.uv("carpaint", "")
 	var was: Color = Content.color(Content.bodywork(_model))
 	for i in tints.size():
-		if finishes[i].is_equal_approx(finish) and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02:
+		if finishes[i].x == finish.x and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02:
 			found.append(i)
 	return found
 
@@ -272,7 +368,7 @@ static func _panels(faces: Array) -> Dictionary:
 func _add_wheels(part: Dictionary) -> void:
 	var centers := _wheel_centers(part)
 	var both := absf(centers[0].x) < 0.01
-	var kind := [part.get("size"), part.get("spokes"), part.get("color"), part.get("material"), part.get("open", false), both]
+	var kind := ["size", "spokes", "color", "material", "open", "style", "rim", "inside", "disc"].map(func(what: String) -> Variant: return part.get(what)) + [both]
 	if not _wheel_kinds.has(kind):
 		_wheel_kinds[kind] = {"part": part, "both": both, "centers": []}
 	_wheel_kinds[kind]["centers"].append_array(centers)
@@ -312,6 +408,7 @@ static func _middle(points: PackedVector3Array) -> Vector3:
 ## One mesh of faces. finished: with each point's color and finish in it (for the skin's
 ## material). off: moved this far the way it looks, all of it together.
 static func _mesh(faces: Array, finished: bool, off := 0.0) -> ArrayMesh:
+	faces = in_order(faces)
 	var out_by := Vector3.ZERO
 	if off > 0.0:
 		for face in faces:
@@ -320,7 +417,23 @@ static func _mesh(faces: Array, finished: bool, off := 0.0) -> ArrayMesh:
 		out_by = out_by.normalized() * off
 	var points := _no_points()
 	_gather(points, faces, finished, out_by)
-	return _joined(points, finished)
+	return _joined(points, finished, _counts(faces))
+
+
+## First the faces that are always there, then those for close by, then those for further off.
+static func in_order(faces: Array) -> Array:
+	var out: Array[Array] = [[], [], []]
+	for face in faces:
+		out[ModelFaces.SEEN_BOTH if face[2].size() < 4 else face[2][3]].append(face)
+	return out[0] + out[1] + out[2]
+
+
+## How many corners of triangles there are of each (see in_order).
+static func _counts(faces: Array) -> PackedInt32Array:
+	var out := PackedInt32Array([0, 0, 0])
+	for face in faces:
+		out[ModelFaces.SEEN_BOTH if face[2].size() < 4 else face[2][3]] += (face[0].size() - 2) * 3
+	return out
 
 
 ## [points, normals, colors, finishes], to be filled by _gather and made a mesh by _joined.
@@ -333,19 +446,34 @@ static func _gather(into: Array, faces: Array, finished: bool, out_by := Vector3
 	var normals: PackedVector3Array = into[1]
 	var tints: PackedColorArray = into[2]
 	var finishes: PackedVector2Array = into[3]
+	var last := []  # (faces next to each other mostly have the same finish)
+	var tint := Color.WHITE
+	var finish := Vector2.ZERO
+	var span := Vector2.ZERO
 	for face in faces:
-		var tint: Color = Content.color(face[2][0])
-		var finish := CarPaint.uv(face[2][1], face[2][0]) if finished else Vector2.ZERO
-		for k in range(1, face[0].size() - 1):
-			for i in [0, k, k + 1]:
-				points.append(face[0][i] + out_by)
-				normals.append(face[1][i])
-				if finished:
-					tints.append(tint)
-					finishes.append(finish)
+		if finished and not is_same(last, face[2]):
+			last = face[2]
+			tint = Content.color(last[0])
+			finish = CarPaint.uv(last[1], last[0])
+			span = last[4] if last.size() > 4 else Vector2.ZERO
+		var p: PackedVector3Array = face[0]
+		var n: PackedVector3Array = face[1]
+		if out_by != Vector3.ZERO:
+			p = Transform3D(Basis.IDENTITY, out_by) * p
+		for k in range(1, p.size() - 1):
+			points.append_array(PackedVector3Array([p[0], p[k], p[k + 1]]))
+			normals.append_array(PackedVector3Array([n[0], n[k], n[k + 1]]))
+			if not finished:
+				continue
+			tints.append_array(PackedColorArray([tint, tint, tint]))
+			if span == Vector2.ZERO:
+				finishes.append_array(PackedVector2Array([finish, finish, finish]))
+			else:
+				for i: int in [0, k, k + 1]:
+					finishes.append(Vector2(finish.x, inverse_lerp(span.x, span.y, p[i].y) + (2.0 if span.y - span.x < SMALL_PLATE else 0.0)))
 
 
-static func _joined(points: Array, finished: bool) -> ArrayMesh:
+static func _joined(points: Array, finished: bool, counts: PackedInt32Array) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points[0]
@@ -356,15 +484,30 @@ static func _joined(points: Array, finished: bool) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.create_from_arrays(arrays)
 	tool.index()
-	return made_of(tool.commit_to_arrays()) if finished else tool.commit()
+	if not finished:
+		return tool.commit()
+	var made := tool.commit_to_arrays()
+	if counts[ModelFaces.SEEN_CLOSE] + counts[ModelFaces.SEEN_FURTHER] == 0:
+		return made_of(made)
+	var all: PackedInt32Array = made[Mesh.ARRAY_INDEX]
+	var both := counts[ModelFaces.SEEN_BOTH]
+	var close := both + counts[ModelFaces.SEEN_CLOSE]
+	made[Mesh.ARRAY_INDEX] = all.slice(0, close)
+	return made_of(made, all.slice(0, both) + all.slice(close))
 
 
-## A mesh of these points that also remembers them (`points_of`).
-static func made_of(arrays: Array) -> ArrayMesh:
+## A mesh of these points that also remembers them (`points_of`). further: the triangles it has
+## from further off, if not the same (`further_of`).
+static func made_of(arrays: Array, further := PackedInt32Array()) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {} if further.is_empty() else {FINEST: further})
 	mesh.set_meta(&"points", arrays)
+	mesh.set_meta(&"further", further)
 	return mesh
+
+
+static func further_of(mesh: Mesh) -> PackedInt32Array:
+	return mesh.get_meta(&"further", PackedInt32Array())
 
 
 ## The points of a mesh, to make another of. (To ask the graphics card for them is to wait

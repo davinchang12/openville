@@ -21,21 +21,26 @@ from validate_story import Story, check_strings
 ROOT = Path(__file__).resolve().parent.parent / "content"
 
 KNOWN_TAGS = {"pickable", "edible", "vendor", "deliverable", "dropoff", "wearable", "sleep", "wardrobe", "cash", "board", "relic", "somebodys"}
-PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism", "seat", "ring"}
-MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint", "cabin"}
+PART_TYPES = {"box", "rounded", "loft", "wheel", "cylinder", "cone", "sphere", "capsule", "prism", "seat", "ring", "helm"}
+MATERIALS = {"paint", "lacquer", "concrete", "asphalt", "glass", "window", "light", "metal", "plastic", "wood", "foliage", "cloth", "skin", "rubber", "dark", "sign", "carpaint", "cabin", "gloss", "bars", "net", "plate"}
 # What a part of a vehicle can be made of: the finishes in core/car_paint.gd, and lamps.
-CARPAINT_FINISHES = {"carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light", "cabin"}
+CARPAINT_FINISHES = {"gloss", "bars", "net", "plate", "carpaint", "plastic", "metal", "glass", "rubber", "dark", "cloth", "wood", "paint", "light", "cabin"}
+# Only there: nothing else is drawn with them.
+ONLY_WITH_CARPAINT = {"gloss", "bars", "net", "plate"}
+# Cross-sections of a skin, and how a wheel's spokes go (PROFILES and STYLES in core/model_faces.gd).
+PROFILES = {"soft", "crisp", "square", "low", "hips", "van", "cabin", "cabin_square"}
+WHEEL_STYLES = {"star", "twin", "fork", "blade", "slim"}
 MARK_SIDES = {"front", "back", "top", "side", "left", "right"}
 MARK_ROLES = {"head_lamp", "tail_lamp", "driver_window", "front_bumper", "rear_bumper", "door", "hood"}
 ALLOWED_LICENSES = {"CC-BY-4.0", "CC0-1.0"}
 MAX_PARTS = 16          # keeps models low-poly and cheap to draw
-MAX_SECTIONS = 16       # in one loft
+MAX_SECTIONS = 20       # in one loft
 MAX_MARKS = 20          # on one loft
 MAX_ITEM_SIZE = 6.0     # meters, any axis
 MAX_VEHICLE_SIZE = 12.0
 # (All of a vehicle is one mesh, whatever it is made of.)
-MAX_VEHICLE_PARTS = 30
-MAX_VEHICLE_MARKS = 40
+MAX_VEHICLE_PARTS = 40
+MAX_VEHICLE_MARKS = 60
 MAX_WEAPON_SIZE = 1.5
 
 errors: list[str] = []
@@ -99,8 +104,20 @@ def check_model(path: Path, model, palette: set, max_size: float) -> None:
                     err(path, f"{where}: a wheel has no rot (its axle is the X axis)")
                 if not isinstance(part.get("spokes", 5), int) or not 0 <= part.get("spokes", 5) <= 12:
                     err(path, f"{where}.spokes must be a whole number from 0 to 12")
+                if part.get("style", "star") not in WHEEL_STYLES:
+                    err(path, f"{where}.style must be one of {sorted(WHEEL_STYLES)}")
+                if not (is_number(part.get("rim", 0.68)) and 0.4 <= part.get("rim", 0.68) <= 0.85):
+                    err(path, f"{where}.rim must be from 0.4 to 0.85 (a share of the wheel)")
+                if part.get("inside", "dark") not in palette:
+                    err(path, f"{where}.inside '{part['inside']}' is not in content/palette.json")
+                if "disc" in part and not (is_number(part["disc"]) and 0.2 <= part["disc"] <= 0.7):
+                    err(path, f"{where}.disc must be from 0.2 to 0.7 (a share of the wheel)")
         if not isinstance(part.get("mirror", False), bool):
             err(path, f"{where}.mirror must be true or false")
+        if part.get("seen", "close") not in ("close", "further"):
+            err(path, f"{where}.seen must be close or further")
+        if not isinstance(part.get("driver", False), bool) or (part.get("driver") and "offset" not in part):
+            err(path, f"{where}.driver must be true or false, and needs an offset")
         if "offset" in part:
             check_vec3(path, part["offset"], f"{where}.offset")
         if "rot" in part:
@@ -134,6 +151,12 @@ def check_loft(path: Path, part: dict, where: str, palette: set, max_size: float
         err(path, f"{where} is bigger than {max_size} m")
     if not (is_number(part.get("corner", 0.4)) and 0.05 <= part.get("corner", 0.4) <= 1):
         err(path, f"{where}.corner must be from 0.05 (square) to 1 (round)")
+    if part.get("profile", "soft") not in PROFILES:
+        err(path, f"{where}.profile must be one of {sorted(PROFILES)}")
+    if "lip" in part:
+        lip = part["lip"]
+        if not (isinstance(lip, list) and len(lip) in (2, 4) and is_number(lip[0]) and is_number(lip[1])) or (len(lip) == 4 and (lip[2] not in palette or lip[3] not in MATERIALS)):
+            err(path, f"{where}.lip must be [wide, how far out], or with a color and a material after that")
     points = part.get("points", 16)
     if not (isinstance(points, int) and 8 <= points <= 24 and points % 2 == 0):
         err(path, f"{where}.points must be an even number from 8 to 24")
@@ -190,8 +213,12 @@ def check_mark(path: Path, mark: dict, where: str, palette: set) -> None:
         err(path, f"{where}.color '{mark.get('color')}' is not in content/palette.json")
     if "material" in mark and mark["material"] not in MATERIALS:
         err(path, f"{where}.material must be one of {sorted(MATERIALS)}")
+    if "sunk" in mark and not (is_number(mark["sunk"]) and -0.1 <= mark["sunk"] <= 0.2):
+        err(path, f"{where}.sunk must be from -0.1 (out of the skin) to 0.2 m")
     if "role" in mark and mark["role"] not in MARK_ROLES:
         err(path, f"{where}.role must be one of {sorted(MARK_ROLES)}")
+    if mark.get("seen", "close") != "close":
+        err(path, f"{where}.seen can only be close")
     if not isinstance(mark.get("mirror", False), bool):
         err(path, f"{where}.mirror must be true or false")
 
@@ -212,6 +239,10 @@ def check_vehicle_model(path: Path, d: dict, palette: set) -> None:
         for p in parts + marks:
             if "material" in p and p["material"] not in CARPAINT_FINISHES:
                 err(path, f"material '{p['material']}' does not go with carpaint (use one of {sorted(CARPAINT_FINISHES)})")
+    else:
+        for p in parts + marks:
+            if p.get("material") in ONLY_WITH_CARPAINT:
+                err(path, f"material '{p['material']}' is only for a model with carpaint")
     for paint in d.get("paints", []):
         if paint not in palette:
             err(path, f"paints: '{paint}' is not in content/palette.json")

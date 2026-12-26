@@ -48,18 +48,42 @@ func _shapes(t: Node) -> void:
 	# A wheel arch is an opening: at the wheel nothing of the skin hangs below the arch.
 	var arched := tube.duplicate(true)
 	arched["arches"] = [[-1.0, 0.3, 0.4]]
+	arched["open"] = true
 	var under := 0
 	for face in ModelFaces.of_part(arched):
+		if face[2][0] == "dark":
+			continue  # (the inside of it, further in)
 		var middle := Vector3.ZERO
 		for p: Vector3 in face[0]:
 			middle += p / face[0].size()
 		if Vector2(middle.z + 1.0, middle.y - 0.3).length() < 0.33 and middle.y > 0.3:
 			under += 1
 	t.check(under == 0, "a wheel arch is open (%d faces in it)" % under)
+	# A grille lies in the skin, with sides round it; a handle stands out of it.
+	var deep := tube.duplicate(true)
+	deep["marks"] = [{"from": "front", "shape": [[-0.3, 0.4], [0.3, 0.6]], "color": "dark", "material": "net", "sunk": 0.04},
+			{"from": "right", "shape": [[-0.5, 0.6], [-0.3, 0.65]], "color": "chrome", "material": "metal", "sunk": -0.03}]
+	var front := INF
+	var out_by := 0.0
+	for face in ModelFaces.of_part(deep):
+		for p: Vector3 in face[0]:
+			if face[2][1] == "net":
+				front = minf(front, p.z)
+			elif face[2][1] == "metal":
+				out_by = maxf(out_by, p.x)
+	t.check(absf(front + 1.96) < 0.001 and out_by > 0.85 and absf(_area(ModelFaces.of_part(deep)) - whole - 1.6 * 0.04 - 0.5 * 0.03) < 0.01, "a grille is sunk into the skin and a handle stands out of it, with sides to them (%.3f, %.3f)" % [front, out_by])
+	# A body with a shoulder is as wide and as high as its sections say.
+	var shaped := tube.duplicate(true)
+	shaped["profile"] = "crisp"
+	var box: AABB = ModelFaces.box_round(ModelFaces.of_part(shaped))
+	t.check(box.size.x > 1.6 and box.size.x <= 1.8 and absf(box.size.y - 0.8) < 0.001 and absf(box.size.z - 4.0) < 0.001, "a skin with a shape of its own keeps to its sections (%s)" % box)
 	var inside_out := 0
-	for part in [marked, arched, {"type": "rounded", "size": [1, 1, 1], "radius": 0.2, "mirror": true, "offset": [1, 0, 0]}]:
+	for part in [marked, arched, deep, shaped, {"type": "rounded", "size": [1, 1, 1], "radius": 0.2, "mirror": true, "offset": [1, 0, 0]}]:
 		inside_out += _inside_out(ModelFaces.of_part(part))
-	inside_out += _inside_out(ModelFaces.wheel({"size": [0.2, 0.6, 0.6], "spokes": 5}, true))
+	for style: String in ModelFaces.STYLES:
+		inside_out += _inside_out(ModelFaces.wheel({"size": [0.2, 0.6, 0.6], "spokes": 5, "style": style}, true))
+	inside_out += _inside_out(ModelFaces.wheel({"size": [0.2, 0.6, 0.6], "spokes": 0}, false))
+	inside_out += _inside_out(ModelFaces.wheel({"size": [0.05, 0.6, 0.6], "spokes": 10, "open": true, "disc": 0.4}, true))
 	t.check(inside_out == 0, "every face looks the way its normals say (%d do not)" % inside_out)
 
 
@@ -79,12 +103,18 @@ func _models(t: Node) -> void:
 		var middles := model.get_children().filter(func(n: Node) -> bool: return n is GeometryInstance3D).map(func(n: GeometryInstance3D) -> Vector3: return n.custom_aabb.get_center())
 		t.check(not model.has_method("sit") or middles.all(func(at: Vector3) -> bool: return at == middles[0]), "%s changes for its simpler self all at once, not wheels first" % id)
 		var close := _drawn(model, 5.0)
+		var further := _drawn(model, 20.0, true)
 		var afar := _drawn(model, 100.0)
 		# (One more go for a second kind of wheel: a wider one behind, a bus's in pairs. And a bus
 		# is ridden in: it has ten seats for two.)
-		var most := 6800 if id == "base.bus" else 4400
-		t.check(close.x <= 3 + model._turning.size() and close.x <= 5 and close.y <= most and afar.x <= 2 and afar.y <= 1000,
-				"%s is drawn in %d goes, %d triangles; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, afar.x, afar.y, first, again, other])
+		var most := 6800 if id == "base.bus" else 4000
+		t.check(close.x <= 3 + model._turning.size() and close.x <= 5 and close.y <= most * 2.5 and further.y <= most and afar.x <= 2 and afar.y <= 1000,
+				"%s is drawn in %d goes, %d triangles close by, %d a little further off; from 100 m in %d, %d triangles (%.0f ms to make the first, %.1f one more, %.1f in another color)" % [id, close.x, close.y, further.y, afar.x, afar.y, first, again, other])
+		for part: Dictionary in def["model"]["parts"]:
+			var own := _in_front(part, false)
+			if own.any(_is_lamp):
+				var left := _in_front(part, true)
+				t.check(left.any(_is_lamp) and (left.any(_is_grille) or not own.any(_is_grille)), "%s has a face from afar as well, its lamps and what is between them" % id)
 		if SIZES.has(id):
 			var box: AABB = model.get_meta("aabb")
 			var size: Array = SIZES[id]
@@ -192,6 +222,14 @@ func _on_the_road(t: Node) -> void:
 	var taken: Node3D = main.spawn_taken_vehicle("base.hatchback", high + Vector3(20, 0, 0), 0.0, "red")
 	var saved: Dictionary = main.build_save_data()["world"]["vehicles"][taken.key]
 	t.check(taken.paint == "red" and saved["paint"] == "red" and car.paint == "navy", "a car you took is saved in its color")
+	# On a phone only the nearest car in the picture is drawn with all there is to it.
+	taken.set_physics_process(false)
+	var with_all: Array = []
+	for beside: Node3D in [car, taken, car]:
+		camera.global_position = beside.global_position + Vector3(0, 2, 7)
+		main.systems["up_close"].pick_vehicle()
+		with_all.append([car._model.is_close(), taken._model.is_close()])
+	t.check(with_all == [[true, false], [false, true], [true, false]], "of two cars the nearer one has what is only seen close by (%s)" % [with_all])
 	# The streets have more kinds of car than the dice pick from.
 	var kinds := {}
 	for i in 60:
@@ -205,14 +243,32 @@ func _drawn_frame(t: Node) -> void:
 	await t.get_tree().process_frame
 
 
-## What is drawn of a model seen from this far away: (draw calls, triangles).
-func _drawn(model: Node3D, from: float) -> Vector2i:
+## What is painted on the front of a part, or of what stands in for it from afar.
+func _in_front(part: Dictionary, far: bool) -> Array:
+	return ModelFaces.marks_of(part, far).filter(func(mark: Dictionary) -> bool: return mark.get("from", "") == "front")
+
+
+func _is_lamp(mark: Dictionary) -> bool:
+	return mark.get("role", "") == "head_lamp"
+
+
+func _is_grille(mark: Dictionary) -> bool:
+	return mark.get("material", "") in ["bars", "net"]
+
+
+## What is drawn of a model seen from this far away: (draw calls, triangles). simpler: where it
+## is small enough in the picture for the engine to leave out what is only for close by.
+func _drawn(model: Node3D, from: float, simpler := false) -> Vector2i:
 	var out := Vector2i.ZERO
 	for node in model.get_children():
 		if not node is GeometryInstance3D or from < node.visibility_range_begin or from >= node.visibility_range_end:
 			continue
 		var mesh: Mesh = node.multimesh.mesh if node is MultiMeshInstance3D else node.mesh
-		out += Vector2i(mesh.get_surface_count(), mesh.surface_get_array_index_len(0) / 3 * (node.multimesh.instance_count if node is MultiMeshInstance3D else 1))
+		var corners: int = mesh.surface_get_array_index_len(0)
+		var surface := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+		if simpler and not surface.get("lods", []).is_empty():
+			corners = surface["lods"][0]["index_data"].size() / (2 if surface["vertex_count"] <= 65536 else 4)
+		out += Vector2i(mesh.get_surface_count(), corners / 3 * (node.multimesh.instance_count if node is MultiMeshInstance3D else 1))
 	return out
 
 

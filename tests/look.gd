@@ -18,7 +18,7 @@ const Screen := preload("res://core/screen.gd")
 ## shared out to so many machines: --share=2/7. Or those you name: --stage=rails,menus.
 const STAGES := {
 	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119], "people": [45, 110],
-	"poses": [12, 32], "strides": [15, 40], "moves": [102, 256], "vehicles": [19, 25], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
+	"poses": [12, 32], "strides": [15, 40], "moves": [102, 256], "vehicles": [19, 25], "cars": [75, 80], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
 	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "sea": [83, 272], "wild": [48, 53], "country": [50, 70], "districts": [64, 54],
 	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200],
 	"jakarta": [25, 19],  # (the last one: it puts another city there, for good)
@@ -65,6 +65,8 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	_camera.look_at(at)
 	_camera.make_current()
 	_settle(from)
+	if not Materials.high_quality:
+		_main.systems["up_close"].pick_vehicle()
 	await _wait(4)
 	await _drawn(shot_name)
 	# The same view without the city's own meshes: the difference is what the city costs.
