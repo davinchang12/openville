@@ -213,7 +213,7 @@ func _bump() -> void:
 func _lets_you_by() -> void:
 	await _world(["reactions"])
 	var touched: Array[String] = []
-	for k in 4:
+	for k in 8:
 		var one := _someone(PAVEMENT, &"kind")
 		var way: Vector3 = (one._ring[1] - one._ring[0]).normalized()
 		one.direction = 1
@@ -221,7 +221,8 @@ func _lets_you_by() -> void:
 		one.position = one._ring[0] + way * 4.0
 		_said.clear()
 		var least := INF
-		var from: Vector3 = one._ring[0] + way * 20.0 + Vector3(-way.z, 0, way.x) * (0.15 * k - 0.2)
+		var from: Vector3 = one._ring[0] + way * 20.0 + Vector3(-way.z, 0, way.x) * (0.15 * (k % 4) - 0.2)
+		await _t.frames(k)  # (they look round a few times a second)
 		for step in 60 * 3:
 			_stand(from - way * 7.0 * step / 60.0)
 			await _t.frames(1)

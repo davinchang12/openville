@@ -38,7 +38,7 @@ const BUMP := 0.62
 const BUMPS_COUNT := 25.0
 ## You come running (m/s): so far ahead of you (s) whoever walks there and sees you lets you by.
 const RUNS := 5.0
-const LETS_BY := 1.1
+const LETS_BY := 1.6
 const SEES_YOU := -0.2
 ## Seconds between two looks at the same siren.
 const SIREN_AGAIN := 15.0
@@ -402,7 +402,7 @@ func _let_you_by(goes: Vector3) -> void:
 			over = -over
 		var aside := person.position + over * (BUMP + 0.3 - absf(off.dot(over)))
 		if world.wanted._clear_line(person.global_position, aside, false):
-			person.do({"way": [aside], "pace": 2.6, "face": world.player, "seconds": 0.9})
+			person.do({"way": [aside], "pace": 2.6, "face": world.player, "seconds": 1.1})
 
 
 func _bumped(person: Node3D, along: Vector3) -> void:
