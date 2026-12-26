@@ -173,7 +173,8 @@ func _particles(color: Color, amount: int, lifetime: float, spread: float, rise:
 	return p
 
 
-## Boom: the car becomes a wreck; people and cars nearby take the blast.
+## Boom: the car becomes a wreck; people and cars nearby take the blast. Whoever meant the car
+## harm has hurt them, and it is a crime as any other bang is.
 func explode() -> void:
 	if vehicle.wrecked:
 		return
@@ -221,25 +222,34 @@ func explode() -> void:
 				GameState.hurt(80.0 * (1.0 - d / BLAST_RADIUS))  # in another car: shaken, not thrown
 			elif d < BLAST_RADIUS:
 				_blast(player, 80.0 * (1.0 - d / BLAST_RADIUS), where)
+	var whose: Variant = vehicle.hurt_by
+	var by: Node3D = whose if is_instance_valid(whose) else null
+	var hurt := 0
+	var killed := 0
 	for npc in Nearby.around(&"npc", where, BLAST_RADIUS):
 		var d: float = npc.global_position.distance_to(where)
-		if d < BLAST_RADIUS and npc.visible and npc.has_method("struck"):
-			_blast(npc, 220.0 * (1.0 - d / BLAST_RADIUS), where)
+		if d < BLAST_RADIUS and npc.visible and npc.has_method("struck") and npc.state != "down" and npc.state != "thrown":
+			_blast(npc, 220.0 * (1.0 - d / BLAST_RADIUS), where, by)
+			if not npc.is_in_group("fair_game"):
+				hurt += 1
+				killed += 1 if npc.health <= 0.0 else 0
 	for other in get_tree().get_nodes_in_group("vehicle"):
 		var d: float = other.global_position.distance_to(where)
 		if other != vehicle and d < BLAST_RADIUS:
-			other.take_damage(70.0 * (1.0 - d / BLAST_RADIUS))
+			other.take_damage(70.0 * (1.0 - d / BLAST_RADIUS), by)
+	if hurt > 0 and by != null and by.is_in_group("player"):
+		GameState.report_crime("killing" if killed > 0 else "explosion", where, by)
 	_update_wear(0.0)
 
 
 ## The blast is a blow like any other (see core/injury.gd): it comes at whoever is near
 ## from where the car stood, at the speed that does this much harm, and throws them
 ## outward. At the car itself that is 47 m/s for a pedestrian (220 health).
-func _blast(person: Node3D, harm: float, where: Vector3) -> void:
+func _blast(person: Node3D, harm: float, where: Vector3, by: Node3D = null) -> void:
 	var away := person.global_position - where
 	away.y = 0.0
 	away = away.normalized() if away.length() > 0.05 else vehicle.global_transform.basis.x
-	person.struck(away * (Injury.HIT_FREE + harm / Injury.HIT_HARM), null)
+	person.struck(away * (Injury.HIT_FREE + harm / Injury.HIT_HARM), by)
 
 
 ## Water puts it out: no smoke, no fire. The dents stay.
