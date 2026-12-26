@@ -15,7 +15,6 @@ jobs:
         include:
           - {name: same, options: ""}
           - {name: speed, options: "optimize=speed"}
-          - {name: full, options: "optimize=speed lto=full"}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -42,6 +41,30 @@ jobs:
           name: template-${{ matrix.name }}
           path: template
           retention-days: 7
+  slim:
+    name: slim template
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: {OPTIONS: "optimize=speed disable_physics_2d=yes disable_navigation_2d=yes disable_navigation_3d=yes disable_xr=yes module_astcenc_enabled=no module_basis_universal_enabled=no module_bcdec_enabled=no module_bmp_enabled=no module_camera_enabled=no module_csg_enabled=no module_cvtt_enabled=no module_dds_enabled=no module_enet_enabled=no module_etcpak_enabled=no module_fbx_enabled=no module_glslang_enabled=no module_gltf_enabled=no module_gridmap_enabled=no module_hdr_enabled=no module_interactive_music_enabled=no module_jolt_physics_enabled=no module_jsonrpc_enabled=no module_ktx_enabled=no module_lightmapper_rd_enabled=no module_mbedtls_enabled=no module_mobile_vr_enabled=no module_multiplayer_enabled=no module_navigation_2d_enabled=no module_navigation_3d_enabled=no module_objectdb_profiler_enabled=no module_ogg_enabled=no module_openxr_enabled=no module_raycast_enabled=no module_tga_enabled=no module_theora_enabled=no module_tinyexr_enabled=no module_upnp_enabled=no module_vhacd_enabled=no module_visual_shader_enabled=no module_vorbis_enabled=no module_webrtc_enabled=no module_websocket_enabled=no module_webxr_enabled=no module_xatlas_unwrap_enabled=no module_zip_enabled=no module_betsy_enabled=no module_godot_physics_2d_enabled=no"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache@v4
+        id: kept
+        with:
+          path: template
+          key: template-slim-${{ env.OPTIONS }}-${{ hashFiles('tools/build_template.sh') }}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          echo "scons==4.10.1 --hash=sha256:bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126" > scons.txt
+          pip install -q --only-binary :all: --require-hashes -r scons.txt
+          mkdir -p template
+          time bash tools/build_template.sh "$PWD/template/web_nothreads_release.zip" $OPTIONS > build.txt 2>&1 || { grep -m20 -B2 -A8 "error" build.txt; tail -30 build.txt; exit 1; }
+          tail -8 build.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: slim, path: template, retention-days: 7}
   engine:
     name: engine ${{ matrix.n }}
     needs: template
@@ -50,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: {n: [1, 2, 3, 4]}
-    env: {ARMS: "official=d93e25c1:official:- same=d93e25c1:same:- speed=d93e25c1:speed:- full=d93e25c1:full:-"}
+    env: {ARMS: "official=5035df31:official:- same=5035df31:same:- speed=5035df31:speed:-"}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false, fetch-depth: 0}
