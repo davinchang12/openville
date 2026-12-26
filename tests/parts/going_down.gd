@@ -430,6 +430,7 @@ func _taken_out_of_a_car() -> void:
 	_player.enter_vehicle(car)
 	await _t.frames(10)
 	var cop: Node3D = _main.spawn_cop_at(_street + Vector3(-3.0, 0, 0))
+	var plate: String = car.plate
 	_wanted_for(1)
 	_main.busted(cop)
 	await _on_to(1.0)
@@ -441,7 +442,7 @@ func _taken_out_of_a_car() -> void:
 	_t.check(_moment._stage in [&"cuffs", &"led"] or not _moment.on, "and cuffed there (%s)" % _moment._stage)
 	_moment.skip()
 	await _until(4.0, func() -> bool: return not _moment.on)
-	_t.check(_at("police_station") and _main.systems["impound"].held() == [car] and _what_is_left().is_empty(), "the car is towed as ever %s" % [_what_is_left()])
+	_t.check(_at("police_station") and _main.systems["impound"].held() == [car] and car.plate == plate and plate != "" and _what_is_left().is_empty(), "the car is towed as ever, with its plate on (%s) %s" % [plate, _what_is_left()])
 	_main.systems["impound"].restore({})
 
 
