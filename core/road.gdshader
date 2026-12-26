@@ -340,6 +340,8 @@ void fragment() {
 		shine += mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * mirage;
 	}
 	if (city_night > 0.02) {
+		// (Even the darkest sky lies on it a little: without that a road in the rain is a hole.)
+		shine += min(sky_low * 0.3, vec3(0.005)) * max(wet, puddle) * city_night;
 		// (A wet street is dark, and gives back the lamps' own color: the more, the flatter you
 		// look along it.)
 		float glint = 0.4 + 2.0 * pow(1.0 - clamp(-toward.y, 0.0, 1.0), 4.0);
