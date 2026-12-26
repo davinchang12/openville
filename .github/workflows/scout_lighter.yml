@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 95
     strategy:
       fail-fast: false
-      matrix: {n: [1, 2, 3, 4, 5]}
+      matrix: {n: [1, 2, 3]}
     env: {ARMS: "main=81f103ade3108f588730b80032826cd8edbdaddd:official:- engine=81f103ade3108f588730b80032826cd8edbdaddd:slim:- both=78d4e6b25f9d7c8c615e5336957229d43cf353c6:slim:-"}
     steps:
       - uses: actions/checkout@v4
@@ -59,91 +59,7 @@ jobs:
           playwright install --with-deps chromium > /dev/null
           lscpu | grep "Model name"
       - name: Play them by turns
-        run: python tests/scout_ab.py pace 60 $(for arm in $ARMS; do echo "${arm%%=*}=build/${arm%%=*}"; done)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ab-${{ github.job }}-${{ matrix.n }}
-          path: pace/ab.json
-          retention-days: 7
-  each:
-    name: each ${{ matrix.n }}
-    needs: slim
-    runs-on: ubuntu-latest
-    timeout-minutes: 95
-    strategy:
-      fail-fast: false
-      matrix: {n: [1]}
-    env: {ARMS: "main=81f103ade3108f588730b80032826cd8edbdaddd:official:- steps=78d4e6b25f9d7c8c615e5336957229d43cf353c6:official:-"}
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false, fetch-depth: 0}
-      - uses: actions/download-artifact@v4
-        with: {path: templates, pattern: "template-*"}
-        continue-on-error: true
-      - name: Godot
-        run: |
-          mkdir -p ~/godot-cache && cd ~/godot-cache
-          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
-          curl -sSL -o godot.zip "${base}/Godot_v4.7.2-stable_linux.x86_64.zip"
-          unzip -q godot.zip && mv Godot_v4.7.2-stable_linux.x86_64 godot && rm godot.zip
-          curl -sSL -o templates.tpz "${base}/Godot_v4.7.2-stable_export_templates.tpz"
-          T=~/.local/share/godot/export_templates/4.7.2.stable; mkdir -p $T
-          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt -d $T && rm templates.tpz
-          mkdir -p "$GITHUB_WORKSPACE/templates/template-official" && cp $T/web_nothreads_release.zip "$GITHUB_WORKSPACE/templates/template-official/"
-      - name: The builds
-        run: sh tests/scout_build.sh
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - name: A browser
-        run: |
-          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
-          playwright install --with-deps chromium > /dev/null
-          lscpu | grep "Model name"
-      - name: Play them by turns
-        run: python tests/scout_ab.py pace 40 --each=1 $(for arm in $ARMS; do echo "${arm%%=*}=build/${arm%%=*}"; done)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ab-${{ github.job }}-${{ matrix.n }}
-          path: pace/ab.json
-          retention-days: 7
-  laptop:
-    name: laptop ${{ matrix.n }}
-    needs: slim
-    runs-on: ubuntu-latest
-    timeout-minutes: 95
-    strategy:
-      fail-fast: false
-      matrix: {n: [1, 2]}
-    env: {ARMS: "main=81f103ade3108f588730b80032826cd8edbdaddd:official:- both=78d4e6b25f9d7c8c615e5336957229d43cf353c6:slim:-"}
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false, fetch-depth: 0}
-      - uses: actions/download-artifact@v4
-        with: {path: templates, pattern: "template-*"}
-        continue-on-error: true
-      - name: Godot
-        run: |
-          mkdir -p ~/godot-cache && cd ~/godot-cache
-          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
-          curl -sSL -o godot.zip "${base}/Godot_v4.7.2-stable_linux.x86_64.zip"
-          unzip -q godot.zip && mv Godot_v4.7.2-stable_linux.x86_64 godot && rm godot.zip
-          curl -sSL -o templates.tpz "${base}/Godot_v4.7.2-stable_export_templates.tpz"
-          T=~/.local/share/godot/export_templates/4.7.2.stable; mkdir -p $T
-          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt -d $T && rm templates.tpz
-          mkdir -p "$GITHUB_WORKSPACE/templates/template-official" && cp $T/web_nothreads_release.zip "$GITHUB_WORKSPACE/templates/template-official/"
-      - name: The builds
-        run: sh tests/scout_build.sh
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - name: A browser
-        run: |
-          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
-          playwright install --with-deps chromium > /dev/null
-          lscpu | grep "Model name"
-      - name: Play them by turns
-        run: python tests/scout_ab.py pace 40 --quality=browser --slow=1 --size=480x270 $(for arm in $ARMS; do echo "${arm%%=*}=build/${arm%%=*}"; done)
+        run: python tests/scout_ab.py pace 40 $(for arm in $ARMS; do echo "${arm%%=*}=build/${arm%%=*}"; done)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

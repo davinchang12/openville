@@ -25,6 +25,38 @@ def avenue(stretch: dict) -> dict:
             "nearest_bare": min(g[0] for g in gaps), "nearest_soft": min(g[2] for g in gaps), "stood_p10": stood[len(stood) // 10] if stood else 0, "stood_median": stood[len(stood) // 2] if stood else 0, "stood_n": len(stood)}
 
 
+beat = {}
+
+
+def why(arm: str, stretch: dict) -> None:
+    """What went before every picture that judders: late, a step too few or too many though in time, or neither."""
+    frames = [f for f in stretch["frames"] if len(f) > 19]
+    if not frames:
+        return
+    usual_steps = statistics.mode(f[1] for f in frames)
+    n = beat.setdefault((arm, stretch["stretch"]), {})
+    add = lambda what, by=1: n.__setitem__(what, n.get(what, 0) + by)
+    late = [f[0] > 41700 for f in frames]
+    for f, l in zip(frames, late):
+        add("pictures"); add("late", l); add(f"steps {f[1]}"); add(f"in time, steps {f[1]}", not l)
+    for what, (at, who) in web_pace.SEEN.items():
+        for k in range(3, len(frames) - 2):
+            about = frames[k - 3:k + 3]
+            if who is not None and len({f[who] for f in about}) > 1 or not any(frames[k][at:at + 3]):
+                continue
+            gone = [math.dist(a[at:at + 3], b[at:at + 3]) for a, b in zip(about, about[1:])]
+            took = [(b[8] - a[8]) / 1e6 for a, b in zip(about, about[1:])]
+            usual = sum(gone) / sum(took)
+            if max(gone) > web_pace.PUT or usual <= web_pace.MOVES or abs(gone[2] / took[2] / usual - 1) <= web_pace.OFF:
+                continue
+            near, odd = any(late[k - 2:k + 1]), any(f[1] != usual_steps for f in frames[k - 1:k + 2])
+            kind = "after a late one" if near else "odd steps, in time" if odd else "neither"
+            add(f"{what}: {kind}")
+            if what == "camera" and not near and n.get("shown", 0) < 14:
+                add("shown")
+                print(f"  JUDDER {arm} {stretch['stretch']} {k}: {kind}, steps {[f[1] for f in about]}, ms {[round(t * 1000) for t in took]}, m/s {[round(g / t, 1) for g, t in zip(gone, took)]}, you {[round(math.dist(a[12:15], b[12:15]) / t, 1) for a, b, t in zip(about, about[1:], took)]}")
+
+
 while time.time() + longest * 1.05 < until:
     began, one = time.time(), {}
     k = len(rounds) % len(arms)
@@ -46,6 +78,7 @@ while time.time() + longest * 1.05 < until:
             frames = stretch["frames"]
             first, then = got["marks"][index * 2:index * 2 + 2]
             even = web_pace.evenness(stretch)
+            why(name, stretch)
             said[stretch["stretch"]] = {"work": statistics.mean(work), "p95": web_pace.share(work, .95), "worst": max(work), "over33": 100 * sum(t > 33.4 for t in work) / len(work), "over50": 100 * sum(t > 50 for t in work) / len(work),
                 "gap33": 100 * sum(f[0] > 41700 for f in frames) / len(frames), "judder_car": 100 * even["a car"][0] if "a car" in even else None, "rough": even["you"][1] if "you" in even else None,
                 **avenue(stretch), "blocks": stretch["blocks"],
@@ -90,3 +123,6 @@ for name, _ in arms[1:]:
             print(f"SUM {name} {stretch} {kind}: {sum(r[2] for r in rows if r[5] == kind):.2f} {sum(r[0] for r in rows if r[5] == kind):+.2f} ms")
         for off, error, was, calls, now, kind, who in sorted(rows, key=lambda r: -abs(r[0]))[:14]:
             print(f"WHO {name} {stretch} {kind} {who}: {was:.2f} {off:+.2f}+-{error:.2f} ms, calls {calls:.1f} -> {now:.1f}")
+
+for (arm, stretch), n in sorted(beat.items(), key=lambda one: one[0][::-1]):
+    print(f"WHY {stretch} {arm}: " + "; ".join(f"{k} {v}" for k, v in sorted(n.items()) if v and k != "shown"))
