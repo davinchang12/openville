@@ -103,7 +103,7 @@ core/
   wardrobe.gd      who somebody is to look at when no file says: build, age, hair, and what they wear by where they are met, the hour and the rain
   body_mesh.gd     the skin of a body, bent by a skeleton, put together from pieces that are kept (tops, legs, hands; body_head.gd: faces and hats, body_hair.gd: hair in locks; loft.gd puts the points down). Everybody has two: a light one from afar and a fine one close by; person.gdshader paints both (eyes, brows, mouth and hairline by each one's own `features`, and blinks, glances and talks without a script); after_dark.gdshaderinc lights people and vehicles by the lamps of the yard they are in and, away from all lamps, by the moon
   up_close.gd      who is drawn with the fine body: you and the few nearest the camera, made a piece at a time; people nearby look at each other
-  body_motion.gd   how a body stands, walks (in one of several manners: old, heavy, brisk...) and runs: tables worked out once, from the feet up
+  body_motion.gd   how a body stands, walks (in one of several manners: old, heavy, brisk...) and runs: tables worked out once, from the feet up (heel first, over a nearly straight leg, off the toes); a body comes round to where its owner looks by stepping
   world_item.gd    behaviour for every item, driven by tags
   vehicle.gd       arcade driving from JSON stats; its door (`door`, `door_tried`, `entry_seconds`, `got_in`, as every vehicle has)
   vehicle_security.gd  locked or not and the alarm, by where it is parked; the window broken to get in
@@ -145,6 +145,7 @@ core/
   terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
   plants.gd        what grows on the island, from content/base/plants: a kind of tree is one mesh close by, and from afar all kinds together are one draw
   trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets
+  fallen.gd        who lies on the ground, and a way round them for whoever walks there
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
   roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
