@@ -163,11 +163,13 @@ func _round_a_car() -> void:
 	await _t.frames(2)
 
 
-## A foe on the far side of a van, whom whoever is with you has not seen yet.
+## A foe on the far side of a van slips off behind the next one: where they thought him, he is
+## not, and they go on to where they do see him.
 func _covers_you_past_a_car() -> void:
 	var van: Node3D = _main.spawn_vehicle("base.van", PAVEMENT + Vector3(0, 0.1, 0), PI * 0.5, "test:hides")
+	var next: Node3D = _main.spawn_vehicle("base.van", PAVEMENT + Vector3(0, 0.1, -7.5), PI * 0.5, "test:hides_too")
 	await _t.frames(30)
-	_stand(PAVEMENT + Vector3(-1.0, 0, 4.0))
+	_stand(PAVEMENT + Vector3(-1.0, 0, 3.2))
 	var foe: Node3D = CastMember.new()
 	foe.cast_as("bayport.guard", Content.people["bayport.guard"])
 	foe.foe = true
@@ -180,18 +182,21 @@ func _covers_you_past_a_car() -> void:
 	one.cast_as("bayport.guard", Content.people["bayport.guard"])
 	one.weapon = "base.revolver"
 	_main.npc_root.add_child(one)
-	one.place(Transform3D(Basis.IDENTITY, PAVEMENT + Vector3(0, 0, 5.0)))
+	one.place(Transform3D(Basis.IDENTITY, PAVEMENT + Vector3(0, 0, 4.2)))
 	one.follow(_player)
 	var hidden: bool = not preload("res://core/hit_volumes.gd").clear(_main, one.global_position + Vector3.UP * 1.5, foe.global_position + Vector3.UP * 1.2)
+	await _t.frames(40)
+	foe.place(Transform3D(Basis.IDENTITY, PAVEMENT + Vector3(0, 0, -10.5)))
 	var most := [0.0]
 	var done := await _until(40.0, func() -> bool:
 		most[0] = maxf(most[0], Vector2(one.global_position.x - _player.global_position.x, one.global_position.z - _player.global_position.z).length())
 		return foe.down())
-	_t.check(hidden and done, "whoever covers you comes round a parked van to where they see him (hidden %s, he has %.0f left, they are at %s)" % [hidden, foe.health, one.global_position])
+	_t.check(hidden and done, "whoever covers you goes on after a foe who slipped away behind a van (hidden %s, he has %.0f left, they are at %s)" % [hidden, foe.health, one.global_position])
 	_t.check(most[0] < 20.0, "and stays with you for it (%.0f m off at the most)" % most[0])
 	one.free()
 	foe.free()
 	van.queue_free()
+	next.queue_free()
 	await _t.frames(2)
 
 

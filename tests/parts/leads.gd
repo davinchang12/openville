@@ -571,14 +571,13 @@ func _past_an_empty_car() -> void:
 	main.route.mark(from - car.global_basis.z * 200.0)
 	var begun: bool = ride.begin()
 	t.quickly()
-	# (What the lights have her wait is not counted.)
-	var stood := [0]
+	var stood := [0]  # (behind one of them, and not for the lights)
 	var through := await _until(150.0, func() -> bool:
 		var hers: Variant = ride.on_road
-		stood[0] += int(is_instance_valid(hers) and hers.speed < 0.3 and not hers.mind.at_red)
+		stood[0] += int(is_instance_valid(hers) and hers.speed < 0.3 and not hers.mind.at_red and hers.mind.who in left)
 		return Places.flat(player.global_position, from) > 24.0)
 	t.quickly(false)
-	t.check(begun and through and stood[0] < 60 * 22, "empty cars all over the road do not hold her up for long (%.0f m on, stood for %.0f s, %s)" % [Places.flat(player.global_position, from), stood[0] / 60.0, _at_her_wheel(ride)])
+	t.check(begun and through and stood[0] < 60 * 20, "empty cars all over the road do not hold her up for long (%.0f m on, stood for %.0f s, %s)" % [Places.flat(player.global_position, from), stood[0] / 60.0, _at_her_wheel(ride)])
 	ride.stop(false)
 	main.route.mark(Vector3.INF)
 	main.systems["company"].restore({})
