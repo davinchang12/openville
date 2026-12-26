@@ -1431,7 +1431,12 @@ func buckle(hard: float) -> void:
 	var thigh := Quaternion(Vector3.RIGHT, knees)
 	var shin := Quaternion(Vector3.RIGHT, -2.0 * knees)
 	var back := float(BUCKLES["back"]) * hard
-	_give_way(BUCKLED, knees, [Quaternion(Vector3.RIGHT, -back), Quaternion(Vector3.RIGHT, back * 0.6), thigh, thigh, shin, shin, thigh, thigh,
+	# (Each leg folds the way its own knee points, or the feet would slide apart.)
+	var legs: Array[Quaternion] = []
+	for i in 2:
+		var hangs := _pelvis.get_bone_pose_rotation(Body.THIGH_L + i)
+		legs.append(hangs * thigh * hangs.inverse())
+	_give_way(BUCKLED, knees, [Quaternion(Vector3.RIGHT, -back), Quaternion(Vector3.RIGHT, back * 0.6), legs[0], legs[1], shin, shin, thigh, thigh,
 		Quaternion.from_euler(Vector3(back, 0.0, -back)), Quaternion.from_euler(Vector3(back, 0.0, back))])
 
 

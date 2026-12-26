@@ -152,6 +152,7 @@ func _throws() -> void:
 	var highest := 0.0
 	var furthest := 0.0
 	var jumps := -INF
+	var jumper := ""
 	var apart := 0.0
 	var poses := {}
 	for k in 24:
@@ -160,18 +161,23 @@ func _throws() -> void:
 		var speed: float = [4.0, 8.3, 12.0, 16.7][k % 4]
 		var last := [_joints(body)]
 		var out: Array[String] = []
-		var most := [0.0]
+		var most := [0.0, ""]
 		var long := _thrown(body, Vector3(speed, 0, 0), &"struck" if k % 3 else &"off", STEP, func() -> void:
 			var now := _joints(body)
 			for i in Limp.POINTS:
-				most[0] = maxf(most[0], (now[i] as Vector3).distance_to(last[0][i]))
+				var went: float = (now[i] as Vector3).distance_to(last[0][i]) / STEP - speed * 1.1
+				if went > most[0]:
+					most[0] = went
+					most[1] = "%d: %d after %.2f s" % [k, i, body._limp.time if body._limp else -1.0]
 			last[0] = now
 			var what := _wrong(body)
 			if what != "" and out.is_empty():
 				out.append("%d: %s" % [k, what]))
 		wrong.append_array(out)
 		longest = maxf(longest, long)
-		jumps = maxf(jumps, most[0] / STEP - speed * 1.1)
+		if most[0] > jumps:
+			jumps = most[0]
+			jumper = most[1]
 		furthest = maxf(furthest, (_middle(body) - body.global_position).slide(Vector3.UP).length())
 		var at := _joints(body)
 		for i in Limp.POINTS:
@@ -187,7 +193,7 @@ func _throws() -> void:
 	_t.check(lowest > -0.045 and highest < 0.5, "on the ground: nothing is sunk into it (%.3f m) and no trunk or head is up in the air (%.2f m)" % [lowest, highest])
 	_t.check(furthest < 1.0, "where the throw has them, give or take a part of their length (%.2f m)" % furthest)
 	_t.check(apart < 0.02, "no limb is longer for it (%.3f m)" % apart)
-	_t.check(jumps < 13.0, "and none jumps: a hand that is flung goes %.1f m/s faster than they were thrown, no more" % jumps)
+	_t.check(jumps < 13.0, "and none jumps: a hand that is flung goes %.1f m/s faster than they were thrown, no more (%s)" % [jumps, jumper])
 	_t.check(poses.size() >= 16, "each lies in a way of their own (%d of 24)" % poses.size())
 
 
@@ -293,18 +299,25 @@ func _by_a_wall() -> void:
 	_box(Vector3(1.2 + 0.5, 1.5, 0), Vector3(1.0, 3.0, 20))
 	await _t.frames(2)
 	var through := -INF
+	var which := ""
 	for k in 8:
 		var body := _made(k)
 		body.rotation.y = k * 0.8
 		body.global_position = HERE + Vector3(0.45, 0, 0)
 		body.fall(Vector3(5.0 + k, 1.0, 0), &"struck" if k % 2 else &"blow")
-		var most := [-INF]
+		var most := [-INF, ""]
 		_until_still(body, Vector3.ZERO, 0.0, STEP, func() -> void:
-			for at: Vector3 in _joints(body):
-				most[0] = maxf(most[0], at.x - HERE.x - 1.2))
-		through = maxf(through, most[0])
+			var now := _joints(body)
+			for i in Limp.POINTS:
+				var x: float = (now[i] as Vector3).x - HERE.x - 1.2
+				if x > most[0]:
+					most[0] = x
+					most[1] = "%d: %d after %.2f s, its own at %.2f" % [k, i, body._limp.time if body._limp else -1.0, body._limp._p[i].x - HERE.x - 1.2 if body._limp else 0.0])
+		if most[0] > through:
+			through = most[0]
+			which = most[1]
 		body.free()
-	_t.check(through < 0.03, "nobody is thrown into a wall: no joint gets further than its face (%.3f m)" % through)
+	_t.check(through < 0.03, "nobody is thrown into a wall: no joint gets further than its face (%.3f m; %s)" % [through, which])
 
 
 ## A car that stands there bears them as it is drawn; it drives off, and they are on the road.
