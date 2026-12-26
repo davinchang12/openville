@@ -26,6 +26,8 @@ const WAIT := 0.4
 ## No lower than this from where it turns about you (m), and no nearer than this share.
 const LOWEST := -0.3
 const NEAREST := 0.7
+## All of that much nearer once it had to come down so far (m).
+const CLOSER_OVER := 2.0
 ## A bush is drawn in when the camera is this near its leaves (m), and all in this much nearer.
 const DRAWS_IN := 1.1
 const DRAWN_IN := 0.9
@@ -83,7 +85,7 @@ func under(long: float, tilt: float) -> Vector2:
 	var rises := -sin(tilt) * long
 	if rises <= lid:
 		return Vector2(long, tilt)
-	var shorter := maxf(long * NEAREST, lid / -sin(tilt) if tilt < 0.0 else 0.0)
+	var shorter := long * lerpf(1.0, NEAREST, clampf((rises - lid) / CLOSER_OVER, 0.0, 1.0))
 	return Vector2(shorter, maxf(tilt, -asin(clampf(lid / shorter, -1.0, 1.0))))
 
 

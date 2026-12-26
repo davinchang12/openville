@@ -200,7 +200,12 @@ func _by_car() -> void:
 	var corner := await _drive_at(tree, 17.0, half * 0.72)
 	print("  with a corner: %s" % corner)
 	t.check(corner["hit"] > 6.0 and corner["turned"] > 0.35 and corner["turned"] > met["turned"] + 0.2, "met with a corner it is thrown round (%.2f rad; square on %.2f)" % [corner["turned"], met["turned"]])
-	var scraped := await _drive_at(tree, 17.0, half * 0.94)
+	# (A thick one, which the box of the car meets with nothing but its edge.)
+	tree = _one(["base.live_oak"], 24.0, 12.0, 2.6)
+	t.check(not tree.is_empty(), "a thick one to drive past, too near")
+	if tree.is_empty():
+		return
+	var scraped := await _drive_at(tree, 17.0, car._collider.shape.size.x * 0.5 + tree["thick"] * 0.7)
 	print("  with its side: %s" % scraped)
 	t.check(scraped["hit"] > 2.5 and scraped["on"] > 2.0 and scraped["after"] > 6.0, "met with its edge it goes on, thrown aside (%.1f m past it, still %.1f m/s)" % [scraped["on"], scraped["after"]])
 	var slow := await _drive_at(tree, 2.0, 0.0, 5.0, 7.0)
@@ -385,6 +390,7 @@ func _with_the_camera() -> void:
 		var began: Vector3 = player.global_position
 		var last := Vector3.INF
 		var where := ""
+		var leaves := ""
 		rig.set_process(false)  # (a picture each step, however fast this machine is)
 		if how == "driving":
 			player.enter_vehicle(car)
@@ -416,7 +422,9 @@ func _with_the_camera() -> void:
 				if up < plant["top"]:
 					worst["near"] = minf(worst["near"], off - plant["thick"])
 					worst["in"] += int(off < plant["thick"] + 0.05)
-				worst["crown"] += int(_in_its_crown(plant, off, up))
+				if _in_its_crown(plant, off, up):
+					worst["crown"] += 1
+					leaves = "step %d, %s, %.1f m from it, %.1f m up, it is %s, lid %.1f, arm from %.1f" % [i, plant["id"], off, up, plant["kind"].under * Vector2(plant["big"], plant["tall"]), rig._wood.lid, you.y - plant["at"].y]
 			if last != Vector3.INF:
 				var gone := (eye - you).distance_to(last)
 				if gone > worst["jump"]:
@@ -432,7 +440,7 @@ func _with_the_camera() -> void:
 			car.set_physics_process(true)
 			player.exit_vehicle()
 		rig.set_process(true)
-		print("  the camera, %s: %s, most at %s" % [how, worst, where])
+		print("  the camera, %s: %s, most at %s; in leaves at %s" % [how, worst, where, leaves])
 		t.check(worst["gone"] > 25.0 and worst["in"] == 0, "%s %.0f m through a wood the camera is never in a trunk (%d of %d steps; %.2f m from one at the nearest)" % [how, worst["gone"], worst["in"], worst["steps"], worst["near"]])
 		t.check(worst["crown"] < worst["steps"] * 0.01, "nor among the leaves of a crown (%d steps)" % worst["crown"])
 		t.check(worst["jump"] < 0.3, "and it does not jump (%.2f m in a sixtieth of a second at most)" % worst["jump"])
@@ -546,7 +554,7 @@ func _others_go_round() -> void:
 			if to.length() < 0.2:
 				break
 			at += Trunks.past(at, to.normalized() * 0.05, 0.3, to.length(), n + 1)
-			at.y = lerpf(a.y, b.y, clampf(_flat(a, at) / maxf(_flat(a, b), 0.1), 0.0, 1.0)) if i % 20 else gen.height(at.x, at.z)
+			at.y = gen.height(at.x, at.z)
 			if i % 10 == 0 and Trunks.taken(at, 0.25):
 				deepest = 0.0
 		walks += 1
