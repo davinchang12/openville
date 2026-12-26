@@ -347,7 +347,7 @@ func _out_of_the_picture() -> void:
 		await t.get_tree().process_frame
 		someone._process(1.0 / 30.0)
 		moves += int(someone.global_position != was)
-	var short := 4.0 - someone.global_position.distance_to(from)
+	var short := 4.0 - ((someone.global_position - from) * Vector3(1, 0, 1)).length()
 	t.check(moves > 10 and moves < 30 and absf(short) < 2.0 * someone.UNSEEN + 0.05, "and whoever goes somewhere there is as far as they would be (%.2f m short after 2 s, moved in %d of 60 pictures)" % [short, moves])
 	Screen.sparing = false
 	someone.queue_free()
