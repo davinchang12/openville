@@ -209,13 +209,13 @@ static func _lobe(dice: RandomNumberGenerator, spray: Image) -> Image:
 
 ## What branches of a dead tree part into, to both sides of its stem.
 static func _twigs(dice: RandomNumberGenerator) -> Image:
-	var twig := Stamp.new(26.0, 4.2, 0.0, 0.1)
+	var twig := Stamp.new(26.0, 3.2, 0.0, 0.1)
 	var out := _blank()
-	for k in 9:
+	for k in 7:
 		var side := -1.0 if k % 2 else 1.0
-		var at := Vector2(CELL * 0.5, 112.0 - k * 10.5)
+		var at := Vector2(CELL * 0.5, 112.0 - k * 13.5)
 		var way := -PI * 0.5 + side * dice.randf_range(0.75, 1.15)
-		for part in 4 - k / 4:
+		for part in 4 - k / 3:
 			var size := 0.95 - 0.17 * part
 			for fork: float in ([0.0] if part == 0 else [0.0, side * -0.75]):
 				_lay(out, twig.of(way + fork, size if fork == 0.0 else size * 0.7, 0.75), at.x + cos(way + fork) * 11.0 * size, at.y + sin(way + fork) * 11.0 * size)

@@ -541,7 +541,7 @@ func lamp_energy(dark := night) -> float:
 ## The grain every surface shares. Red: fine grain. Green: wide soft marks. Blue: cracks.
 func _grain() -> Texture2D:
 	if not _textures.has("grain"):
-		var image := Leaves.three(_fine(), _noise(8, 0.022, 4), _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED))
+		var image := Leaves.three(_fine(), _soft(8, 0.022, 4), _noise(9, 0.02, 3, FastNoiseLite.FRACTAL_RIDGED))
 		_textures["grain"] = _tiled(image)
 	return _textures["grain"]
 
@@ -549,7 +549,7 @@ func _grain() -> Texture2D:
 ## What years of wheels, diggers and tar have made of the asphalt (core/street_sheet.gd).
 func _asphalt() -> Texture2D:
 	if not _textures.has("asphalt"):
-		_textures["asphalt"] = _tiled(StreetSheet.new().draw(_noise(8, 0.03, 4)))
+		_textures["asphalt"] = _tiled(StreetSheet.new().draw(_soft(8, 0.03, 4)))
 	return _textures["asphalt"]
 
 
@@ -579,18 +579,32 @@ func waves() -> Texture2D:
 
 func clouds() -> Texture2D:
 	if not _textures.has("clouds"):
-		_textures["clouds"] = _tiled(_noise(12, 0.014, 5))
+		_textures["clouds"] = _tiled(_soft(12, 0.014, 5))
 	return _textures["clouds"]
 
 
-static func _noise(noise_seed: int, frequency: float, octaves: int, fractal := FastNoiseLite.FRACTAL_FBM) -> Image:
+static func _noise(noise_seed: int, frequency: float, octaves: int, fractal := FastNoiseLite.FRACTAL_FBM, size := TEXTURE_SIZE) -> Image:
 	var noise := FastNoiseLite.new()
 	noise.seed = noise_seed
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	noise.frequency = frequency
 	noise.fractal_type = fractal
 	noise.fractal_octaves = octaves
-	return noise.get_seamless_image(TEXTURE_SIZE, TEXTURE_SIZE)
+	return noise.get_seamless_image(size, size)
+
+
+## The same where nothing in it is fine: a quarter of the points, drawn out. (With a margin of what
+## comes in at the other side, or there would be a seam.)
+static func _soft(noise_seed: int, frequency: float, octaves: int) -> Image:
+	const MARGIN := 4
+	var half := TEXTURE_SIZE / 2
+	var small := _noise(noise_seed, frequency * 2.0, octaves, FastNoiseLite.FRACTAL_FBM, half)
+	var wide := Image.create_empty(half + MARGIN * 2, half + MARGIN * 2, false, small.get_format())
+	for x: int in [-half, 0, half]:
+		for y: int in [-half, 0, half]:
+			wide.blit_rect(small, Rect2i(0, 0, half, half), Vector2i(x + MARGIN, y + MARGIN))
+	wide.resize(wide.get_width() * 2, wide.get_height() * 2, Image.INTERPOLATE_CUBIC)
+	return wide.get_region(Rect2i(MARGIN * 2, MARGIN * 2, TEXTURE_SIZE, TEXTURE_SIZE))
 
 
 static func _tiled(image: Image) -> ImageTexture:

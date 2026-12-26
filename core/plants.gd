@@ -413,7 +413,7 @@ static func _lobes_of(def: Dictionary) -> Array[Array]:
 		"pine":
 			for clump: Array in PINE_CLUMPS:
 				var turn: float = clump[2] * TAU
-				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.35, clump[4] * 1.46, Leaves.AFAR + Leaves.SMALL, _pine_light(clump), 0.0])
+				out.append([Vector3(cos(turn) * clump[1] + 0.05, clump[0], sin(turn) * clump[1]), clump[3] * 1.35, clump[4] * 1.46, Leaves.AFAR + Leaves.SMALL, _pine_light(clump) * 0.85, 0.0])
 		"palm":
 			for k in 10:
 				var way := Vector3(cos(k * TAU / 10.0), 0, sin(k * TAU / 10.0))
