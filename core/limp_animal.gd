@@ -65,6 +65,7 @@ const WING_DOWN := 0.97
 const WING_UP := 0.4
 const WING_TOPPLES := 14.0
 const WING_OVER := -0.35
+const WING_THICK := 0.02
 ## How a small one's legs hang (radians): front and hind, each joint.
 const HANG := [[0.5, -0.7, -0.9], [-0.35, 0.7, -1.1]]
 
@@ -707,14 +708,16 @@ func bend(stands: Transform3D, turns: Array[Quaternion]) -> Vector3:
 		var ids: PackedInt32Array = leg["ids"]
 		for k in 3:
 			var b: int = leg["bones"][k]
-			_turned[b] = _turned[shape.parents[b]]
-			_aim(b, leg["rests"][k], p[ids[k + 1]] - p[ids[k]])
+			var i := ids[k + 1]
+			var way := (p[i] - p[ids[k]]).normalized()
 			_put(b)
+			# (It is drawn from the hip of the body, which is not to a hair where the point is.)
+			_aim(b, leg["rests"][k], _over_ground(_place[b], way, (leg["rests"][k] as Vector3).length(), i, plan.thick[i] * 0.8, stands))
 	_let = 1.0 - exp(-time / 0.15)
 	for leg in plan.drawn:
 		_hang(leg, trunk, stands)
 	for wing in plan.wings:
-		_drape(wing, p[wing["id"]] - p[wing["root"]])
+		_drape(wing, p[wing["id"]] - p[wing["root"]], stands)
 	for k in plan.tail.size():
 		_trail(k, stands)
 	turns.resize(bones)
@@ -755,6 +758,17 @@ func _ground_at(at: Vector3, up: Vector3, level: float, stands: Transform3D) -> 
 	return ((level - up.x * here.x - up.z * here.z) / maxf(up.y, 0.1) - stands.origin.y) / _size
 
 
+## `way` from there, so far, or as much higher that its end is no deeper than so thick over the ground
+## the point `i` has felt.
+func _over_ground(from: Vector3, way: Vector3, long: float, i: int, thick: float, stands: Transform3D) -> Vector3:
+	var ground := _ground_at(from + way * long, _up[i], _level[i], stands) + thick
+	var flat := Vector3(way.x, 0.0, way.z)
+	if from.y + way.y * long >= ground or flat.length() < 0.05:
+		return way
+	var up := clampf((ground - from.y) / maxf(long, 0.001), -1.0, 1.0)
+	return flat.normalized() * sqrt(maxf(0.0, 1.0 - up * up)) + Vector3.UP * up
+
+
 ## A leg with no points of its own: it hangs as slack ones do, and lies flat on the ground.
 func _hang(leg: Dictionary, trunk: Basis, stands: Transform3D) -> void:
 	var bones: Array[int] = leg["bones"]
@@ -793,7 +807,7 @@ func _hang(leg: Dictionary, trunk: Basis, stands: Transform3D) -> void:
 
 
 ## An open wing after its tip, and flat on what it lies on once it is down.
-func _drape(wing: Dictionary, to: Vector3) -> void:
+func _drape(wing: Dictionary, to: Vector3, stands: Transform3D) -> void:
 	var b: int = wing["bones"][0]
 	_aim(b, wing["rest"], to)
 	if down_for > 0.0:
@@ -806,8 +820,19 @@ func _drape(wing: Dictionary, to: Vector3) -> void:
 			_turned[b] = Quaternion(along, atan2(face.cross(up).dot(along), face.dot(up)) * minf(down_for / 0.25, 1.0)) * _turned[b]
 	_put(b)
 	var outer: int = wing["bones"][1]
-	_turned[outer] = _turned[b]
 	_put(outer)
+	_turned[outer] = _turned[b]
+	if down_for <= 0.0:
+		return
+	# (It is not straight: what lies the other way up would have its elbow in the ground.)
+	var elbow: Vector3 = _place[outer] - _place[b]
+	var long := elbow.length()
+	var id: int = wing["id"]
+	_turned[b] = Quaternion(elbow / long, _over_ground(_place[b], elbow / long, long, id, WING_THICK, stands)) * _turned[b]
+	_put(outer)
+	var rest: Vector3 = (wing["rest"] as Vector3) - (_plan.shape.at[outer] - _plan.shape.at[b])
+	var way := (_place[b] + to - _place[outer]).normalized()
+	_aim(outer, rest, _over_ground(_place[outer], way, rest.length(), id, WING_THICK, stands))
 
 
 ## A joint of the tail hangs from the one before it, and lies along the ground.

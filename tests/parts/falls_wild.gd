@@ -208,6 +208,8 @@ func _all_kinds() -> void:
 	var longest := 0.0
 	var on_side := 0
 	var with_legs := 0
+	var deepest := 0.0
+	var whose := ""
 	var ways := {}
 	for id: String in Content.kinds("animals"):
 		for k in EACH:
@@ -233,6 +235,11 @@ func _all_kinds() -> void:
 				one.free()
 				continue
 			var plan := Limp.plan_of(one.body.shape, one.def, one.male, false)
+			var drawn := _joints(one)
+			for i in plan.legs.size() * 4:
+				if i % 4 > 0 and HERE.y - drawn[i].y > deepest:
+					deepest = HERE.y - drawn[i].y
+					whose = "%s %d, joint %d" % [id, k, i]
 			if not plan.legs.is_empty():
 				with_legs += 1
 				on_side += 1 if _on_side(one) > 0.6 else 0
@@ -248,6 +255,7 @@ func _all_kinds() -> void:
 			one.free()
 	_t.check(never.is_empty(), "whatever is shot or run over is down and lies still, %.1f s later at the latest %s" % [longest, never])
 	_t.check(sunk.is_empty(), "with no leg, head or tail in the ground %s" % [sunk])
+	_t.check(deepest < 0.01, "and every leg on it to its hoof, not through it (%.3f m: %s)" % [deepest, whose])
 	_t.check(stands.is_empty(), "nor held up over it by anything %s" % [stands])
 	_t.check(on_side >= with_legs * 3 / 4 and with_legs > 20, "those that stand on legs mostly come to lie on a side (%d of %d)" % [on_side, with_legs])
 	_t.check(wrong.size() <= 1, "no leg bends the way none can %s" % [wrong])
@@ -288,8 +296,11 @@ func _out_of_the_air() -> void:
 			if at.y - HERE.y < -SUNK - 0.03:
 				wrong.append("%s in the ground by %.2f" % [id, HERE.y - at.y])
 				break
-		for wing: Dictionary in one.body.shape.wings:
+		for wing: Dictionary in Limp.plan_of(one.body.shape, one.def, one.male, true).wings:
 			var bones: Array = wing["bones"]
+			for at: Vector3 in [one.body.place(bones[1], one.body.shape.at[bones[1]]), one.body.place(bones[1], one.body.shape.at[bones[0]] + (wing["rest"] as Vector3))]:
+				if at.y < HERE.y:
+					wrong.append("%s with a wing in the ground by %.3f" % [id, HERE.y - at.y])
 			var out: Vector3 = one.body.place(bones[1], one.body.shape.at[bones[1]]) - one.body.place(bones[0], one.body.shape.at[bones[0]])
 			if out.normalized().y > 0.6:
 				wrong.append("%s with a wing standing up (%.2f)" % [id, out.normalized().y])
