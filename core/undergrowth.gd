@@ -67,6 +67,7 @@ func setup(gen: RefCounted, tile: float, cells: int) -> void:
 		many.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		# (Where they are only the graphics card knows: never out of the picture.)
 		many.custom_aabb = AABB(Vector3.ONE * -1e5, Vector3.ONE * 2e5)
+		many.layers = 1 << (Plants.LAYER - 1)
 		many.visible = false
 		add_child(many)
 		_kinds.append({"def": def, "look": look, "many": many, "reach": 0.0, "needs": _needs(def)})

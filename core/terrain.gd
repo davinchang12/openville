@@ -475,6 +475,7 @@ func _draw_plants(key: Vector2i, square: PackedFloat32Array, mesh: Mesh, look: M
 	many.multimesh.instance_count = square.size() / 16
 	many.multimesh.buffer = square
 	many.material_override = look
+	many.layers = 1 << (Plants.LAYER - 1)
 	many.set_meta(IN_FULL, in_full)
 	_set_how_far(many)
 	_near[key].add_child(many)

@@ -11,6 +11,11 @@ extends RefCounted
 ## blows it about: 0 at the root, 1 at the tip of a leaf. That is on top of how the whole of it
 ## bends, which goes by how high up it is (core/wind.gdshaderinc).
 
+## The render layer of what grows: from a room with the street out of sight it is not drawn
+## (core/rooms.gd). It would be, however short the sight: a square of trees is one draw, and in
+## the picture as soon as any corner of it is.
+const LAYER := 18
+
 ## Where a tree can grow, as core/terrain_tile.gd tells places apart.
 const PLACES: Array[String] = ["marsh", "shore", "village", "wood", "edge", "meadow"]
 
