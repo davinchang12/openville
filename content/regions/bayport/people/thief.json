@@ -1,7 +1,7 @@
 {
 	"id": "bayport.thief",
 	"name": {"en": "Somebody with a cool box", "id": "Orang bawa kotak pendingin"},
-	"look": {"shirt": "green", "pants": "dark", "skin": "skin"},
+	"look": {"shirt": "green", "pants": "dark", "skin": "skin", "build": {"top": "hoodie", "hat": "", "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

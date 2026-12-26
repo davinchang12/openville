@@ -111,6 +111,30 @@ def check_known(path: Path, d: dict, fields: set, where: str, err) -> None:
             err(path, f"{where}{key} is not a field (known: {', '.join(sorted(fields))})")
 
 
+# How somebody is built and dressed, where a file says so (core/wardrobe.gd).
+BUILD = {"woman", "size", "weight", "broad", "age", "face", "head", "hair_color", "beard", "top", "under", "legs", "hat", "cloth", "glasses", "dark", "shoe", "other", "belt"}
+
+
+def check_build(path: Path, build: dict, palette, where: str, err) -> None:
+    check_known(path, build, BUILD, where, err)
+    mesh = (CORE / "body_mesh.gd").read_text()
+    heads = (CORE / "body_head.gd").read_text()
+    hair = (CORE / "body_hair.gd").read_text()
+    made = {"top": set(re.findall(r'^\t"(\w+)": \{"style"', mesh, re.M)),
+            "legs": set(re.findall(r'"(\w+)"', mesh[mesh.index("const LEG_CUTS"):mesh.index("const CUT_AT")])) | {"shorts", "skirt", "long_skirt"},
+            "hat": set(re.findall(r'^\t"(\w+)": \[$', heads, re.M)) | {""},
+            "head": set(re.findall(r'^\t"(\w+)": \{"cap"', hair, re.M)) | {"shaved"}}
+    for key, known in made.items():
+        if key in build and build[key] not in known:
+            err(path, f"{where}{key} '{build[key]}' is none there is (known: {', '.join(sorted(known))})")
+    for key in ("under", "cloth", "shoe", "other"):
+        if key in build and build[key] not in palette:
+            err(path, f"{where}{key} is not in content/palette.json")
+    for key, low, high in (("size", 0.86, 1.07), ("weight", -1, 1), ("broad", -1, 1), ("age", 0, 1), ("beard", 0, 1)):
+        if key in build and not (is_number(build[key]) and low <= build[key] <= high):
+            err(path, f"{where}{key} must be from {low} to {high}")
+
+
 def check_pose(path: Path, value, known: dict, where: str, err) -> None:
     for pose in value if isinstance(value, list) else [value]:
         if pose not in known["poses"]:
@@ -200,6 +224,7 @@ def check_event(path: Path, d: dict, known: dict, err) -> None:
         for part in ("shirt", "pants", "skin", "cap"):
             if one.get("look", {}).get(part, "red") not in known["palette"]:
                 err(path, f"{where}look.{part} is not in content/palette.json")
+        check_build(path, one.get("look", {}).get("build", {}), known["palette"], f"{where}look.build.", err)
     for thing in d.get("things", []):
         if thing.get("item") not in known["items"] or thing.get("of") not in names:
             err(path, "things: each needs an item there is and whose it is ('of')")

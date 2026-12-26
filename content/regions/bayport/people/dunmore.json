@@ -1,7 +1,7 @@
 {
 	"id": "bayport.dunmore",
 	"name": {"en": "Sgt. Coyle Dunmore"},
-	"look": {"shirt": "navy", "pants": "dark", "skin": "skin_light"},
+	"look": {"shirt": "navy", "pants": "dark", "skin": "skin_light", "build": {"woman": false, "size": 0.99, "weight": 1.0, "broad": 0.4, "age": 0.75, "head": "thin", "hair_color": "#77736e", "top": "uniform_long", "legs": "trousers", "beard": 0.0, "hat": "", "glasses": "", "face": 4}},
 	"about": {
 		"en": "Desk sergeant. His watch costs more than his desk.",
 		"id": "Sersan jaga. Jamnya lebih mahal dari mejanya."

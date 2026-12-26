@@ -7,7 +7,7 @@ they begin with and what their day is like.
 import re
 from pathlib import Path
 
-from validate_people import CORE, check_known, check_pose, is_number, poses
+from validate_people import BUILD, CORE, check_known, check_pose, is_number, poses
 
 FIELDS = {"id", "order", "ability", "build", "wears", "hair", "money", "weapons", "rounds", "skills", "flat", "home", "car", "day", "license", "author"}
 PARTS = {"top", "jacket", "bottom", "shoes", "hat", "glasses"}
@@ -60,7 +60,7 @@ def check(root: Path, region: Path, load, err, vehicles: dict, palette: set, wea
         if hair.get("cut") not in cuts or hair.get("color") not in colors or hair.get("beard") not in beards:
             err(path, "hair must be a cut, a color and a beard of core/clothes.gd")
         build = d.get("build", {})
-        check_known(path, build, {"woman", "size", "weight"}, "build.", err)
+        check_known(path, build, BUILD, "build.", err)
         if not (0.88 <= build.get("size", 1.0) <= 1.1 and -1 <= build.get("weight", 0) <= 1.25):
             err(path, "build.size must be from 0.88 to 1.1 and weight from -1 to 1.25")
         for weapon in d.get("weapons", []):

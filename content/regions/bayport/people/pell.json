@@ -4,7 +4,7 @@
 	"letter": "P",
 	"at": {"pier": "start", "offset": [1.3, 0, 3.0], "turn": 150},
 	"hours": [16, 3],
-	"look": {"shirt": "navy", "pants": "dark", "skin": "skin"},
+	"look": {"shirt": "navy", "pants": "dark", "skin": "skin", "build": {"woman": false, "size": 0.97, "weight": 0.1, "broad": 0.5, "age": 1.0, "head": "short", "hair_color": "#c9c5bd", "top": "jacket", "under": "white", "legs": "trousers", "beard": 0.95, "glasses": "", "hat": "ball_cap", "cloth": "navy", "face": 1}},
 	"about": {
 		"en": "Forty years a harbour pilot. Still reads the water before he answers.",
 		"id": "Empat puluh tahun jadi pandu pelabuhan. Masih baca air dulu sebelum jawab."

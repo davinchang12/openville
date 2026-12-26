@@ -8,6 +8,9 @@ extends Node
 ## GameState.outfit, as it was when a shirt was all there was: whoever changes that (a T-shirt
 ## over a counter, the wardrobe) changes the top here, and saves from then have their shirts.
 
+const Body := preload("res://core/body_mesh.gd")
+const Wardrobe := preload("res://core/wardrobe.gd")
+
 const PARTS := ["top", "jacket", "bottom", "shoes", "hat", "glasses"]
 ## What you are never without.
 const NEEDED := ["top", "bottom", "shoes"]
@@ -16,7 +19,7 @@ const PLAIN_TOP := "base.tee"
 const PATTERNS := {"stripes": 1, "dots": 2, "checks": 3, "sunset": 4, "leaves": 5}
 const SHOWS := {"dark": Color("1c1c1f")}  # (black shoes are not as black as the palette's)
 
-const CUTS := ["curls", "short", "crop", "swept", "bob", "long", "tail", "bun", "crest", "shaved"]
+const CUTS := ["curls", "short", "crop", "textured", "swept", "slick", "afro", "dreads", "knot", "pixie", "bob", "long", "bangs", "waves", "ringlets", "braids", "tail", "plait", "bun", "crest", "shaved"]
 const HAIR_COLORS := {"brown": Color("3a2619"), "dark": Color("17120f"), "black_brown": Color("241a14"), "chestnut": Color("5f3420"), "blond": Color("b58a4e"), "copper": Color("9c4a22"),
 	"silver": Color("a9a8a4"), "teal": Color("1f7a78"), "pink": Color("c65a86"), "violet": Color("5b3f8c")}
 const BEARDS := {"none": 0.0, "stubble": 0.25, "short": 0.6, "full": 0.95}
@@ -157,26 +160,31 @@ static func look(on: Dictionary, cut: Dictionary, drawn: Dictionary, bare := fal
 	var bottom := def_of(on["bottom"])
 	var jacket: bool = String(on.get("jacket", "")) != "" and not bare
 	var shirt := Content.color(color_of(on["top"]))
-	var more := {}
+	var out := {"legs": String(bottom["legs"]), "head": cut["cut"], "hat": "", "glasses": "", "dark": false, "belt": false, "sandals": false, "top": "bare" if bare else top_of(top)}
 	var colors := {"top_color": Content.color(color_of(on["jacket"])) if jacket else shirt, "under_color": shirt,
 		"bottom_color": Content.color(color_of(on["bottom"])), "shoe_color": SHOWS.get(color_of(on["shoes"]), Content.color(color_of(on["shoes"]))),
 		"hair_color": HAIR_COLORS[cut["color"]], "pattern_color": Content.color(String(top.get("print_color", "white")))}
+	if jacket:
+		out["top"] = String(def_of(on["jacket"]).get("shape", "jacket"))
 	if String(on.get("hat", "")) != "":
-		more["hat"] = def_of(on["hat"])["shape"]
+		out["hat"] = def_of(on["hat"])["shape"]
 		colors["cloth_color"] = Content.color(color_of(on["hat"]))
 	if String(on.get("glasses", "")) != "":
-		more["glasses"] = def_of(on["glasses"])["shape"]
+		out["glasses"] = def_of(on["glasses"])["shape"]
 		colors["frame_color"] = Content.color(color_of(on["glasses"]))
-		if def_of(on["glasses"]).get("dark", false):
-			more["dark"] = true
-	if bare:
-		more["bare"] = true
-	var long: bool = cut["cut"] in ["bob", "long"]
-	return {"legs": bottom["legs"], "sleeves": "long" if jacket else ("short" if bare else String(top.get("sleeves", "short"))), "head": cut["cut"], "more": more,
-		"style": 5.0 if bare else 2.0 if jacket else 1.0 if top["cut"] == "shirt" else 0.0,
-		"pattern": 0 if bare else PATTERNS.get(top.get("print", ""), 0), "colors": colors, "beard": BEARDS[cut["beard"]],
-		"clipped": 0.0 if long or cut["cut"] == "shaved" else 0.45 if cut["cut"] in ["tail", "bun"] else 1.0,
-		"inked": Vector4(drawn["left_arm"], drawn["right_arm"], drawn["back"], drawn["neck"])}
+		out["dark"] = def_of(on["glasses"]).get("dark", false)
+	# (What is printed on a shirt here is a pattern: core/person.gdshader has it for you alone.)
+	var style: int = Body.TOPS[out["top"]]["style"]
+	return out.merged({"style": 1 if style == 7 else style, "pattern": 0 if bare else PATTERNS.get(top.get("print", ""), 0), "colors": colors, "beard": BEARDS[cut["beard"]],
+		"clipped": 0.0 if cut["cut"] in Wardrobe.LONG or cut["cut"] in ["shaved", "afro"] else 0.45 if cut["cut"] in ["tail", "bun", "plait", "pixie"] else 1.0,
+		"inked": Vector4(drawn["left_arm"], drawn["right_arm"], drawn["back"], drawn["neck"])})
+
+
+## Which of core/body_mesh.gd TOPS a top is.
+static func top_of(def: Dictionary) -> String:
+	if def["cut"] == "shirt":
+		return "long_shirt" if def.get("sleeves", "") == "long" else "palm" if def.get("print", "") == "leaves" else "shirt"
+	return "tee"
 
 
 # --- Kept --------------------------------------------------------------------------------------

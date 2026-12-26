@@ -4,7 +4,7 @@
 	"letter": "V",
 	"at": {"shop": "BAYPORT COFFEE", "offset": [1.0, 0, 0.4], "turn": -10},
 	"hours": [8, 18],
-	"look": {"shirt": "white", "pants": "dark", "skin": "skin_light"},
+	"look": {"shirt": "white", "pants": "dark", "skin": "skin_light", "build": {"woman": true, "size": 1.0, "weight": -0.6, "broad": -0.1, "age": 0.35, "head": "bun", "hair_color": "#15110f", "top": "blazer", "under": "dark", "legs": "slim", "glasses": "", "hat": "", "face": 1}},
 	"about": {
 		"en": "Buys blocks for Halden Harbour Group. Says please.",
 		"id": "Beli blok buat Halden Harbour Group. Selalu bilang tolong."

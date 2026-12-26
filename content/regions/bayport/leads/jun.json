@@ -2,6 +2,7 @@
 	"id": "bayport.jun",
 	"order": 1,
 	"ability": "slow",
+	"build": {"woman": false, "size": 1.0, "weight": -0.15, "broad": 0.35, "face": 0, "age": 0.2},
 	"home": [{"home": "front"}],
 	"day": [
 		{"from": 0, "at": [{"home": "front"}], "inside": true, "does": {"en": "Asleep, with the shutter down.", "id": "Tidur, rolling door-nya ditutup."}},

@@ -878,7 +878,7 @@ func shop() -> String:
 
 ## How somebody in it looks, to know them by.
 static func look_of(who: Node3D) -> Dictionary:
-	return {"shirt": who._body.shirt, "pants": who._body.pants, "skin": who._body.skin, "hijab": who._body.hijab, "speed": snappedf(who.speed, 0.01), "lane": snappedf(who._lane, 0.01)}
+	return {"shirt": who._body.shirt, "pants": who._body.pants, "skin": who._body.skin, "hijab": who._body.hijab, "who": who._body.who, "wardrobe": who._body.wardrobe, "warmly": who._body.warmly, "build": who._body.build, "speed": snappedf(who.speed, 0.01), "lane": snappedf(who._lane, 0.01)}
 
 
 ## Whoever was in it goes about their business, and is gone once nobody sees them. `told`: those

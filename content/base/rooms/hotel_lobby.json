@@ -5,6 +5,7 @@
   "author": "Openville",
   "hours": [0, 24],
   "aisle": 0.0,
+  "wardrobe": "office",
   "walls": {"color": "#eadfcb", "dado": "#7a5a40", "dado_look": "panels"},
   "floor": {"color": "#dcd2c0", "look": "stone"},
   "ceiling": "#f6f0e4",

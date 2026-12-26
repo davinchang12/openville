@@ -4,7 +4,7 @@
 	"letter": "M",
 	"at": {"shop": "LAUNDROMAT", "offset": [1.1, 0, 0.2], "turn": -15},
 	"hours": [7, 21],
-	"look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"},
+	"look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark", "build": {"woman": true, "size": 0.955, "weight": 0.55, "broad": 0.1, "age": 0.62, "head": "bun", "hair_color": "#2a201c", "top": "blouse", "legs": "wide", "glasses": "round", "face": 2, "hat": ""}},
 	"about": {
 		"en": "Keeps the books for half of Tern Street, and remembers the other half.",
 		"id": "Pegang pembukuan setengah Tern Street, dan ingat setengahnya lagi."

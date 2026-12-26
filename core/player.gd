@@ -178,6 +178,7 @@ func _ready() -> void:
 	add_child(_collider)
 
 	_model = Humanoid.new()
+	_model.weighs = false
 	_model.pick_up = 60.0  # (the speed it is given is a body's own already)
 	_model.configure("blue", "denim", "skin_tan")
 	GameState.health_changed.connect(func(amount: float) -> void:

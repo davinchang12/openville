@@ -6,6 +6,7 @@
   "hours": [14, 3],
   "deep": 11.4,
   "aisle": -1.9,
+  "wardrobe": "night",
   "walls": {"color": "#3f6259", "dado": "#573c2c", "dado_look": "panels"},
   "floor": {"color": "#7e5a40", "look": "planks"},
   "ceiling": "#5c5a52",

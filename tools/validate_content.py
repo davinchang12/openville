@@ -880,9 +880,10 @@ def check_houses(path: Path, houses, city: dict, items: dict) -> None:
 # Rooms one walks into (core/room.gd) and clothes (core/clothes.gd).
 ROOM_SPOTS = {"sit", "look", "play", "run", "press", "bag", "dance"}
 SELLS_DO = {"pass", "song", "teach", "night", "rent"}
-PARTS = {"top": "cut", "jacket": None, "bottom": "legs", "shoes": None, "hat": "shape", "glasses": "shape"}
+PARTS = {"top": "cut", "jacket": "shape", "bottom": "legs", "shoes": None, "hat": "shape", "glasses": "shape"}
 SHAPES = {"cut": {"tee", "shirt"}, "legs": {"trousers", "shorts", "skirt", "long_skirt"},
-          "hat": {"ball_cap", "beanie", "bucket", "brim"}, "glasses": {"round", "square", "sport"}}
+          "hat": {"ball_cap", "beanie", "bucket", "brim"}, "glasses": {"round", "square", "sport"},
+          "jacket": {"jacket", "blazer", "denim_jacket"}}
 PRINTS = {"stripes", "dots", "checks", "sunset", "leaves"}
 
 

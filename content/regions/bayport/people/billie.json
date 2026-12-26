@@ -4,7 +4,7 @@
 	"letter": "S",
 	"at": {"yard": "airfield", "offset": [41.5, 0, 12], "turn": 180},
 	"hours": [6, 23],
-	"look": {"shirt": "olive", "pants": "denim", "skin": "skin_medium"},
+	"look": {"shirt": "olive", "pants": "denim", "skin": "skin_medium", "build": {"woman": true, "size": 0.97, "weight": 0.1, "broad": 0.3, "age": 0.5, "head": "waves", "hair_color": "#6b3a1f", "top": "jacket", "under": "white", "legs": "cargo", "glasses": "square", "dark": true, "hat": "", "face": 0}},
 	"skills": {"box": 3},
 	"cut": 0.12,
 	"about": {

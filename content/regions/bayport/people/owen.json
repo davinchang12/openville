@@ -1,7 +1,7 @@
 {
 	"id": "bayport.owen",
 	"name": {"en": "Owen Pike"},
-	"look": {"shirt": "red", "pants": "denim", "skin": "skin"},
+	"look": {"shirt": "red", "pants": "denim", "skin": "skin", "build": {"woman": false, "size": 0.96, "weight": 0.5, "broad": 0.2, "age": 0.3, "head": "curls", "hair_color": "#6b3a1f", "top": "plaid", "legs": "wide", "beard": 0.7, "glasses": "", "hat": "", "face": 4}},
 	"skills": {"box": 2},
 	"cut": 0.07,
 	"about": {"en": "Opens boxes, eventually.", "id": "Buka brankas. Pada akhirnya."},

@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+from validate_people import check_build
+
 LANGUAGES = ("en", "id")
 # The letters core/map_icons.gd can draw.
 LETTERS = set("ABCDGIJKMPRSTV")
@@ -189,6 +191,7 @@ class Story:
         if not d.get("name", {}).get("en"):
             self.err(path, "name must include at least an English ('en') entry")
         self.look(path, d.get("look", {}), "look")
+        check_build(path, d.get("look", {}).get("build", {}), self.palette, "look.build.", self.err)
         if "about" in d:
             self.text(path, d["about"], "about")
         if "hello" in d:

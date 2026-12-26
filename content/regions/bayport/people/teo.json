@@ -4,7 +4,7 @@
 	"letter": "T",
 	"at": {"shop": "BIKE SHOP", "offset": [-1.2, 0, 0.3], "turn": 20},
 	"hours": [9, 24],
-	"look": {"shirt": "orange", "pants": "denim", "skin": "skin_tan"},
+	"look": {"shirt": "orange", "pants": "denim", "skin": "skin_tan", "build": {"woman": false, "size": 1.0, "weight": 0.35, "broad": 0.8, "age": 0.35, "head": "knot", "hair_color": "#1a1410", "top": "tee", "legs": "cargo", "beard": 0.95, "glasses": "", "hat": "", "face": 4}},
 	"about": {
 		"en": "Fixes anything with wheels. Has opinions about yours.",
 		"id": "Bisa benerin apa pun yang ada rodanya. Punya komentar soal punyamu."

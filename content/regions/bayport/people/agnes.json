@@ -4,7 +4,7 @@
 	"letter": "A",
 	"at": {"shop": "BAKERY", "offset": [-1.0, 0, 0.4], "turn": 15},
 	"hours": [8, 19],
-	"look": {"shirt": "teal_dark", "pants": "dark", "skin": "skin"},
+	"look": {"shirt": "teal_dark", "pants": "dark", "skin": "skin", "build": {"woman": true, "size": 0.915, "weight": -0.1, "broad": -0.4, "age": 1.0, "head": "bob", "hair_color": "#b9b5ae", "top": "sweater", "legs": "trousers", "glasses": "square", "hat": "", "face": 3}},
 	"about": {
 		"en": "Thirty-one years a driving examiner. Failed the mayor twice.",
 		"id": "Tiga puluh satu tahun jadi penguji SIM. Dua kali nggak lulusin wali kota."

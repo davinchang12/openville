@@ -1,7 +1,7 @@
 {
 	"id": "bayport.deckhand",
 	"name": {"en": "Thrale's man", "id": "Anak buah Thrale"},
-	"look": {"shirt": "dark", "pants": "navy", "skin": "skin"},
+	"look": {"shirt": "dark", "pants": "navy", "skin": "skin", "build": {"woman": false, "weight": 0.4, "broad": 0.8, "age": 0.3, "head": "crop", "top": "sweater", "legs": "cargo", "beard": 0.7, "hat": "beanie", "cloth": "dark", "glasses": ""}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }

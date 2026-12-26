@@ -8,7 +8,7 @@ extends Node
 ##   turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
-## - The bodies of the people of the street, in all they wear there: one a frame, under a menu.
+## - What the bodies of the people of the street are put together from: under a menu.
 ## - How they walk, run and creep (core/body_motion.gd): likewise, one pace a frame.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
 ## - Every sound: read, and in a browser handed to the page, which plays them.
@@ -42,8 +42,8 @@ const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
-var _outfits := Humanoid.outfits()
-var _paces := Humanoid.Motion.SPEEDS.size() * 2  # upright and crouched: so many are left
+var _bodies := false  # all there
+var _paces: Array[Array] = []  # [which of SPEEDS, crouched, the manner]: those that are left
 var _names: Array[String] = []  # over shops, those needed first at the end
 var _sounds: Array[Array] = []  # [path, whether it goes on]
 var _warmth: Node3D  # null: not begun, or done
@@ -58,6 +58,12 @@ func setup(world: Node) -> void:
 	letters.setup.call_deferred(world)  # (when all who say something stand)
 	get_viewport().size_changed.connect(set_process.bind(true))
 	world.touch.visibility_changed.connect(set_process.bind(true))
+	for i in Humanoid.Motion.SPEEDS.size():
+		for low: bool in [false, true]:
+			_paces.push_front([i, low, 0])
+		for manner in Humanoid.Motion.MANNERS.size():
+			if manner > 0 and i < Humanoid.Motion.ALIKE:
+				_paces.push_front([i, false, manner])
 	for id: String in Content.weapons:
 		_models.append(Attachments.on(id, []).get("model", {}))
 	_models.append_array([Parachute.PACK, Salvage.TANK, Humanoid.BROOM])
@@ -118,11 +124,10 @@ func _process(_delta: float) -> void:
 		_world.systems["sea_life"].make_next()
 		if not _names.is_empty():
 			CityShapes.letters_wide(_names.pop_back(), CityShapes.OVER_A_SHOP)
-		if _paces > 0:
-			_paces -= 1
-			Humanoid.Motion.gait(_paces / 2, _paces % 2 == 0)
-		elif not _outfits.is_empty():
-			Humanoid.Body.of.callv(_outfits.pop_back())
+		if not _paces.is_empty():
+			Humanoid.Motion.gait.callv(_paces.pop_back())
+		elif not _bodies:
+			_bodies = Humanoid.Body.make_next(until)
 	if not _sounds.is_empty():
 		_have(_sounds.pop_front())
 	var buttons: bool = _world.touch.all_made() or ((in_menu or Screen.my_turn()) and _world.touch.make_next())

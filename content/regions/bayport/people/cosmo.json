@@ -4,7 +4,7 @@
 	"letter": "C",
 	"at": {"shop": "SUNSET DINER", "offset": [1.2, 0, 0.4], "turn": 10},
 	"hours": [11, 23],
-	"look": {"shirt": "wall_pink", "pants": "dark", "skin": "skin_light"},
+	"look": {"shirt": "wall_pink", "pants": "dark", "skin": "skin_light", "build": {"woman": false, "size": 0.975, "weight": 0.85, "broad": 0.0, "age": 0.55, "head": "swept", "hair_color": "#6b3a1f", "top": "blazer", "under": "white", "legs": "trousers", "beard": 0.95, "glasses": "round", "hat": "", "face": 5}},
 	"about": {
 		"en": "Reviews restaurants for a paper nobody admits to reading.",
 		"id": "Nulis ulasan restoran di koran yang nggak ada yang ngaku baca."

@@ -4,7 +4,7 @@
 	"letter": "K",
 	"at": {"moored": "base.submarine", "offset": [1.6, 0, 0.4], "turn": 180},
 	"hours": [7, 20],
-	"look": {"shirt": "wall_mint", "pants": "dark", "skin": "skin_light"},
+	"look": {"shirt": "wall_mint", "pants": "dark", "skin": "skin_light", "build": {"woman": false, "size": 1.03, "weight": -0.7, "broad": -0.6, "age": 1.0, "head": "thin", "hair_color": "#c9c5bd", "top": "sweater", "legs": "trousers", "beard": 0.95, "glasses": "round", "hat": "", "face": 3}},
 	"about": {
 		"en": "Oceanographer at the Tidewater Lab. Speaks in numbered points and forgets the last one.",
 		"id": "Ahli oseanografi di Lab Tidewater. Bicaranya pakai nomor, dan nomor terakhirnya selalu lupa."

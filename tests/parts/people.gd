@@ -42,6 +42,8 @@ func _one_draw() -> void:
 	var most := 0
 	var least := 1 << 30
 	var far := 0
+	var finest := 0
+	var changed := true
 	var single := true
 	var whole := true
 	for shirt in ["red", "blue", "white", "mustard", "navy", "teal_dark"]:
@@ -62,10 +64,19 @@ func _one_draw() -> void:
 					whole = whole and p.is_finite() and p.y > -0.01 and p.y < 1.9 and absf(p.x) < 0.4 and absf(p.z) < 0.3
 				for n: Vector3 in arrays[Mesh.ARRAY_NORMAL]:
 					whole = whole and n.length() > 0.9
+				body.be_close(true)
+				var closer: Mesh = _meshes(body)[0].mesh
+				single = single and _meshes(body).size() == 1 and closer.get_surface_count() == 1
+				finest = maxi(finest, closer.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() / 3)
+				for p: Vector3 in closer.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+					whole = whole and p.is_finite() and p.y > -0.01 and p.y < 1.9 and absf(p.x) < 0.4 and absf(p.z) < 0.3
+				body.be_close(false)
+				changed = changed and closer != mesh and _meshes(body)[0].mesh == mesh
 				body.free()
 	_t.check(single, "whoever they are, a person is one mesh with one surface: one draw")
-	_t.check(least > 1200 and most <= 2800, "a person has %d to %d triangles close by" % [least, most])
-	_t.check(far > 100 and far < 520, "and %d at the most far off" % far)
+	_t.check(least > 700 and most <= 1700, "a person across the street has %d to %d triangles" % [least, most])
+	_t.check(changed and finest > most * 2 and finest <= 10000, "and close by up to %d, for as long as they are" % finest)
+	_t.check(far > 100 and far < 450, "and %d at the most far off" % far)
 	_t.check(whole, "every point of a body is within a body's size, with a normal")
 
 
@@ -99,13 +110,13 @@ func _looks() -> void:
 
 
 ## Up close nobody's head has corners: seen from the front, no hair nor hat has an outline
-## that turns by much at any one point of its crown.
+## that turns by much at any one point of its crown. (Locks stand up from it a little.)
 func _outlines() -> void:
 	var sharpest := 0.0
 	var whose := ""
-	for head: String in ["short", "crop", "swept", "gathered"]:  # (curls have bumps)
+	for head: String in ["short", "crop", "swept", "tail"]:  # (curls have bumps)
 		var seen := PackedVector2Array()
-		for p: Vector3 in Body.of(false, "trousers", "short", false, head).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		for p: Vector3 in Body.near({"woman": false, "legs": "trousers", "top": "tee", "head": head}).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 			if p.y > 1.69:
 				seen.append(Vector2(p.x, p.y))
 		var hull := Geometry2D.convex_hull(seen)  # (closed: the last is the first)
@@ -116,7 +127,7 @@ func _outlines() -> void:
 			if turn > sharpest:
 				sharpest = turn
 				whose = head
-	_t.check(sharpest > 5.0 and sharpest < 25.0, "a head of hair is round from the front (its outline turns by %.0f degrees at the most, %s)" % [sharpest, whose])
+	_t.check(sharpest > 5.0 and sharpest < 35.0, "a head of hair is round from the front (its outline turns by %.0f degrees at the most, %s)" % [sharpest, whose])
 
 
 ## Who stands about does so each in a way of their own, on their feet.
@@ -245,6 +256,10 @@ func _arms() -> void:
 
 func _poses() -> void:
 	var body := _made("red", "dark", "skin_tan")
+	body._way = Motion.LOOSE
+	body._choose_stand()
+	body.set_pose("stand")
+	body.settle()
 	_t.check(absf(body.foot(0).origin.z - body.foot(1).origin.z) < 0.03 and absf(body.foot(0).origin.y - Body.ANKLE) < 0.03, "standing, both feet are on the ground side by side")
 	var hips := {}
 	for pose in ["sit", "ride", "down", "prone"]:
@@ -423,6 +438,8 @@ func _reach(body: Node3D, which: int) -> float:
 
 func _hands() -> void:
 	var body := _made()
+	body._way = Motion.LOOSE
+	body._choose_stand()
 	body.set_pose("stand")
 	body.settle()
 	var open := _reach(body, 1)

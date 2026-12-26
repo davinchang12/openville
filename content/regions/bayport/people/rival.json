@@ -1,7 +1,7 @@
 {
 	"id": "bayport.rival",
 	"name": {"en": "Percy Lunt"},
-	"look": {"shirt": "wall_yellow", "pants": "dark", "skin": "skin"},
+	"look": {"shirt": "wall_yellow", "pants": "dark", "skin": "skin", "build": {"woman": false, "size": 1.01, "weight": -0.5, "broad": -0.1, "age": 0.4, "head": "slick", "hair_color": "#241a14", "top": "polo", "legs": "slim", "beard": 0.0, "glasses": "", "hat": "", "face": 3}},
 	"license": "CC-BY-4.0",
 	"author": "openville-contributors"
 }
