@@ -357,7 +357,7 @@ static func _garden(kit: RefCounted, roof: Dictionary, middle: Vector3, taken: V
 		kit.put(_made(["roof bed", long], _bed.bind(long)), on * Transform3D(Basis(Vector3.UP, 0.0 if along_x else PI * 0.5), at), Color.WHITE)
 		if free > 3.4:
 			var which := own.randi() % 4
-			var crown := CityShapes.keep(["crown", which], func() -> Array: return StreetKit.sways(CityShapes.crown(which, StreetKit.LEAF_DARK, StreetKit.LEAF_LIGHT)))
+			var crown := StreetKit.crown(which, 2.4)
 			for k in 2:
 				var t := at + (Vector3((k - 0.5) * long * 0.7, 0, 0) if along_x else Vector3(0, 0, (k - 0.5) * long * 0.7))
 				kit.segment(on * t, on * (t + Vector3(0, 2.2, 0)), 0.18, Color("7a5c42"), "trunk")
