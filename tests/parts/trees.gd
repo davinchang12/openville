@@ -435,7 +435,7 @@ func _with_the_camera() -> void:
 					worst["in"] += int(off < plant["thick"] + 0.05)
 				if _in_its_crown(plant, off, up):
 					worst["crown"] += 1
-					leaves = "step %d, %s, %.1f m from it, %.1f m up, it is %s, lid %.1f, arm from %.1f" % [i, plant["id"], off, up, plant["kind"].under * Vector2(plant["big"], plant["tall"]), rig._wood.lid, you.y - plant["at"].y]
+					leaves = "step %d, %s, %.1f m from it, %.1f m up, it is %s, lid %.1f, arm from %.1f" % [i, plant["id"], off, up, Vector2(plant["kind"].under.x * plant["big"], plant["kind"].under.y * plant["tall"]), rig._wood.lid, you.y - plant["at"].y]
 			if last != Vector3.INF:
 				var gone := (eye - you).distance_to(last)
 				if gone > worst["jump"]:

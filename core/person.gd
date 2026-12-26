@@ -1445,7 +1445,7 @@ func _chase(delta: float) -> void:
 	var next := position + to_next
 	var y := _footing(next)
 	if to_next != Vector3.ZERO:
-		_face(to_next)
+		_face(to_next.normalized())
 	if is_nan(y):
 		_body.animate(0.0, delta)  # the water's edge: as far as an officer goes
 		return
