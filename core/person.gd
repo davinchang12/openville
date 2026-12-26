@@ -235,7 +235,12 @@ const WITNESS_RANGE := 20.0
 const GRAVITY := 20.0
 ## Lying where they landed before getting up: long enough to see what you did.
 const LIE_SECONDS := 3.0
+## So much of the end of lying there goes into getting up.
+const RISES := 1.1
+## Knocked down where they stand, they go this fast with it (m/s), and more for a hard blow.
+const DROPS := Vector2(1.0, 2.4)
 var _fly := Vector3.ZERO
+var _by_shot := false  # (what they are being hit by is a bullet)
 var _airborne := false
 var _tipped := 0.0
 var _face_down := false
@@ -757,7 +762,7 @@ func _reacting() -> Node:
 ## Seen to by an ambulance's crew: well enough to get up.
 func treated() -> void:
 	hurt_badly = false
-	_state_time = 0.0
+	_state_time = RISES
 
 
 ## Off to hospital, or picked up while nobody looked. Someone who lives here is back on
@@ -881,6 +886,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 	_wait_axis = ""
 	var by_you := from != null and from.is_in_group("player")
 	if health <= 0.0:
+		_drop(damage, from)
 		go("down")
 		_state_time = DOWN_SECONDS
 		_body.set_pose("down")
@@ -895,6 +901,12 @@ func take_hit(damage: float, from: Node3D) -> void:
 		_reactions.wronged(self, from)
 
 
+## Nothing left in their legs: out of whatever they were doing, away from who did it.
+func _drop(damage: float, from: Node3D) -> void:
+	var way := (global_position - from.global_position) * Vector3(1, 0, 1) if is_instance_valid(from) and from.is_inside_tree() else global_basis.z
+	_body.fall(way.normalized() * lerpf(DROPS.x, DROPS.y, clampf(damage / 60.0, 0.0, 1.0)), &"shot" if _by_shot else &"blow")
+
+
 ## Shot. `damage` is what this bullet does to them, wherever it went in. Someone it brings
 ## down does not get up by themselves.
 func struck_by_shot(_part: StringName, damage: float, from: Node3D, _point: Vector3) -> void:
@@ -904,7 +916,9 @@ func struck_by_shot(_part: StringName, damage: float, from: Node3D, _point: Vect
 		return
 	if health - damage <= 0.0:
 		hurt_badly = true
+	_by_shot = true
 	take_hit(damage, from)
+	_by_shot = false
 
 
 ## Someone they have a quarrel with (who went for their car): a fighter comes at them,
@@ -941,8 +955,10 @@ func struck(velocity: Vector3, by: Node) -> void:
 	_fly = _short_of_walls(Injury.toss(velocity))
 	_airborne = true
 	_tipped = 0.0
+	_body.fall(_fly, &"struck", 2.0 * _fly.y / GRAVITY)
 	# Thrown the way they face they go down on their face, otherwise on their back,
-	# and either way they lie along the way they were thrown.
+	# and either way they lie along the way they were thrown. (That is for whoever is too far
+	# off to be seen falling: core/humanoid.gd `fall`.)
 	var facing := -global_transform.basis.z
 	_face_down = facing.dot(flat) > 0.0
 	rotation.y = atan2(-flat.x, -flat.z) if _face_down else atan2(flat.x, flat.z)
@@ -981,6 +997,8 @@ func _thrown(delta: float) -> void:
 		if _state_time <= 0.0:
 			_body.set_pose("stand")
 			_get_up()
+		elif _state_time <= RISES:
+			_body.rise(_state_time)
 		return
 	_fly.y -= GRAVITY * delta
 	var next := position + _fly * delta
@@ -1000,7 +1018,8 @@ func _thrown(delta: float) -> void:
 		next.y = ground
 		_airborne = false
 		_body.set_pose("prone" if _face_down else "down")
-		Audio.play_at("sounds/thud.wav", global_position, -12.0, randf_range(0.8, 0.95))
+		if not _body.is_limp():
+			Audio.play_at("sounds/thud.wav", global_position, -12.0, randf_range(0.8, 0.95))
 		position = next
 		if health <= 0.0:
 			_back_to_walking()  # (theirs is the block they landed by, once they are up)
@@ -1101,6 +1120,8 @@ func _brawl(delta: float) -> bool:
 				_abroad = _out_of_town()
 				if posted():
 					_turn_home()
+			elif _state_time <= RISES:
+				_body.rise(_state_time)
 			return true
 		"fight":
 			if gun:
