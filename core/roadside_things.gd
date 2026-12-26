@@ -29,6 +29,7 @@ var gen: RefCounted
 var frame := Transform3D()
 var dice := RandomNumberGenerator.new()
 var _bare := PackedVector3Array()
+var _leans := PackedVector3Array()
 var _tones := PackedColorArray()
 
 
@@ -76,7 +77,7 @@ static func _plank(long: float, wide: float, thick: float) -> Array:
 ## Ground that wheels and feet have laid bare, as drawn over a sheet of `long` by 4: lies(u, v),
 ## each 0 to 1, says where on the ground it is (x, z). It lies as the land does, and runs out into
 ## the grass at its last row (at its first as well, if `both`) and, if it `ends`, at its far end.
-func _worn(long: int, lies: Callable, both := false, ends := false) -> void:
+func _worn(long: int, lies: Callable, both := false, ends := false, pale := 1.0) -> void:
 	const DOWN := 4
 	var rows: Array[PackedVector3Array] = []
 	var tones: Array[PackedColorArray] = []
@@ -88,13 +89,25 @@ func _worn(long: int, lies: Callable, both := false, ends := false) -> void:
 			var at: Vector2 = lies.call(float(i) / long, float(k) / DOWN)
 			var inside := mini(DOWN - k, k if both else DOWN)
 			row.append(frame * Vector3(at.x, _ground(at.x, at.y) + 0.045, at.y))
-			tone.append(Color(1.0 - 0.12 * dice.randf(), 0, 0, minf(inside * 0.6, 1.0) * goes_on))
+			tone.append(Color(pale - 0.12 * dice.randf(), 0, 0, minf(inside * 0.6, 1.0) * goes_on))
 		rows.append(row)
 		tones.append(tone)
+	# (It has its light as the slope under it has.)
+	var leans: Array[PackedVector3Array] = []
+	for i in long + 1:
+		var lean := PackedVector3Array()
+		for k in DOWN + 1:
+			var on := rows[mini(i + 1, long)][k] - rows[maxi(i - 1, 0)][k]
+			var out := rows[i][mini(k + 1, DOWN)] - rows[i][maxi(k - 1, 0)]
+			var up := on.cross(out)
+			up *= signf(up.y)
+			lean.append(up.normalized() if up.length() > 0.01 else Vector3.UP)
+		leans.append(lean)
 	for i in long:
 		for k in DOWN:
 			for one: Vector2i in [Vector2i(i, k), Vector2i(i + 1, k + 1), Vector2i(i, k + 1), Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i + 1, k + 1)]:
 				_bare.append(rows[one.x][one.y])
+				_leans.append(leans[one.x][one.y])
 				_tones.append(tones[one.x][one.y])
 
 
@@ -102,13 +115,10 @@ func _worn(long: int, lies: Callable, both := false, ends := false) -> void:
 func worn_ground() -> MeshInstance3D:
 	if _bare.is_empty():
 		return null
-	var normals := PackedVector3Array()
-	normals.resize(_bare.size())
-	normals.fill(Vector3.UP)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _bare
-	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_NORMAL] = _leans
 	arrays[Mesh.ARRAY_COLOR] = _tones
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -306,7 +316,7 @@ func culvert(out: float) -> void:
 	_put(StreetKit.unit("drum"), pipe * StreetKit.sized(Vector3(0.62, 0.18, 0.62), Vector3(0, 0.02, 0)), Color("191a18"), "paint")
 	_worn(5, func(u: float, v: float) -> Vector2:
 		var wide := 0.95 + 0.3 * sin(u * 5.0)
-		return Vector2(lerpf(wide, -wide, v) + 0.35 * sin(u * 4.0), out + 0.2 + u * 5.0), true, true)
+		return Vector2(lerpf(wide, -wide, v) + 0.35 * sin(u * 4.0), out + 0.2 + u * 5.0), true, true, 0.82)
 	for k in 5:
 		var at := _stand((-1.0 if k % 2 else 1.0) * dice.randf_range(0.45, 0.95), out + 0.9 + k * 0.55, dice.randf() * TAU)
 		var wide := dice.randf_range(0.2, 0.42)
