@@ -279,7 +279,7 @@ static func ears(near: bool, part: float) -> RefCounted:
 	var out := Loft.new()
 	out.note = 1.0 if near else 0.0
 	for side: float in [-1.0, 1.0]:
-		out.tube(Loft.finer(EAR) if near else [EAR[0], EAR[2], EAR[3]], 8 if near else 5, part, TRUNK, {"side": side, "low": "round" if near else "", "high": "round", "sets": 1})
+		out.tube(EAR if near else [EAR[0], EAR[2], EAR[3]], 8 if near else 5, part, TRUNK, {"side": side, "low": "round" if near else "", "high": "round", "sets": 1})
 	out.smooth()
 	return out
 
@@ -287,7 +287,7 @@ static func ears(near: bool, part: float) -> RefCounted:
 static func scarf(near: bool, part: float) -> RefCounted:
 	var out := Loft.new()
 	out.note = 1.0 if near else 0.0
-	out.tube(Loft.finer(HIJAB) if near else Loft.fewer(HIJAB), ROUND if near else ROUND_FAR, part, TRUNK, {"low": "hollow", "high": "round", "least": 8})
+	out.tube(Loft.finer(HIJAB) if near else Loft.fewer(HIJAB), 24 if near else ROUND_FAR, part, TRUNK, {"low": "hollow", "high": "round", "least": 8})
 	if near:
 		# (It falls in folds from the chin, and crosses over on the chest.)
 		for i in out.points.size():

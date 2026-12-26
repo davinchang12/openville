@@ -132,7 +132,7 @@ const FALLS := {
 }
 
 const SIDES := {"rows": [[0.02, 62, 298, 17], [0.24, 58, 302, 17]], "go": Vector3(0.0, -1.0, 0.35), "long": 0.040, "wide": 0.030, "thick": 0.004, "lift": 0.0015, "steps": 2, "low": true}
-const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 6, "low": true}
+const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 5, "low": true}
 const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 6}
 const STYLES := {
 	"short": {"cap": "short", "far": ["short", ""], "combs": [SIDES,
@@ -146,7 +146,7 @@ const STYLES := {
 		{"rows": [[0.02, 62, 298, 15], [0.26, 52, 308, 15]], "go": Vector3(0.0, -0.35, 1.0), "long": 0.058, "wide": 0.030, "thick": 0.005, "lift": 0.004, "steps": 4, "low": true},
 		{"rows": [[0.04, -56, 56, 10], [0.28, -50, 50, 9], [0.55, -60, 60, 8], [0.80, -90, 90, 6]], "go": Vector3(0.12, 0.65, 0.8), "long": 0.105, "wide": 0.031, "thick": 0.009, "lift": 0.024, "wild": 0.12, "steps": 6}]},
 	"slick": {"cap": "short", "far": ["short", ""], "combs": [
-		{"rows": [[0.0, 0, 360, 26], [0.24, 0, 360, 22], [0.50, 0, 360, 16], [0.78, 0, 360, 9]], "go": Vector3(0.0, 0.05, 1.0), "long": 0.088, "wide": 0.031, "thick": 0.004, "lift": 0.006, "wild": 0.06, "steps": 5, "low": true}]},
+		{"rows": [[0.0, 0, 360, 26], [0.24, 0, 360, 22], [0.50, 0, 360, 16], [0.78, 0, 360, 9]], "go": Vector3(0.0, 0.05, 1.0), "long": 0.088, "wide": 0.031, "thick": 0.004, "lift": 0.006, "wild": 0.06, "steps": 4, "low": true}]},
 	"curls": {"cap": "short", "far": ["curls", ""], "combs": [
 		{"rows": [[0.02, 58, 302, 16]], "go": Vector3(0.0, -1.0, 0.3), "long": 0.040, "wide": 0.020, "thick": 0.009, "lift": 0.006, "curl": 0.006, "every": 1.9, "wild": 0.6, "steps": 5, "low": true},
 		{"rows": [[0.08, -56, 56, 10], [0.26, 0, 360, 21], [0.48, 0, 360, 18], [0.70, 0, 360, 13], [0.90, 0, 360, 8]], "go": Vector3(0.3, 0.1, -0.5), "long": 0.062, "wide": 0.024, "thick": 0.013, "lift": 0.024, "out": 0.45, "keeps": 0.8, "curl": 0.009, "every": 1.5, "wild": 1.0, "steps": 6, "loose": true}]},

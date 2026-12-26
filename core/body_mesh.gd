@@ -702,7 +702,7 @@ static func _arms(woman: bool, sleeves: String, near: bool) -> Loft:
 		return out
 	var rows: Array = BARE_ARM.slice(0, SEEN_ARM[sleeves])
 	for i in 2:
-		out.tube(Loft.finer(rows) if near else Loft.fewer(rows), 10 if near else 8, SKIN, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0})
+		out.tube(rows if near else Loft.fewer(rows), 10 if near else 8, SKIN, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0})
 	out.smooth()
 	_even_wrists(out)
 	return out
@@ -835,8 +835,6 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 			row[k] += more
 		row[10] = up / float(row[3])
 		worn.append(row)
-	if near:
-		worn = Loft.finer(worn)
 	for i in 2:
 		# Round the armhole from the front by +X, as the points of a sleeve go.
 		var at := around / 4 * (1 if i == 1 else 3)

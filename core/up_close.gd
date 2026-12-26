@@ -8,12 +8,12 @@ const Screen := preload("res://core/screen.gd")
 
 ## Up to so far from the camera (m, for a camera as wide as WIDE degrees; through a longer lens
 ## further), and until so much further once they are.
-const UP_TO := 6.5
+const UP_TO := 6.0
 const UP_TO_HIGH := 8.5
 const UNTIL := 1.18
 const WIDE := 70.0
 ## So many of them at once, and on a graphics card for games.
-const MANY := 4
+const MANY := 3
 const MANY_HIGH := 14
 ## Looked round so often (s), and so often somebody has a look at somebody (s).
 const EVERY := 0.2
