@@ -35,8 +35,8 @@ const TOP := 1.772
 ## The skin of the head where hair grows: [y, half width, how far the front is, how far the back].
 const HEAD := [[1.543, 0.0525, 0.0700, 0.0630], [1.564, 0.0565, 0.0800, 0.0683], [1.584, 0.0643, 0.0850, 0.0735], [1.602, 0.0686, 0.0850, 0.0820], [1.624, 0.0718, 0.0860, 0.0905],
 	[1.644, 0.0732, 0.0905, 0.0955], [1.661, 0.0746, 0.0930, 0.0990], [1.688, 0.0758, 0.0935, 0.1005], [1.727, 0.0708, 0.0865, 0.0915], [1.751, 0.0570, 0.0675, 0.0710], [1.767, 0.0340, 0.0400, 0.0420], [1.773, 0.0160, 0.0190, 0.0210]]
-## The shoulders, in what is worn on them: [y, half width, how far the back is, how far the chest].
-const SHOULDERS := [[1.300, 0.185, 0.142, 0.142], [1.385, 0.184, 0.143, 0.128], [1.452, 0.158, 0.118, 0.095], [1.4725, 0.120, 0.098, 0.076], [1.4895, 0.090, 0.082, 0.064], [1.5035, 0.071, 0.072, 0.060], [1.560, 0.060, 0.072, 0.060]]
+## The shoulders and a collar, in what is worn on them: [y, half width, how far the back is, how far the chest].
+const SHOULDERS := [[1.300, 0.185, 0.142, 0.142], [1.385, 0.184, 0.143, 0.128], [1.452, 0.158, 0.118, 0.095], [1.4725, 0.120, 0.098, 0.076], [1.4895, 0.090, 0.090, 0.064], [1.5035, 0.071, 0.089, 0.060], [1.530, 0.070, 0.086, 0.060], [1.560, 0.060, 0.074, 0.060]]
 
 ## What covers the skull from the hairline up, on which it has no edge: how thick it gets in front, on
 ## the crown, at the sides and behind (m), over how much of a rise (m, "rises"), how uneven it is
@@ -405,6 +405,7 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 	var loose: bool = comb.get("loose", false)
 	var blunt: bool = comb.get("blunt", false)
 	var close: float = comb.get("close", 0.0)
+	var keeps: float = comb.get("keeps", 0.85)
 	var to: Variant = comb.get("to")
 	var out_of := _outward(root) if about == null else (root - (about as Vector3)).normalized()
 	var way: Vector3
@@ -435,11 +436,11 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 			if absf(p.x) > 0.045:
 				off *= lerpf(0.4, 1.0, maxf(smoothstep(-0.055, -0.010, p.z), smoothstep(1.685, 1.710, p.y)))  # (at the temples it lies closer)
 			# (And behind the crown, where nothing blows it about.)
-			var behind := smoothstep(0.01, 0.06, p.z) * smoothstep(1.60, 1.66, p.y) if curl == 0.0 and out_by == 0.0 else 0.0
+			var behind := smoothstep(0.01, 0.06, p.z) * smoothstep(1.60, 1.66, p.y) if p.z > 0.01 and curl == 0.0 and out_by == 0.0 else 0.0
 			off *= 1.0 - 0.6 * behind
 			if close > 0.0:
 				p.x = close * tanh(p.x / close)
-			p = _clear_of(_down_to(p, off, lerpf(comb.get("keeps", 0.85), 1.0, behind)) if to == null else p, off)
+			p = _clear_of(_down_to(p, off, lerpf(keeps, 1.0, behind)) if to == null else p, off)
 		way = (p - spine[k]).normalized()
 		if about != null:
 			way = (way + (((about as Vector3) - p).normalized()) * 0.4).normalized()
@@ -447,6 +448,7 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 		spine.append(p)
 	var first: int = out.points.size()
 	var across := Vector3.RIGHT
+	var by_head := Loft.hold(TRUNK, 2.0)
 	for k in steps + 1:
 		var along := (spine[mini(k + 1, steps)] - spine[maxi(k - 1, 0)]).normalized()
 		p = spine[k]
@@ -459,7 +461,7 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 		if curl > 0.0:
 			var turn := began + every * k
 			p += (across * cos(turn) + n * (0.6 + 0.6 * sin(turn))) * curl * minf(1.0, on * 3.0)
-		var held := Loft.hold(TRUNK, 2.0 if p.y > 1.56 else lerpf(1.0, 2.0, clampf((p.y - 1.40) / 0.16, 0.0, 1.0)))
+		var held := by_head if p.y > 1.56 else Loft.hold(TRUNK, lerpf(1.0, 2.0, clampf((p.y - 1.40) / 0.16, 0.0, 1.0)))
 		var shade := lerpf(0.66, 1.0, minf(1.0, on * 1.6))
 		if k == steps and not blunt:
 			out.note = 1.0
