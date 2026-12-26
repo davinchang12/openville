@@ -504,7 +504,7 @@ def check_airfield(path: Path, world: dict, vehicles: dict) -> None:
             err(path, f"{where}.medals must be [gold, silver, bronze], less is better")
 
 
-ROADSIDE_THINGS = {"lay_by", "stall", "bales", "nothing"}
+ROADSIDE_THINGS = {"lay_by", "stall", "bales", "trail", "nothing"}
 
 
 def check_roadsides(path: Path, tables) -> None:

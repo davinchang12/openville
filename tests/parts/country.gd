@@ -294,7 +294,7 @@ func _by_the_road() -> void:
 					line.append(course.line[k])
 			courses.append(line)
 	var count := {"solid": 0, "marker": 0, "rail_fence": 0, "bend_sign": 0, "mailbox": 0}
-	var beside := {"lay_by": 0, "stall": 0, "bales": 0, "gate": 0, "culvert": 0, "stone": 0}
+	var beside := {"lay_by": 0, "stall": 0, "bales": 0, "trail": 0, "gate": 0, "culvert": 0, "stone": 0}
 	var overgrown := 0
 	var by_town := {}  # town -> what there is within 600 m of it to stand by
 	var on_road := 0

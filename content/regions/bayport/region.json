@@ -646,8 +646,8 @@
 			]
 		},
 		"roadsides": {
-			"by_town": {"lay_by": 3, "stall": 3, "bales": 2, "nothing": 1},
-			"country": {"lay_by": 1, "stall": 1, "bales": 3, "nothing": 4}
+			"by_town": {"lay_by": 3, "stall": 3, "bales": 2, "trail": 1},
+			"country": {"lay_by": 1, "stall": 1, "bales": 3, "trail": 1, "nothing": 4}
 		},
 		"yards": {
 			"helipad": {"size": [36, 30], "from": [30, 900]},

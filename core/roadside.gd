@@ -43,9 +43,9 @@ const LEAST_RAIL := 3  # points in a row
 ## A field for a fence is at least so many points long, and its far side so far off the road (m).
 const LEAST_FIELD := 5
 const FIELD_OFF := 12.0
-## Races that go round a village over its fields cross the roads into it: those are kept free as
-## far out as the furthest of their places, and so much further (m).
-const RACE_ROOM := 22.0
+## Races that go round a village over its fields cross the roads into it: those are kept free so
+## far to either side of the way from place to place (m; they go round what is in it).
+const RACE_ROOM := 40.0
 ## And about a bus stop, with its sign and its shelter.
 const STOP_ROOM := 12.0
 const POST_EVERY := 3
@@ -62,8 +62,9 @@ const LIES := 25.0
 const BY_TOWN := 420.0
 ## What stands on it is on land that rises or falls no more than this from the road (m).
 const LEVEL := 0.75
-## And no more wooded than this: a tree may stand two metres off a road.
+## And no more wooded than this, if it is deeper than that: a tree may stand two metres off a road.
 const WOODED := 0.05
+const IN_A_WOOD := 2.1
 ## Under a road runs a ditch where the land beside it is so much lower, and no more (m).
 const DITCH := Vector2(0.7, 2.6)
 const GATE := 4.0  # half the gap it stands in
@@ -77,7 +78,7 @@ const BOARD := Color("1f6b3a")
 var _gen: RefCounted
 var _city := ""
 var _pieces: Array[Dictionary] = []  # {edge, from, middle}
-var _raced: Array[Vector3] = []  # a village's middle, and how far out
+var _raced: Array[PackedVector2Array] = []  # the places of each such race, and back to the first
 var _boards: Array[Vector2i] = []  # of each road: the points where they stand
 var _stops: Array[Vector2] = []
 var _rules := {}  # the region's "world.roadsides"
@@ -116,6 +117,8 @@ class Making:
 	var field := PackedByteArray()  # on the side without the power line: open and level
 	var root: Node3D
 	var left: Array[Callable] = []  # what is still to be put up
+	var shares := {}  # what may still come beside it -> how often
+	var dice := RandomNumberGenerator.new()
 	var thing := {}  # {what, at: which point of it, side}, or nothing
 
 
@@ -141,10 +144,14 @@ func setup(gen: RefCounted, region: Dictionary) -> void:
 
 ## A race whose places are named by the village they lie round ("round", core/town_places.gd).
 func _keep_free_for(through: Array) -> void:
-	for town: Dictionary in _gen.roads.settlements:
-		var outs: Array = through.filter(func(where: Dictionary) -> bool: return where.get("round", "") == town["name"]).map(func(where: Dictionary) -> float: return float(where["out"]))
-		if not outs.is_empty():
-			_raced.append(Vector3(town["center"].x, town["center"].y, float(town["radius"]) + float(outs.max()) + RACE_ROOM))
+	var way := PackedVector2Array()
+	for where: Dictionary in through:
+		for town: Dictionary in _gen.roads.settlements:
+			if where.get("round", "") == town["name"]:
+				way.append((town["center"] as Vector2) + Vector2.RIGHT.rotated(deg_to_rad(float(where.get("angle", 0.0)))) * (float(town["radius"]) + float(where["out"])))
+	if way.size() > 1:
+		way.append(way[0])
+		_raced.append(way)
 
 
 ## The point of a road where the board for whoever leaves the town at its beginning (way 1) or
@@ -232,10 +239,14 @@ func _get_on() -> void:
 	if _making.root == null:
 		_making.root = Node3D.new()
 		add_child(_making.root)
-		_making.thing = _what_is_there(points, piece["edge"], piece["from"])
+		_making.shares = _shares(points[piece["from"]])
+		_making.dice.seed = hash([piece["edge"], piece["from"], "beside the road"])
 		_making.left = [_firm.bind(_making.root, points, piece["edge"], piece["from"], _last()), _posts.bind(_making.root, points, piece["from"], _last())]
 		if _is_fenced(piece["edge"], piece["from"]):
 			_making.left.append(_fence.bind(_making.root, points, piece["from"], -_line_side(piece["edge"])))
+		return
+	if not _making.shares.is_empty():
+		_choose(points, piece["edge"], piece["from"])
 		return
 	(_making.left.pop_front() as Callable).call()
 	if _making.left.is_empty():
@@ -290,8 +301,11 @@ func is_free(at: Vector3) -> bool:
 			return false
 	if _stops.any(func(stop: Vector2) -> bool: return stop.distance_to(spot) < STOP_ROOM):
 		return false
-	if _raced.any(func(village: Vector3) -> bool: return spot.distance_to(Vector2(village.x, village.y)) < village.z):
-		return false
+	for way in _raced:
+		if spot.distance_squared_to(way[0]) < 1.0e6:
+			for k in way.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(spot, way[k], way[k + 1]).distance_squared_to(spot) < RACE_ROOM * RACE_ROOM:
+					return false
 	if _gen.rails and _gen.rails.squares.has(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0))) and _gen.rails.distance(at.x, at.z) < 11.0:
 		return false
 	return not _gen.keeps.any(func(keep: RefCounted) -> bool: return spot.distance_squared_to(keep.at) < 900.0 and keep.off(spot) < 1.5)
@@ -301,25 +315,32 @@ static func _is_fenced(edge: int, from: int) -> bool:
 	return hash(Vector2i(edge, from)) % 3 != 0
 
 
-## What people have put beside this piece of road, and by which of its points: one thing, as
-## often as the region says, on the side without the power line. Nothing, where the land has no
-## room for it.
-func _what_is_there(points: PackedVector3Array, edge: int, from: int) -> Dictionary:
-	var here := points[from]
+## What people may have put beside this piece of road: how often each comes.
+func _shares(at: Vector3) -> Dictionary:
 	var by_town: bool = _gen.roads.settlements.any(func(town: Dictionary) -> bool:
-		return (town["center"] as Vector2).distance_to(Vector2(here.x, here.z)) < float(town["radius"]) + BY_TOWN)
-	var shares: Dictionary = _rules.get("by_town" if by_town else "country", {})
-	var dice := RandomNumberGenerator.new()
-	dice.seed = hash([edge, from, "beside the road"])
+		return (town["center"] as Vector2).distance_to(Vector2(at.x, at.z)) < float(town["radius"]) + BY_TOWN)
+	return _rules.get("by_town" if by_town else "country", {}).duplicate()
+
+
+## One of those drawn, and which of its points has room for it, on the side without the power
+## line. If none has, that is not drawn again.
+func _choose(points: PackedVector3Array, edge: int, from: int) -> void:
 	var sum := 0.0
-	for what: String in shares:
-		sum += float(shares[what])
-	var pick := dice.randf() * sum
-	for what: String in shares:
-		pick -= float(shares[what])
+	for what: String in _making.shares:
+		sum += float(_making.shares[what])
+	var pick := _making.dice.randf() * sum
+	var drawn := ""
+	for what: String in _making.shares:
+		drawn = what
+		pick -= float(_making.shares[what])
 		if pick < 0.0:
-			return _room_for(what, points, from, -_line_side(edge)) if Things.ROOM.has(what) else {}
-	return {}
+			break
+	if Things.ROOM.has(drawn):
+		_making.thing = _room_for(drawn, points, from, -_line_side(edge))
+	if _making.thing.is_empty() and Things.ROOM.has(drawn):
+		_making.shares.erase(drawn)
+	else:
+		_making.shares.clear()
 
 
 ## The point nearest the middle of the piece that has room for it.
@@ -345,7 +366,7 @@ func _is_level(points: PackedVector3Array, k: int, side: float, room: Vector2, m
 		for z: float in [RAIL_OFF, room.y]:
 			var at := frame * Vector3(x, 0, z)
 			var high: float = _gen.height(at.x, at.z)
-			if absf(high - frame.origin.y) > most or _gen.wood(at.x, at.z, high - _gen.sea_level) > WOODED or not is_free(at):
+			if absf(high - frame.origin.y) > most or (room.y > IN_A_WOOD and _gen.wood(at.x, at.z, high - _gen.sea_level) > WOODED) or not is_free(at):
 				return false
 	return true
 

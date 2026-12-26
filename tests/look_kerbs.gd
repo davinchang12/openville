@@ -148,7 +148,7 @@ func _out_of_town() -> void:
 			await _look._shot("kerbs_road_%s_%d" % [String(town["name"]).to_lower(), number], points[k] + Vector3(0, 2.0, 0), points[k + 5] + Vector3(0, 0.8, 0), 70)
 	if not ResourceLoader.exists("res://core/roadside_things.gd"):
 		return
-	var missing := ["lay_by", "stall", "bales", "gate", "culvert", "stone"]
+	var missing := ["lay_by", "stall", "bales", "trail", "gate", "culvert", "stone"]
 	for piece: Dictionary in side._pieces:
 		if missing.is_empty():
 			return
@@ -169,6 +169,8 @@ func _out_of_town() -> void:
 				await _look._shot("kerbs_culvert", at * Vector3(-4, 1.6, 6.5), at * Vector3(0, -0.4, 1), 60)
 			elif one["what"] == "stone":
 				await _look._shot("kerbs_stone", at * Vector3(-1.3, 0.9, -1.6), at * Vector3(0, 0.3, 1.1), 60)
+			elif one["what"] == "trail":
+				await _look._shot("kerbs_trail", at * Vector3(-1.6, 1.8, -3.4), at * Vector3(0, 0.9, 1.7), 60)
 			else:
 				await _look._shot("kerbs_" + one["what"], at * Vector3(-7.5, 2.3, -4.5), at * Vector3(0.6, 0.5, 4.0), 65)
 	for what: String in missing:

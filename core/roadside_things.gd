@@ -23,7 +23,7 @@ const PALE := Color("ede7d8")
 ## What a stall sells: its board, and which of the city's stripes and fruit it has.
 const SELLS := [["HONEY", 2], ["MELONS", 1], ["EGGS", 0], ["CORN", 2], ["ORANGES", 0]]
 ## How far to either side of its middle each reaches along the road, and how deep it is (m).
-const ROOM := {"lay_by": Vector2(12.0, 5.7), "stall": Vector2(7.0, 5.0), "bales": Vector2(11.0, 19.0), "stone": Vector2(1.0, 1.6), "culvert": Vector2(2.0, 1.6)}
+const ROOM := {"lay_by": Vector2(12.0, 5.7), "stall": Vector2(7.0, 5.0), "bales": Vector2(11.0, 19.0), "trail": Vector2(2.2, 2.0), "stone": Vector2(1.0, 1.6), "culvert": Vector2(2.0, 1.6)}
 
 var batch: MeshBatcher
 var body: StaticBody3D
@@ -191,6 +191,47 @@ func stall() -> void:
 	# Crates, and a chair for whoever minds it.
 	for k in 3:
 		_put(_plank(0.56, 0.4, 0.3), at * Transform3D(Basis(Vector3.UP, 0.2 * k), Vector3(2.1 + 0.1 * (k % 2), 0.16 + 0.31 * (k / 2), -0.3 + 0.52 * (k % 2))), WOOD.lightened(0.08 * k))
+
+
+## Where a path begins: a post that points to the nearest town, and a log to sit on. There is
+## room for it in a wood as well.
+func trail() -> void:
+	var post := _stand(-1.3, 1.7, dice.randf_range(-0.12, 0.12))
+	_post(post, 2.05, 0.1, DARK_WOOD)
+	_solid(Vector3(0.24, 2.0, 0.24), post * Transform3D(Basis(), Vector3(0, 1.0, 0)))
+	var nearest := {}
+	var least := INF
+	for town: Dictionary in gen.roads.settlements:
+		var off: float = (town["center"] as Vector2).distance_to(Vector2(frame.origin.x, frame.origin.z))
+		if off < least:
+			least = off
+			nearest = town
+	var text := String(nearest["name"]).to_upper()
+	var long := CityShapes.letters_wide(text, 20) + 0.34
+	var to := 1.0 if (frame.affine_inverse() * Vector3(nearest["center"].x, 0, nearest["center"].y)).x > 0.0 else -1.0
+	var upright := Basis(Vector3.RIGHT, -PI * 0.5)
+	for one: Array in [[1.78, to, long], [1.46, -to, 0.62]]:
+		var goes: float = one[1]
+		var finger: float = one[2]
+		var at := post * Transform3D(Basis(Vector3.UP, dice.randf_range(-0.2, 0.2)), Vector3(0, one[0], -0.1))
+		_put(CityShapes.keep(["finger", snappedf(finger, 0.01), goes], func() -> Array:
+			var points := PackedVector2Array()
+			var out := PackedVector2Array()
+			for p: Vector2 in [Vector2(-0.12, -0.09), Vector2(finger - 0.12, -0.09), Vector2(finger, 0.0), Vector2(finger - 0.12, 0.09), Vector2(-0.12, 0.09)]:
+				points.append(p * Vector2(goes, 1))
+				out.append((p - Vector2(finger * 0.5, 0)).normalized() * Vector2(goes, 1))
+			if goes < 0.0:
+				points.reverse()
+				out.reverse()
+			return CityShapes.extrude([points, out], -0.018, 0.018, true, true)), at * Transform3D(upright, Vector3.ZERO), WOOD.lightened(0.12))
+		if finger == long:
+			_put(CityShapes.letters(text, 20), at * Transform3D(Basis(), Vector3(goes * (long * 0.5 - 0.1), 0, -0.024)), PALE, "paint")
+	var log_ := _stand(0.75, 1.65, dice.randf_range(-0.15, 0.15))
+	var lies := log_ * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.27, 0))
+	_put(CityShapes.keep(["a log"], func() -> Array: return CityShapes.tube(PackedVector3Array([Vector3(0, -0.95, 0), Vector3(0.02, -0.3, 0.01), Vector3(0, 0.95, 0)]), PackedFloat32Array([0.25, 0.235, 0.22]), 11, true)), lies, DARK_WOOD)
+	for end: float in [-1.0, 1.0]:
+		_put(CityShapes.keep(["a log's end", end], func() -> Array: return CityShapes.extrude(CityShapes.circle(0.46 if end < 0.0 else 0.4, 11), 0.94 * end - 0.02, 0.94 * end + 0.02, true, true)), lies, STRAW.lerp(WOOD, 0.45))
+	_solid(Vector3(1.9, 0.5, 0.46), log_ * Transform3D(Basis(), Vector3(0, 0.25, 0)))
 
 
 ## Into a field, between the two ends of its fence, `half` to either side: the gate stands open.
