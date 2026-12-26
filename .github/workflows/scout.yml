@@ -1,0 +1,57 @@
+name: Scout
+on:
+  push:
+    branches: [scout/green]
+permissions:
+  contents: read
+concurrency:
+  group: scout-green
+  cancel-in-progress: true
+jobs:
+  draw:
+    name: ${{ matrix.tier }} ${{ matrix.stage }} ${{ matrix.code }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [low]
+        stage: ["studio,island,places", "country,green", "districts,weather"]
+        include: [{tier: high, stage: "studio"}, {tier: high, stage: "country,green"}, {tier: high, stage: "districts"}, {tier: low, stage: "green", code: before}]
+    env:
+      GODOT_VERSION: 4.7.2-stable
+      LOW: --rendering-method gl_compatibility --rendering-driver opengl3
+      HIGH: --rendering-method forward_plus --rendering-driver vulkan
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - if: matrix.code == 'before'
+        run: git fetch -q --depth 1 origin main && git rm -rq --cached core tests/parts && rm -rf core tests/parts && git checkout FETCH_HEAD -- core tests/parts
+      - name: It can be read at all
+        timeout-minutes: 6
+        run: GODOT=./godot sh tools/check_scripts.sh
+      - name: Software renderers and a screen that is not there
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+      - name: Draw
+        run: |
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          mkdir look
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
+            ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
+            res://tests/look.tscn -- --quality=${{ matrix.tier }} --stage="${{ matrix.stage }}" --out="$PWD/look" > look/drawn.log 2>&1 \
+            || echo "::error::stopped with $?"
+          grep -E "^LOOK|^STAGE|GREEN" look/drawn.log
+          ! grep -A6 -m 8 "SCRIPT ERROR\|SHADER ERROR\|Parse Error" look/drawn.log
+          grep "^DONE" look/drawn.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: green-${{ matrix.tier }}-${{ strategy.job-index }}${{ matrix.code }}
+          path: look
