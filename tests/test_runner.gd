@@ -2713,6 +2713,8 @@ func _run() -> void:
 	# (On from where they are put, not on over the crossing they may have been in the middle
 	# of: who is over a road gets across it before they phone, and from here that is far.)
 	onlooker.global_position = jacked.global_position + jacked.global_transform.basis.z * 8.0
+	onlooker._back_to_walking()
+	onlooker.state = "walk"
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
 	var jacked_seen := []  # of each crime: where, how far off they were, was the way clear, what they were at
 	var jacked_note := func(_kind: String, where: Vector3, _by: Node) -> void:
@@ -2823,12 +2825,12 @@ func _run() -> void:
 		var standing_from: Vector3 = standing.global_position - junction
 		if standing != ride and absf(standing_from.x) < 9.0 and standing_from.z > -12.0 and standing_from.z < 26.0:
 			standing.global_position += Vector3(0, 0, 60)
-	var ran_into := {}
-	GameState.health = GameState.MAX_HEALTH
-	ride.repair()
 	# (Gone at the end of this step and not before: put where one of them stood now, the ride
 	# runs into it, and is not at the light in time. One go in thirteen had one there.)
 	await frames(2)
+	var ran_into := {}
+	GameState.health = GameState.MAX_HEALTH
+	ride.repair()
 	ride.global_position = junction + Vector3(2.8, 0.6, 16)
 	ride.rotation.y = 0.0
 	player.enter_vehicle(ride)
@@ -5550,21 +5552,23 @@ func _run() -> void:
 
 	# You, on foot, and a car rolling down the street with nobody in it. (The street filled
 	# up again during that phone call: a car standing there would stop your tumble.)
+	# (And still nobody around: whoever runs from what they just saw is run into on the way, or
+	# phones about it only now.)
 	var seam_back := _empty_the_lane()
+	seam_others += _nobody_around(Vector3(0, 0, 30), 60.0)
 	player.global_position = Vector3(-3, 0.1, 30)
 	player.velocity = Vector3.ZERO
 	GameState.health = GameState.MAX_HEALTH
 	await frames(5)
-	seam_others += _nobody_around(Vector3(0, 0, 30), 60.0)
+	var seam_crimes: Array[String] = []
+	var seam_note := func(kind: String, _where: Vector3, _by: Node) -> void: seam_crimes.append(kind)
+	GameState.crime.connect(seam_note)
 	seam_run = await _run_at(null, seam_car, Vector3(-3, 0, 44), Vector3(0, 0, -1), 12.0, player, false)
 	GameState.crime.disconnect(seam_note)
 	check(seam_run["struck"] and player.thrown and _main.wanted.stars == 0 and seam_crimes.is_empty() and absf((GameState.MAX_HEALTH - seam_run["health"]) - RunInjury.hit(seam_run["blow"])) < 0.01,
 			"a car rolling by itself knocks you down too, and is nobody's crime (%.2f health gone at %.2f m/s, thrown %s, %d stars, crimes %s)" % [GameState.MAX_HEALTH - seam_run["health"], seam_run["blow"], player.thrown, _main.wanted.stars, seam_crimes])
 	_back_again(seam_others)
 	var seam_health: float = GameState.health
-	var seam_crimes: Array[String] = []
-	var seam_note := func(kind: String, _where: Vector3, _by: Node) -> void: seam_crimes.append(kind)
-	GameState.crime.connect(seam_note)
 	seam_wait = 0
 	var seam_hit := {}
 	while player.thrown and seam_wait < 600:
@@ -5890,10 +5894,14 @@ func _run() -> void:
 	var dg_cell: float = float(dg_city.get("block_size", 40.0)) + float(dg_city.get("road_width", 12.0))
 	var dg_town := Rect2(0, 0, int(dg_city.get("blocks_x", 3)) * dg_cell, int(dg_city.get("blocks_z", 3)) * dg_cell)
 	# (The one furthest from a crossing: in the middle of one there is no kerb on the far side
-	# of the car, and its driver is off down whichever street is nearest without rounding it.)
+	# of the car, and its driver is off down whichever street is nearest without rounding it. So
+	# is one whose car is over the middle of the road, going round somebody or fresh from a turn:
+	# only if there is no other.)
 	var dg_from_crossing := func(dg_o: Node) -> float:
 		var dg_at: Vector3 = dg_o.global_position
-		return maxf(absf(dg_at.x - roundf(dg_at.x / dg_cell) * dg_cell), absf(dg_at.z - roundf(dg_at.z / dg_cell) * dg_cell))
+		var dg_line: PackedVector3Array = dg_lanes.lines[dg_o._under]
+		var dg_astray: float = dg_at.distance_to(Geometry3D.get_closest_point_to_segment(dg_at, dg_line[0], dg_line[1]))
+		return (-1000.0 if dg_astray > 0.6 else 0.0) + maxf(absf(dg_at.x - roundf(dg_at.x / dg_cell) * dg_cell), absf(dg_at.z - roundf(dg_at.z / dg_cell) * dg_cell))
 	var dg_plain := func() -> Node3D:
 		var dg_in_town := func(dg_o: Node) -> bool: return dg_town.has_point(Vector2(dg_o.global_position.x, dg_o.global_position.z))  # (not on its way out)
 		var dg_any: Array = _main.traffic.cars().filter(func(dg_o: Node) -> bool: return not dg_o.police and not dg_o.locked and not dg_o.def.get("rider_visible", false) and dg_o.hull.size.z < 5.5 and dg_in_town.call(dg_o))  # (round a bus is a longer run)
@@ -5935,7 +5943,8 @@ func _run() -> void:
 	dg_door = dg_spot.origin - dg_spot.basis.x * dg_aside
 	check(dg_mid == [true, true, true, true, true, true, true] and player.vehicle != null and absf(dg_waited / 60.0 - (dg_tc.DOOR_SECONDS + dg_tc.PULL_SECONDS)) < 0.1 and dg_spot.origin.distance_to(dg_stopped_at) < 0.05,
 			"go for a car in the street and you stand at its driver's door, facing it, the car stopped and its driver still in it, while the door is opened and they are pulled out (in after %.2f s; %s; the car went %s)" % [dg_waited / 60.0, dg_mid, dg_crept])
-	var dg_out: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
+	var dg_put_out := func() -> Array: return dg_strangers.call().filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")  # (not one put out in a check long before)
+	var dg_out: Array = dg_put_out.call()
 	var dg_one: Node3D = dg_out[0] if dg_out.size() == 1 else null
 	var dg_got: Array = []
 	var dg_far_side := false
@@ -5962,7 +5971,8 @@ func _run() -> void:
 		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
 		dg_got.append(dg_through)
 	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
-			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side])
+			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s; after 4 s %s; about: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side,
+			"%s %.1f m off, %s" % [dg_one.state, _flat_distance(dg_one.global_position, dg_spot.origin), dg_one.global_position] if is_instance_valid(dg_one) else "gone", dg_told.call()])
 	# Once nobody can see them, they are gone: they are not from here.
 	var dg_round_done := true
 	if is_instance_valid(dg_one):
@@ -5992,8 +6002,11 @@ func _run() -> void:
 	Input.action_press("move_forward")
 	await frames(3)
 	Input.action_release("move_forward")
+	var dg_left_it: bool = player.getting_in.is_empty() and player.vehicle == null
+	# (And off the road: whichever way that step went, before the car it drives on into you.)
+	player.global_position = Vector3(7.5, 0.2, 22)
 	await frames(150)
-	check(player.getting_in.is_empty() and player.vehicle == null and is_instance_valid(dg_away) and dg_away.is_in_group("on_wheels") and not dg_away.driver.is_empty() and dg_away._stunned <= 0.0 and dg_count.call() == dg_before,
+	check(dg_left_it and player.getting_in.is_empty() and player.vehicle == null and is_instance_valid(dg_away) and dg_away.is_in_group("on_wheels") and not dg_away.driver.is_empty() and dg_away._stunned <= 0.0 and dg_count.call() == dg_before,
 			"walk off before it is done and you are not in: the driver stays in their car, and drives on once over it (at the door %s, in a car %s, their car %s, somebody new %s)" % [player.getting_in, player.vehicle != null, "gone" if not is_instance_valid(dg_away) else "on the road %s, driver %s, stunned %.1f" % [dg_away.is_in_group("on_wheels"), not dg_away.driver.is_empty(), dg_away._stunned], dg_told.call()])
 	_main.wanted.clear()
 	# A driver who hits back gets out to deal with you, and leaves the car standing: a
@@ -6006,7 +6019,7 @@ func _run() -> void:
 	_main.camera_rig.snap_to_target()
 	dg_brawler.interact(player)
 	_main.wanted.clear()  # (whoever saw it is not what this is about; an arrest would end it)
-	var dg_fist: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
+	var dg_fist: Array = dg_put_out.call()
 	var dg_left_there: Array = get_tree().get_nodes_in_group("interactable").filter(func(one: Node) -> bool: return str(one.get("key")).begins_with("taken:") and one.global_position.distance_to(dg_brawl_spot.origin) < 0.01)
 	check(dg_fist.size() == 1 and dg_fist[0].state == "fight" and dg_fist[0]._foe == player and (not is_instance_valid(dg_brawler) or dg_brawler.is_queued_for_deletion()) and dg_left_there.size() == 1 and player.vehicle == null and player.getting_in.is_empty(),
 			"go for the car of a driver who hits back and they get out and come at you, leaving it standing (%s)" % [dg_fist[0].state if dg_fist.size() == 1 else "nobody"])
@@ -6113,7 +6126,7 @@ func _run() -> void:
 	while player.vehicle == null and dg_pulled < 120:
 		await get_tree().physics_frame
 		dg_pulled += 1
-	var dg_rider: Array = get_tree().get_nodes_in_group("npc").filter(func(one: Node) -> bool: return one.backup and one.role == &"pedestrian")
+	var dg_rider: Array = dg_put_out.call()
 	check(dg_seen != "" and dg_rider.size() == 1 and dg_rider[0]._body.shirt == dg_seen and dg_rider[0]._body.pants == "denim" and dg_rider[0].state == "flee" and absf(dg_pulled / 60.0 - dg_tc.PULL_SECONDS) < 0.1,
 			"take a scooter and its rider is pulled off (%.2f s): the one you saw on it, in a %s shirt (at the door: %s; %s)" % [dg_pulled / 60.0, dg_seen, player.getting_in, dg_state.call()])
 	player.exit_vehicle()
@@ -7373,6 +7386,18 @@ func _take(car: Node3D) -> Node3D:
 	return player.vehicle
 
 
+## Until you have got up from where you were thrown (or only landed). One long run never ended
+## and nobody knows where: a fall without an end is a failure that says so, not a wait.
+func _on_your_feet(landed := false) -> void:
+	var player: Node3D = _main.player
+	for i in 1200:
+		if not player.thrown or (landed and not player._flying):
+			return
+		await get_tree().physics_frame
+	check(false, "thrown, you come down and get up (%s after 20 s at %s, %s)" % ["still in the air" if player._flying else "still lying", player.global_position, player.velocity])
+	player.get_up()
+
+
 ## Someone who saw a crime gets clear and phones: seconds until there is a star for it.
 func _phoned_in(who: Node3D) -> float:
 	who.set_process(true)
@@ -7392,18 +7417,6 @@ func _clear_ahead(who: Node3D, kept: String, aside := 7.0) -> void:
 		var along := to.dot(forward)
 		if other == who or along < -4.0 or along > 45.0 or (to - forward * along).length() > aside:
 			continue
-## Until you have got up from where you were thrown (or only landed). One long run never ended
-## and nobody knows where: a fall without an end is a failure that says so, not a wait.
-func _on_your_feet(landed := false) -> void:
-	var player: Node3D = _main.player
-	for i in 1200:
-		if not player.thrown or (landed and not player._flying):
-			return
-		await get_tree().physics_frame
-	check(false, "thrown, you come down and get up (%s after 20 s at %s, %s)" % ["still in the air" if player._flying else "still lying", player.global_position, player.velocity])
-	player.get_up()
-
-
 		if other.is_in_group("traffic"):
 			other.remove_from_group("traffic")
 			other.queue_free()
@@ -7477,6 +7490,10 @@ func _nobody_around(at: Vector3, reach: float) -> Array:
 			if someone.global_position.distance_to(at) < reach:
 				someone.remove_from_group(group)
 				out.append([someone, group])
+				# (Nor do they phone about what they saw before.)
+				if someone.get("reports"):
+					someone.reports.clear()
+					someone._back_to_walking()
 	Nearby._forget()
 	return out
 
@@ -7490,10 +7507,6 @@ func _back_again(them: Array) -> void:
 
 func _stander(at: Vector3) -> Node3D:
 	var someone: Node3D = preload("res://core/person.gd").new()
-				# (Nor do they phone about what they saw before.)
-				if someone.get("reports"):
-					someone.reports.clear()
-					someone._back_to_walking()
 	someone.setup(&"pedestrian", _main.region.get("city", {}), Vector2i.ZERO, 0, 1)
 	_main.npc_root.add_child(someone)
 	someone.set_process(false)
