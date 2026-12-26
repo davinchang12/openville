@@ -89,9 +89,9 @@ var _q := PackedVector3Array()
 var _was := PackedVector3Array()
 ## How heavy (kg, or in any other measure) and how thick (m) it is there, how hard it holds on to the
 ## ground, and how far it was pressed into it in this step.
-var _kilos := PackedFloat32Array()
+var _kilos: Array[float] = []
 var _thick := PackedFloat32Array()
-var _grips := PackedFloat32Array()
+var _grips: Array[float] = []
 var _pressed := PackedFloat32Array()
 ## The first so many are the trunk (and, of people, the head): what lands is one of these. And the
 ## point one asks for to know where the whole of it is.

@@ -368,7 +368,9 @@ func _slacken(share: float) -> void:
 	all.append_array(rig.spine)
 	all.append(rig.bone(&"head"))
 	for i in all.size():
-		_turn[all[i]] = _turn[all[i]] * Basis(Vector3.BACK, share * (0.5 + 2.1 * smoothstep(0.0, 1.0, 1.0 - float(i) / (all.size() - 1))))
+		# (Round the line from this joint to the next, or it would roll the rest of it into the ground.)
+		var along := (rig.at[all[i + 1]] - rig.at[all[i]]).normalized() if i + 1 < all.size() else Vector3.FORWARD
+		_turn[all[i]] = _turn[all[i]] * Basis(along, -share * (0.5 + 2.1 * smoothstep(0.0, 1.0, 1.0 - float(i) / (all.size() - 1))))
 
 
 ## A wave that runs back along the body, the head kept steadier than the rest.

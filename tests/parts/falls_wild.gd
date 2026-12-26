@@ -288,6 +288,11 @@ func _out_of_the_air() -> void:
 			if at.y - HERE.y < -SUNK - 0.03:
 				wrong.append("%s in the ground by %.2f" % [id, HERE.y - at.y])
 				break
+		for wing: Dictionary in one.body.shape.wings:
+			var bones: Array = wing["bones"]
+			var out: Vector3 = one.body.place(bones[1], one.body.shape.at[bones[1]]) - one.body.place(bones[0], one.body.shape.at[bones[0]])
+			if out.normalized().y > 0.6:
+				wrong.append("%s with a wing standing up (%.2f)" % [id, out.normalized().y])
 		one.free()
 	_t.check(wrong.is_empty(), "a bird shot on the wing goes over and drops, on the way it was going, and lies there (%s) %s" % [said, wrong])
 
