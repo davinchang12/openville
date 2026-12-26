@@ -98,6 +98,7 @@ static var _after := 4000.0  # µs: how long all that comes after that takes, mo
 static var _others := 0.0  # µs: how long a picture takes without what is made in it, on average
 
 static var _made_in := -1
+static var _anyway_in := -1  # the picture somebody last built in who had waited for long enough
 static var _spent := 0.0
 static var _spent_in := -1
 
@@ -153,13 +154,22 @@ static func left(filled := FILLED) -> float:
 
 ## How long whoever builds bit by bit may do so in this picture (µs): what is left of it, but no more
 ## than `most` of the time between two. Where not even `least` of it is left that is nothing, but after
-## WAITS such pictures all they would have had: `waited` is how many went by.
+## WAITS such pictures all they would have had: `waited` is how many went by. (One of them in a
+## picture: those who began to wait in the same one would all be done waiting in the same one.)
 static func share(most: float, least: float, waited: int, filled := FILLED) -> float:
 	_built = Time.get_ticks_usec()
 	var free := minf(between * 1e6 * most, left(filled))
 	if free >= between * 1e6 * least:
 		return free
-	return between * 1e6 * least * (waited + 1) if waited >= WAITS else 0.0
+	return between * 1e6 * least * (mini(waited, WAITS) + 1) if waited >= WAITS and _anyway() else 0.0
+
+
+static func _anyway() -> bool:
+	var now := Engine.get_process_frames()
+	if now == _anyway_in or now == _made_in:
+		return false
+	_anyway_in = now
+	return true
 
 
 ## Whoever makes something that takes long (a person, a car, a room, a piece of a station) asks
@@ -191,7 +201,7 @@ static func spent() -> float:
 
 ## Is there room for more building in this picture? `waited`: how many went by without.
 static func has_room(waited: int) -> bool:
-	return waited >= WAITS or (spent() < between * 1e6 * FULL and left() > 0.0)
+	return (spent() < between * 1e6 * FULL and left() > 0.0) or (waited >= WAITS and _anyway())
 
 
 ## Pixels to a dp, the size a finger goes by whatever the screen (160 to an inch).

@@ -65,7 +65,7 @@ const FRONT := 45.0
 ## Where there is less than that left of a picture it is less, but never less than this much on
 ## average; and what is missing right in front of you is seen for as long as it is.
 const LEAST := 0.02
-const LEAST_IN_FRONT := 0.06
+const LEAST_IN_FRONT := 0.04
 ## A step that goes on for longer is paid back in the pictures after it, but never more than this
 ## (µs): what does is the device standing still for a moment.
 const MOST_OWED := 10000.0
