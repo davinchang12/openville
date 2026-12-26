@@ -100,6 +100,7 @@ var _moving: Array[Node3D] = []  # those of them who do not just sit there
 var _frozen := {}  # guest -> seconds they still stand there with their hands up
 var _music: AudioStreamPlayer3D
 var _song := ""
+var _no_such := ""  # a song that is not here
 var _people: Node3D
 var _time := 0.0
 var _half := 0.0
@@ -651,7 +652,8 @@ func hum(on: bool) -> void:
 		return
 	if _music == null:
 		var file := "res://content/radio/%s.mp3" % song
-		if not FileAccess.file_exists(file):
+		if song == _no_such or not FileAccess.file_exists(file):
+			_no_such = song
 			return  # (a browser fetches its songs one by one, for the radio alone)
 		var stream := AudioStreamMP3.new()
 		stream.data = FileAccess.get_file_as_bytes(file)

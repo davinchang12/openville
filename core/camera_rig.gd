@@ -232,21 +232,21 @@ func _process(delta: float) -> void:
 	if not driving and target.has_method("stoops"):
 		up -= target.stoops()
 	_up = lerpf(_up, up, minf(1.0, 14.0 * delta)) if _up > 0.0 else up
-	var focus_point := target.global_position + Vector3.UP * _up
+	var focus_point := target.get_global_position() + Vector3.UP * _up
 	if first and driving:
-		focus_point = (target.deck() if target.has_method("deck") else target.global_transform) * Cockpit.eyes(target, get_parent()._driving_side())
+		focus_point = (target.deck() if target.has_method("deck") else target.get_global_transform()) * Cockpit.eyes(target, get_parent()._driving_side())
 	elif first:
 		focus_point += Vector3.FORWARD.rotated(Vector3.UP, turned) * EYES
 	_right = lerpf(_right, maxf(how["right"], PAST_SHOULDER * (1.0 - minf(_room.room / TIGHT, 1.0)) * (1.0 - _over)), soon)
 	if _right > 0.01:
-		focus_point = _beside(focus_point, global_basis.x * _right)
+		focus_point = _beside(focus_point, get_global_basis().x * _right)
 	if first:
 		focus_point.y = maxf(focus_point.y, min_height)
-	global_position = focus_point if first or behind != _behind else global_position.lerp(focus_point, minf(1.0, float(how["hold"]) * delta))
+	global_position = focus_point if first or behind != _behind else get_global_position().lerp(focus_point, minf(1.0, float(how["hold"]) * delta))
 	_cut = _cut or behind != _behind
 	_behind = behind
 	# Looking up swings the camera down behind the target: only as far as min_height.
-	var lowest := asin(clampf((global_position.y - min_height) / maxf(_spring.spring_length, 0.1), -1.0, 1.0))
+	var lowest := asin(clampf((get_global_position().y - min_height) / maxf(_spring.spring_length, 0.1), -1.0, 1.0))
 	var tilt := tipped if first else minf(tipped, lowest)
 	_length = lerpf(_length, back, 1.0 if first else soon if shown != &"follow" else minf(1.0, 4.0 * delta))
 	_camera.fov = lerpf(_camera.fov, fov, soon)
@@ -256,7 +256,7 @@ func _process(delta: float) -> void:
 	if first or aloft:
 		_room.forget()
 	else:
-		_room.update(target, global_position, global_position - global_basis.x * _right, global_basis * Vector3(0.0, -sin(tilt), cos(tilt)), _length, delta, _cut)
+		_room.update(target, get_global_position(), get_global_position() - get_global_basis().x * _right, get_global_basis() * Vector3(0.0, -sin(tilt), cos(tilt)), _length, delta, _cut)
 		_room.see_past(_camera)
 	var seen := get_viewport().get_visible_rect().size
 	var nearest := minf(NO_ROOM, PAST_SHOULDER * seen.y / (seen.x * tan(deg_to_rad(_camera.fov * 0.5))))

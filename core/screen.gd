@@ -17,6 +17,9 @@ static var sparing := false
 
 
 # --- What is in the picture ---------------------------------------------------------------
+# (A node's `position` and the like are looked up by name each time they are read, through all
+# that the node is; `get_position()` of a typed one is known when the script is read. So in what
+# runs for everyone in every picture, here and elsewhere, it is the second.)
 
 ## Who is this near the camera (m) counts as seen, and so does all that is less than this far
 ## (radians) outside the picture: the camera may have turned by the time it is drawn.
@@ -38,7 +41,7 @@ static func misses(who: Node3D) -> bool:
 	if now != _looked_in:
 		_looked_in = now
 		_look_through(who.get_viewport().get_camera_3d())
-	var to := who.global_position - _eye
+	var to := who.get_global_position() - _eye
 	var far := to.length()
 	return far > BESIDE and to.dot(_ahead) < far * _inside
 
@@ -47,7 +50,7 @@ static func _look_through(camera: Camera3D) -> void:
 	_inside = -2.0
 	if camera == null:
 		return
-	var view := camera.global_transform
+	var view := camera.get_global_transform()
 	var size := camera.get_viewport().get_visible_rect().size
 	var corner := tan(deg_to_rad(camera.fov) * 0.5) * Vector2(size.aspect(), 1.0).length()
 	_eye = view.origin

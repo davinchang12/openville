@@ -305,8 +305,8 @@ func between_palms(at: Vector3) -> Vector3:
 func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	var feet: Vector3 = player.global_position if player else (camera.global_position if camera else Vector3.ZERO)
-	var eye := camera.global_position if camera else feet
+	var feet: Vector3 = player.get_global_position() if player else (camera.get_global_position() if camera else Vector3.ZERO)
+	var eye := camera.get_global_position() if camera else feet
 	# (Put down somewhere else: what is in front of you there before the next picture, unless
 	# the screen is dark until it is there.)
 	if feet.distance_to(_feet) > ELSEWHERE and _feet != Vector3.INF:
@@ -317,7 +317,7 @@ func _process(delta: float) -> void:
 	_look_in -= delta
 	var moved := maxf(eye.distance_to(_looked_from), feet.distance_to(_feet))
 	if moved > MOVED or (_look_in <= 0.0 and (moved > STOOD or not _all_there)):
-		_look(eye, feet, -camera.global_basis.z if camera else Vector3.ZERO)
+		_look(eye, feet, -camera.get_global_basis().z if camera else Vector3.ZERO)
 	if not unhurried and not gently:
 		var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * SHARE)
 		while _solid_is_due() and Time.get_ticks_usec() < until:

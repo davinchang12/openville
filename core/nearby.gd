@@ -112,10 +112,10 @@ func _draw_up(group: StringName) -> Dictionary:
 	rebuilds += 1
 	var cells: Dictionary = {}
 	var members := get_tree().get_nodes_in_group(group)
-	for node in members:
+	for node: Node3D in members:
 		if not _left_out.is_empty() and _left_out.has(node):
 			continue
-		var at: Vector3 = node.global_position
+		var at := node.get_global_position()
 		var key := Vector2i(floori(at.x / CELL), floori(at.z / CELL))
 		var cell: Variant = cells.get(key)
 		if cell == null:

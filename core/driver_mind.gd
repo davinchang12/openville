@@ -175,7 +175,7 @@ func look() -> void:
 	for person: Node3D in there[2]:
 		# (People on the road: crossing in the streets, where the sidewalk is a step up, and
 		# anyone at all on a road between towns, which has no sidewalk.)
-		if _car._on_road or person.global_position.y < 0.1:
+		if _car._on_road or person.get_global_position().y < 0.1:
 			_mind(person, gap_to_person(person))
 	for animal: Node3D in there[3]:
 		if animal.on_road():
@@ -212,17 +212,18 @@ func _face_ahead() -> void:
 ## The free road between this car's nose and another vehicle (m), INF if it is not in the
 ## way, or would not be with this car `over` further to the right.
 func gap_to(other: Node3D, over := 0.0, far := _far) -> float:
-	var x := other.global_position.x - _at.x
-	var z := other.global_position.z - _at.z
+	var there := other.get_global_position()
+	var x := there.x - _at.x
+	var z := there.z - _at.z
 	var along := x * _fx + z * _fz
 	if along < 0.5 or along > far + 12.0:
 		return INF
 	var across := absf(x * -_fz + z * _fx - over)
-	if across > 9.0 or absf(other.global_position.y - _at.y) > 3.5:
+	if across > 9.0 or absf(there.y - _at.y) > 3.5:
 		return INF
 	var long: float = other.hull.size.z * 0.5
 	var wide: float = other.hull.size.x * 0.5
-	var basis := other.global_basis
+	var basis := other.get_global_basis()
 	var end_on := absf(basis.z.x * _fx + basis.z.z * _fz)
 	var side_on := absf(basis.x.x * _fx + basis.x.z * _fz)
 	if across > wide * end_on + long * side_on + _car._half_wide + BESIDE:
@@ -233,8 +234,9 @@ func gap_to(other: Node3D, over := 0.0, far := _far) -> float:
 
 ## The same for someone on foot: where they are, and where they are about to be.
 func gap_to_person(person: Node3D, over := 0.0, far := _far) -> float:
-	var x := person.global_position.x - _at.x
-	var z := person.global_position.z - _at.z
+	var there := person.get_global_position()
+	var x := there.x - _at.x
+	var z := there.z - _at.z
 	var along := x * _fx + z * _fz
 	if along < 0.5 or along > far + _car._front + BODY:
 		return INF

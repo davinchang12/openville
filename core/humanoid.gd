@@ -907,7 +907,7 @@ func animate(speed: float, delta: float) -> void:
 	if _look <= 0.0:
 		_look = 0.5
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-		var far := camera.global_position.distance_to(global_position) if camera else 0.0
+		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
 	_pace = move_toward(_pace, speed, pick_up * delta)
 	if (_pace > RUNS) != _runs:

@@ -319,13 +319,13 @@ func _road_grip() -> float:
 ## vertical speed that keeps the wheels on it. In the air (nothing in reach, or the ground
 ## dropping away faster than a fall) gravity takes over until the wheels touch down.
 func _ride(delta: float) -> void:
-	var ahead := global_transform
-	ahead.origin += Vector3(velocity.x, 0, velocity.z) * delta
+	var ahead := get_global_transform()
+	ahead.origin += Vector3(get_velocity().x, 0, get_velocity().z) * delta
 	suspension.probe(get_world_3d().direct_space_state, ahead)
 	var fall := _lift - GRAVITY * delta
-	if sunk and _water() and global_position.y < _sea.level:
+	if sunk and _water() and get_global_position().y < _sea.level:
 		fall = maxf(fall, -SINK_SPEED)  # water holds it up: it sinks, it doesn't drop
-	var follow: float = (suspension.height - global_position.y) / delta
+	var follow: float = (suspension.height - get_global_position().y) / delta
 	var flying := not on_ground
 	if suspension.hits > 0 and follow >= fall:
 		velocity.y = follow
@@ -459,7 +459,7 @@ func _tilt_box(pitch: float, roll: float) -> void:
 func _at_rest() -> bool:
 	if driver != null:
 		_held = false
-	_resting = _resting and driver == null and is_zero_approx(speed) and _slip() == 0.0 and global_transform == _resting_at
+	_resting = _resting and driver == null and is_zero_approx(speed) and _slip() == 0.0 and get_global_transform() == _resting_at
 	return _resting
 
 
@@ -467,12 +467,12 @@ func _at_rest() -> bool:
 ## more. Decided here, not from what was true a frame ago: the vehicle may be moved between
 ## frames, and "was on the ground" says nothing about where it is now.
 func _settle() -> void:
-	if driver != null or not is_zero_approx(speed) or _slip() != 0.0 or not _on_wheels or absf(velocity.y) > 0.01 or not suspension.settled():
+	if driver != null or not is_zero_approx(speed) or _slip() != 0.0 or not _on_wheels or absf(get_velocity().y) > 0.01 or not suspension.settled():
 		return
 	_held = true
-	suspension.rest(global_position.y)
+	suspension.rest(get_global_position().y)
 	_resting = true
-	_resting_at = global_transform
+	_resting_at = get_global_transform()
 	if not dazed.is_empty():
 		_crawl_out()
 
@@ -634,12 +634,12 @@ func _physics_process(delta: float) -> void:
 		if Screen.sparing and _far_off():
 			_doze()
 		return
-	if handling and (speed != _speed_seen or rotation.y != _yaw_seen):
-		handling.reset(rotation.y != _yaw_seen)
+	if handling and (speed != _speed_seen or get_rotation().y != _yaw_seen):
+		handling.reset(get_rotation().y != _yaw_seen)
 		_held = false
 	_step(delta)
 	_speed_seen = speed
-	_yaw_seen = rotation.y
+	_yaw_seen = get_rotation().y
 
 
 ## Parked, which most are: a step of it would change nothing.
@@ -675,7 +675,7 @@ func _look_up() -> void:
 
 func _far_off() -> bool:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return player != null and player.global_position.distance_squared_to(global_position) > DOZES_FROM * DOZES_FROM
+	return player != null and player.get_global_position().distance_squared_to(get_global_position()) > DOZES_FROM * DOZES_FROM
 
 
 ## What whoever drives asks of it: the pedals (-1 to 1), the wheel (+ to the left) and the
@@ -698,7 +698,7 @@ func _step(delta: float) -> void:
 	var turn := 0.0
 	var pulling := false
 	# Where it stood before this step, turn included: the tail of a turning car swings.
-	var was_at := global_transform
+	var was_at := get_global_transform()
 	_crash_cool -= delta
 	last_impact = 0.0
 	if driver:
@@ -710,7 +710,7 @@ func _step(delta: float) -> void:
 	var wade := 0.0 if sunk or _resting else _wade()
 	if wade > 0.0:
 		max_speed *= lerpf(1.0, WADE_CRAWL, wade)
-	max_speed *= 1.0 - 0.5 * Weather.flooded_at(global_position)
+	max_speed *= 1.0 - 0.5 * Weather.flooded_at(get_global_position())
 	if wear.leaking:
 		_leak(delta)
 	if not wear.tyres.is_empty():
@@ -782,23 +782,23 @@ func _step(delta: float) -> void:
 	if fuel_capacity > 0.0 and driver:
 		fuel = maxf(0.0, fuel - absf(speed) * delta / 1000.0 * float(def.get("fuel_per_km", 2.0)) * (0.4 + 0.6 * absf(throttle)))
 	_update_engine_sound(max_speed)
-	var forward := -global_transform.basis.z
+	var forward := -get_global_transform().basis.z
 	if _at_rest():
 		return  # Parked: skip physics work entirely.
-	var right := global_transform.basis.x
+	var right := get_global_transform().basis.x
 	var aside := _slip()
 	velocity.x = forward.x * speed + right.x * aside
 	velocity.z = forward.z * speed + right.z * aside
 	_ride(delta)
-	var before := velocity
+	var before := get_velocity()
 	move_and_slide()
 	if aside != 0.0 and get_slide_collision_count() > 0:
 		# Slid into something: what it let through sideways is what is left.
-		var through := velocity.dot(right)
+		var through := get_velocity().dot(right)
 		if absf(through) < absf(aside):
 			handling.slip = through
 	_meet(delta)
-	suspension.animate(global_position.y, delta)
+	suspension.animate(get_global_position().y, delta)
 	_skid()
 	_crashes(before)
 	_run_into(was_at, delta)
@@ -828,7 +828,7 @@ func _skid() -> void:
 func _crashes(before: Vector3) -> void:
 	var hardest := 0.0
 	var hit: Object = null
-	var where := global_position
+	var where := get_global_position()
 	var way := Vector3.ZERO
 	var knocked: Array[Object] = []
 	for i in get_slide_collision_count():
@@ -891,10 +891,10 @@ func _crash(hardest: float, hit: Object, before: Vector3, where := Vector3.ZERO,
 func _meet(delta: float) -> void:
 	var near := _reach_radius + LONGEST
 	for group: StringName in [&"vehicle", &"on_wheels"]:
-		for other: Node3D in Nearby.around(group, global_position, near):
+		for other: Node3D in Nearby.around(group, get_global_position(), near):
 			if other == self or not other.is_inside_tree():
 				continue
-			var apart := other.global_position - global_position
+			var apart := other.global_position - get_global_position()
 			var reach: float = _reach_radius + other._reach_radius
 			if apart.x * apart.x + apart.z * apart.z > reach * reach:
 				continue
@@ -902,7 +902,7 @@ func _meet(delta: float) -> void:
 				continue
 			if group == &"on_wheels" and other.mind.shoulders == self:
 				continue  # (that one moves this one over: TrafficCar._shoulder)
-			var before := velocity
+			var before := get_velocity()
 			var hit := VehicleContact.meet(self, other, delta)
 			if hit.is_empty() or float(hit["closing"]) <= 0.5:
 				continue
@@ -1255,7 +1255,7 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 		return
 	people_lookups += 1
 	var examined_before := people_examined
-	var here := global_position
+	var here := get_global_position()
 	var to_before := Transform3D()
 	var to_now := Transform3D()
 	var near := _reach_radius * _reach_radius
@@ -1269,7 +1269,7 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 			continue
 		if people_examined == examined_before:
 			to_before = was_at.affine_inverse()
-			to_now = global_transform.affine_inverse()
+			to_now = get_global_transform().affine_inverse()
 		people_examined += 1
 		var lying: Variant = person.get("state")
 		if lying == "thrown" or lying == "down" or not person.visible:
@@ -1289,4 +1289,4 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 		speed *= PERSON_SLOWS
 		take_damage(Injury.hit(closing) * PERSON_DENT / float(def.get("toughness", 1.0)))
 		if driver and _rider_in_the_open():
-			_jolt_rider(closing * PERSON_JOLT, velocity)
+			_jolt_rider(closing * PERSON_JOLT, get_velocity())

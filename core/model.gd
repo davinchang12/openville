@@ -218,14 +218,14 @@ func _wheels_moved() -> void:
 
 
 func _process(delta: float) -> void:
-	var here := global_transform
+	var here := get_global_transform()
 	var step := here.origin - _was.origin
 	_stood += 1
 	if step.length_squared() > 1e-8:
 		_stood = 0
 		var ahead := -here.basis.z.dot(step)
 		var camera := get_viewport().get_camera_3d()
-		if step.length() < TELEPORT and camera and camera.global_position.distance_to(here.origin) < ROLLS_WITHIN:
+		if step.length() < TELEPORT and camera and camera.get_global_position().distance_to(here.origin) < ROLLS_WITHIN:
 			_rolled += ahead
 			if absf(ahead) > 0.005:
 				var turned := wrapf(here.basis.get_euler().y - _was.basis.get_euler().y, -PI, PI)
