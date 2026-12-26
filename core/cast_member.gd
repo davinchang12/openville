@@ -295,6 +295,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 	if _gunner:
 		_gunner.felt(damage)
 	if health <= 0.0:
+		_drop(damage, from)
 		_go_down()
 	elif gives_up_at >= 0.0 and health <= gives_up_at:
 		gave_up = true
@@ -303,6 +304,8 @@ func take_hit(damage: float, from: Node3D) -> void:
 		fight(from)
 	elif from and from.is_in_group("npc"):
 		_hit_by = from
+	if health > 0.0:
+		_flinch(damage, from)
 
 
 func _go_down() -> void:
@@ -358,6 +361,8 @@ func _process(delta: float) -> void:
 		return
 	if riding():
 		_ride_along(delta)
+		return
+	if _reeling > -REELS_AGAIN and _stagger(delta):
 		return
 	if goes_along_by and order == "follow" and _gets_on(delta):
 		return

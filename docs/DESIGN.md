@@ -150,6 +150,7 @@ core/
   leaves.gd        the pictures of leaves, needles and bark, and of what lies on the ground (blades, fallen leaves, grit), drawn once at the start; where a crown's sprays sit. leaves.gdshaderinc turns them to the eye
   trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets
   fallen.gd        who lies on the ground, and a way round them for whoever walks there
+  limp.gd          a falling body: fourteen points and the lengths between them, joints that bend as real ones do, and what is under them; the nearest few at a time, and nothing once it lies still
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
   roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes, and by the region's "world.roadsides" what people put there
   roadside_things.gd  how those look: a lay-by with a bench, a stall, a trail post, a field gate, bales, a culvert, a kilometre stone
