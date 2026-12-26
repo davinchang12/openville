@@ -765,7 +765,7 @@ static func _worn(woman: bool, top: String, tucked: bool, under := false) -> Arr
 			row[k] += more
 	if how["collar"] == "" and not under:
 		# (It ends where the neck begins, and there is no edge to be seen between the two.)
-		rows[-1] = [1.5050 if not woman else 1.5000, 0, 0.004, 0.0570 if not woman else 0.0490, 0.0420 if not woman else 0.0375, 0.0690 if not woman else 0.0620, 1.12, 0, 0.26]
+		rows[-1] = [1.5050 if not woman else 1.5000, 0, 0.004, 0.0555 if not woman else 0.0475, 0.0385 if not woman else 0.0340, 0.0675 if not woman else 0.0605, 1.12, 0, 0.26]
 	if tucked:
 		rows.pop_front()
 		rows[0] = PELVIS[woman][4].duplicate()

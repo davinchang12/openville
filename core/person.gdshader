@@ -327,7 +327,7 @@ void fragment() {
 			float torso = step(front.x, 0.170);
 			float style = floor(looks.x + 0.5);
 			vec3 under = under_color.rgb;
-			vec3 bare = skin_color.rgb * 0.94;
+			vec3 bare = skin_color.rgb;
 #ifdef DRESSED
 			if (pattern > 0.5) {
 				if (cut.w > 0.5) {
@@ -431,7 +431,10 @@ void fragment() {
 					float strap = front.x - mix(0.150, 0.094, smoothstep(1.290, 1.420, p.y)) + (looks.z > 0.5 ? 0.012 : 0.0);
 					float scoop = (ahead ? 1.385 : 1.425) + 9.0 * front.x * front.x - p.y;
 					float off = max(inside(-strap, pixel) * step(1.285, p.y), inside(scoop, pixel));
-					color = mix(color * (1.0 - 0.2 * inside(min(abs(strap), abs(scoop)) - 0.003, pixel)), bare, off);
+					float over = abs(front.x - (looks.z > 0.5 ? 0.071 : 0.082)) - 0.0095; // (up and over the shoulder)
+					off *= 1.0 - inside(over, pixel) * step(1.40, p.y);
+					float edge = p.y > 1.425 ? abs(over) : min(abs(strap), abs(scoop));
+					color = mix(color * (1.0 - 0.2 * inside(edge - 0.0025, pixel)), skin_color.rgb, off);
 				} else if (style == 10.0) {
 					// A hoodie: a pocket for both hands, strings, bands that hold it in.
 					if (ahead) {
