@@ -40,6 +40,8 @@ const IN_ROW := {
 }
 const MODES := {"rows": "_rows", "podium": "_podium", "offices": "_offices", "villas": "_villas", "sheds": "_sheds", "yard": "_yard",
 	"slabs": "_slabs", "park": "_park", "plaza": "_plaza", "square": "_square", "works": "_works", "wheel": "_wheel", "field": "_field"}
+## Of what stands on the pavement: what nobody parks in front of, and how far round it (m).
+const OFF_THINGS := {"hydrant": 5.0, "shelter": 8.0}
 ## Which way a side of a block looks: north, east, south, west.
 const OUT := [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1, 0, 0)]
 
@@ -147,8 +149,8 @@ func kept_clear() -> Array:
 	var out := []
 	for b in by_number:
 		for prop: Dictionary in b["props"]:
-			if prop["kind"] == "hydrant":
-				out.append([prop["pos"], 5.0])
+			if OFF_THINGS.has(prop["kind"]):
+				out.append([prop["pos"], OFF_THINGS[prop["kind"]]])
 		for lot: Dictionary in b["lots"]:
 			var at: Transform3D = lot["at"]
 			var out_at := func(x: float) -> Vector3: return at * Vector3(x, 0, -plan.walk)

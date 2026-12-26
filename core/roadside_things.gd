@@ -73,27 +73,27 @@ static func _plank(long: float, wide: float, thick: float) -> Array:
 		return CityShapes.extrude(CityShapes.plan(long, wide, [r, r, r, r], 2), -thick * 0.5, thick * 0.5, true, true))
 
 
-## Ground that wheels and feet have laid bare, from the road's edge out to deep(x) for x from
-## one end to the other: no two edges of it are the same, and it lies as the land does.
-func _worn(from: float, to: float, deep: Callable, color: Color) -> void:
-	var across := maxi(6, roundi((to - from) / 1.1))
+## Ground that wheels and feet have laid bare, as drawn over a sheet of `long` by 4: lies(u, v),
+## each 0 to 1, says where on the ground it is (x, z). No two edges of it are the same, it lies
+## as the land does, and its last row goes under the grass (its first as well, if both).
+func _worn(long: int, lies: Callable, color: Color, both := false) -> void:
 	const DOWN := 4
 	var v := PackedVector3Array()
 	var c := PackedColorArray()
 	var rows: Array[PackedVector3Array] = []
 	var tones: Array[PackedColorArray] = []
-	for i in across + 1:
-		var x := lerpf(from, to, float(i) / across)
-		var out: float = maxf(deep.call(x), -0.2) + dice.randf_range(-0.12, 0.12)
+	for i in long + 1:
 		var row := PackedVector3Array()
 		var tone := PackedColorArray()
+		var frayed := dice.randf_range(-0.05, 0.03)
 		for k in DOWN + 1:
-			var z := lerpf(-0.3, out, float(k) / DOWN)
-			row.append(Vector3(x, _ground(x, z) + (0.05 if k < DOWN else -0.03), z))
-			tone.append(color.darkened(0.14 * dice.randf() + (0.1 if k == DOWN else 0.0)))
+			var edge := k == DOWN or (both and k == 0)
+			var at: Vector2 = lies.call(float(i) / long, float(k) / DOWN + (frayed if k == DOWN else -frayed if edge else 0.0))
+			row.append(Vector3(at.x, _ground(at.x, at.y) + (-0.04 if edge else 0.045), at.y))
+			tone.append(color.darkened(0.1 * dice.randf()))
 		rows.append(row)
 		tones.append(tone)
-	for i in across:
+	for i in long:
 		for k in DOWN:
 			for one: Vector2i in [Vector2i(i, k), Vector2i(i + 1, k + 1), Vector2i(i, k + 1), Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i + 1, k + 1)]:
 				v.append(rows[one.x][one.y])
@@ -104,13 +104,20 @@ func _worn(from: float, to: float, deep: Callable, color: Color) -> void:
 	batch.put([v, n, c], frame, Color.WHITE, "paint")
 
 
+## Beside the road, `half` to either side and `deep` in the middle, going in as gently as cars do.
+func _pulled_in(half: float, deep: float, color: Color) -> void:
+	_worn(roundi(half * 1.4), func(u: float, v: float) -> Vector2:
+		var x := lerpf(-half, half, u)
+		return Vector2(x, lerpf(-0.3, deep * smoothstep(0.0, 0.62, 1.0 - absf(x) / half), v)), color)
+
+
 # --- One of each ---------------------------------------------------------------------------
 
 ## Room for two cars, a table under the open sky and a board with the map of the island. (Its
 ## bench and its bin are things of their own, core/roadside.gd: they give way, and one sits on
 ## the one.)
 func lay_by() -> void:
-	_worn(-11.0, 11.0, func(x: float) -> float: return 4.5 * sqrt(maxf(1.0 - pow(absf(x) / 11.0, 3.0), 0.0)), GRAVEL)
+	_pulled_in(12.0, 4.6, GRAVEL)
 	# Where they stop: stones that say so far and no further.
 	for k in 5:
 		var x := -5.4 + k * 1.9 + dice.randf_range(-0.3, 0.3)
@@ -169,7 +176,7 @@ func stall() -> void:
 	var kit: RefCounted = load("res://core/street_kit.gd")
 	var sells: Array = SELLS[dice.randi() % SELLS.size()]
 	var which: int = sells[1]
-	_worn(-5.5, 5.5, func(x: float) -> float: return 3.6 * sqrt(maxf(1.0 - pow(absf(x) / 5.5, 2.4), 0.0)), GRAVEL.lerp(EARTH, 0.5))
+	_pulled_in(7.0, 4.0, GRAVEL.lerp(EARTH, 0.15))
 	var at := _stand(1.2, 3.4, dice.randf_range(-0.08, 0.08))
 	at.origin.y -= 0.05
 	_put(CityShapes.keep(["stall", which], func() -> Array: return Pieces._stall_shape(kit, which)), at, Color.WHITE)
@@ -188,7 +195,11 @@ func stall() -> void:
 
 ## Into a field, between the two ends of its fence, `half` to either side: the gate stands open.
 func gate(half: float, deep: float) -> void:
-	_worn(-3.4, 3.4, func(x: float) -> float: return deep + 2.6 if absf(x) < 1.7 else (deep + 2.6) * maxf(0.0, 1.0 - (absf(x) - 1.7) / 1.5) * 0.35, EARTH)
+	# (Wide where they turn in, and two wheels wide where they are through.)
+	_worn(9, func(u: float, v: float) -> Vector2:
+		var z := lerpf(-0.3, deep + 4.5, u)
+		var wide := (1.35 + 2.3 * exp(-maxf(z, 0.0) / 1.5)) * (1.0 - smoothstep(0.8, 1.0, u) * 0.75)
+		return Vector2(lerpf(wide, -wide, v), z), GRAVEL.lerp(EARTH, 0.3), true)
 	const OPEN := 1.75
 	for side: float in [-1.0, 1.0]:
 		var post := _stand(side * OPEN, deep)
@@ -230,8 +241,9 @@ func bales() -> void:
 	for k in dice.randi_range(3, 5):
 		var at := _stand(dice.randf_range(-2.0, 2.0) + (k - 2) * 4.6, dice.randf_range(10.5, 17.0), dice.randf() * TAU)
 		var rolled := at * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.68, 0))
-		_put(CityShapes.keep(["bale"], func() -> Array:
-			return CityShapes.tube(PackedVector3Array([Vector3(0, -0.6, 0), Vector3(0, -0.6, 0.001), Vector3(0, -0.5, 0), Vector3(0, 0.5, 0), Vector3(0, 0.6, 0.001), Vector3(0, 0.6, 0)]), PackedFloat32Array([0.0, 0.6, 0.72, 0.72, 0.6, 0.0]), 14)), rolled, STRAW.darkened(dice.randf() * 0.12), "wood")
+		var dry := STRAW.darkened(dice.randf() * 0.12)
+		for step: Array in [[1.42, 0.52, 0.0], [1.26, 0.6, 0.06]]:
+			_put(CityShapes.keep(["bale", step[0]], func() -> Array: return CityShapes.extrude(CityShapes.circle(step[0], 16), -step[1], step[1], true, true)), rolled, dry.darkened(step[2]))
 		_solid(Vector3(1.2, 1.35, 1.3), at * Transform3D(Basis(), Vector3(0, 0.67, 0)))
 
 

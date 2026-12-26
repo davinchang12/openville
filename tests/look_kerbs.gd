@@ -153,20 +153,23 @@ func _out_of_town() -> void:
 		if missing.is_empty():
 			return
 		side.settle(piece["middle"])
+		# (Going there takes down what is far off: first what there is, then the pictures.)
+		var there: Array[Dictionary] = []
 		for root: Node3D in side._up.values():
-			for one: Dictionary in root.get_meta("beside", []):
-				if not missing.has(one["what"]):
-					continue
-				missing.erase(one["what"])
-				var at: Transform3D = one["at"]
-				await _look._go(at.origin)
-				if one["what"] == "bales":
-					await _look._shot("kerbs_bales", at * Vector3(-9, 2.4, -4), at * Vector3(1, 0.3, 14), 65)
-				elif one["what"] == "culvert":
-					await _look._shot("kerbs_culvert", at * Vector3(-4, 1.6, 6.5), at * Vector3(0, -0.4, 1), 60)
-				elif one["what"] == "stone":
-					await _look._shot("kerbs_stone", at * Vector3(-1.3, 0.9, -1.6), at * Vector3(0, 0.3, 1.1), 60)
-				else:
-					await _look._shot("kerbs_" + one["what"], at * Vector3(-7.5, 2.3, -4.5), at * Vector3(0.6, 0.5, 4.0), 65)
+			there.append_array(root.get_meta("beside", []))
+		for one in there:
+			if not missing.has(one["what"]):
+				continue
+			missing.erase(one["what"])
+			var at: Transform3D = one["at"]
+			await _look._go(at.origin)
+			if one["what"] == "bales":
+				await _look._shot("kerbs_bales", at * Vector3(-9, 2.4, -4), at * Vector3(1, 0.3, 14), 65)
+			elif one["what"] == "culvert":
+				await _look._shot("kerbs_culvert", at * Vector3(-4, 1.6, 6.5), at * Vector3(0, -0.4, 1), 60)
+			elif one["what"] == "stone":
+				await _look._shot("kerbs_stone", at * Vector3(-1.3, 0.9, -1.6), at * Vector3(0, 0.3, 1.1), 60)
+			else:
+				await _look._shot("kerbs_" + one["what"], at * Vector3(-7.5, 2.3, -4.5), at * Vector3(0.6, 0.5, 4.0), 65)
 	for what: String in missing:
 		_look._not_drawn("kerbs_" + what)

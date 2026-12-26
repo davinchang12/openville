@@ -412,7 +412,7 @@ func _things(root: Node3D, batch: MeshBatcher, body: StaticBody3D, points: Packe
 				made.gate(GATE, FENCE_OFF)
 				there.append({"what": "gate", "at": made.frame})
 				# Whoever lives behind it has the post brought as far as the road.
-				var foot := made.frame * Vector3(-GATE + 0.5, 0, POST_OFF + 0.5)
+				var foot := made.frame * Vector3(-2.7, 0, POST_OFF + 0.9)
 				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
 				boxes.append(Transform3D(made.frame.basis, foot))
 		_loose(root, "mailbox", boxes)

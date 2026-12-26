@@ -17,6 +17,7 @@ extends Node3D
 
 const StreetMesh := preload("res://core/street_mesh.gd")
 const Screen := preload("res://core/screen.gd")
+const CityLots := preload("res://core/city_lots.gd")
 const Plates := preload("res://core/plates.gd")
 const Population := preload("res://core/population.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
@@ -79,12 +80,12 @@ func _lay() -> void:
 		if (keep_off.get(Vector2i((at / CELL).floor()), []) as Array).any(func(one: Array) -> bool: return at.distance_to(one[0]) < one[1]):
 			continue
 		var key := "bay:%d,%d" % [roundi(bay.origin.x), roundi(bay.origin.z)]
-		var luck := absi(hash(key))
+		var luck := int(rand_from_seed(hash(key))[0])  # (a hash alone gives neighbours the same car)
 		var id := KINDS[(luck / 100) % KINDS.size()]
 		if not Content.vehicles.has(id):
 			continue
 		var paints: Array = Content.vehicles[id].get("paints", [])
-		var paint := "" if paints.is_empty() else String(paints[(luck / 1000) % mini(PAINTS, paints.size())])
+		var paint := "" if paints.is_empty() else String(paints[(KINDS.find(id) + (luck / 1000) % PAINTS * 3) % paints.size()])
 		# (Nobody parks to the centimetre.)
 		var sloppy := Transform3D(Basis(Vector3.UP, ((luck / 7) % 100 - 50) * 0.0006), Vector3(((luck / 11) % 100 - 50) * 0.0014, 0.0, ((luck / 13) % 100 - 50) * 0.009))
 		add_bay(bay * sloppy, id, paint, key, luck % 100)
@@ -127,8 +128,8 @@ func _kept_clear() -> Array:
 	if "lots" in world.city:
 		out.append_array(world.city.lots.kept_clear())
 	for prop: Dictionary in world.city.get_meta("props", []):
-		if prop["kind"] == "hydrant":
-			out.append([prop["pos"], 5.0])
+		if CityLots.OFF_THINGS.has(prop["kind"]):
+			out.append([prop["pos"], CityLots.OFF_THINGS[prop["kind"]]])
 	return out
 
 

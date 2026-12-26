@@ -1642,6 +1642,26 @@ func _skies() -> void:
 
 
 ## The other region's city, stood in this one's place.
+class OtherWorld extends Node:
+	var city_cfg: Dictionary
+	var city: Node3D
+	var day_night: Node
+	var player: Node3D
+	var systems := {}
+	var houses: Array = []
+	var home: Node3D = null
+	var landmarks: Array = []
+
+	func _plan() -> RefCounted:
+		return load("res://core/city_plan.gd").of(city_cfg)
+
+	func _driving_side() -> float:
+		return -1.0
+
+	func _spawn_points() -> Array[Vector3]:
+		return []
+
+
 func _jakarta() -> void:
 	_sky_now("clear", 0.0)
 	_main.day_night.set_time(16.0)
@@ -1659,6 +1679,17 @@ func _jakarta() -> void:
 	_main.add_child(theirs)
 	if "city" in _main:
 		_main.city = theirs
+	if cfg.get("streets", {}).has("parked"):
+		var world := OtherWorld.new()
+		world.city_cfg = cfg
+		world.city = theirs
+		world.day_night = _main.day_night
+		world.player = _main.player
+		_main.add_child(world)
+		var parked: Node3D = load("res://core/parked.gd").new()
+		parked.setup(world)
+		_main.add_child(parked)
+		_main.systems["parked"] = parked
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(12.0)

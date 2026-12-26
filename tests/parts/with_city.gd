@@ -476,6 +476,8 @@ func _nobody_parks_there() -> void:
 		for prop: Dictionary in b["props"]:
 			if prop["kind"] == "hydrant":
 				no_go["hydrant"].append([prop["pos"], 1.0])
+			elif prop["kind"] == "shelter":
+				no_go["stop"].append([prop["pos"], 2.0])
 	for line: RefCounted in _main.systems["buses"].lines:
 		for stop: Dictionary in line.stops:
 			no_go["stop"].append([(stop["at"] as Transform3D).origin, 8.0])
