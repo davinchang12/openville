@@ -886,11 +886,17 @@ func _canopy(shape: String, fine: bool) -> void:
 func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int, half: float, shaded := 0.08, sunny := 0.88) -> void:
 	var first := _verts.size()
 	_crown(lobes, Vector3.ZERO, sides, [_leaf[0], _leaf[0]])
+	var reach := 0.0
+	for i in range(first, _verts.size()):
+		reach += _verts[i].length() / (_verts.size() - first)
+	var under := 0.0
 	for i in range(first, _verts.size()):
 		_uvs[i] = Leaves.within(leaves, _verts[i])
-		_verts[i] *= CORE
+		# (Rounder than the crown: what of it goes far out would be a bare corner between the leaves.)
+		_verts[i] *= CORE * minf(sqrt(reach / maxf(_verts[i].length(), 0.01)), 1.0)
 		# (Flat below: from under a tree you see its leaves.)
 		_verts[i].y *= 0.45 if _verts[i].y < 0.0 else 1.0
+		under = minf(under, _verts[i].y)
 		_verts[i] += middle
 		_colors[i] = Color(_colors[i] * CORE_DARK, 0.3)
 	var low := INF
@@ -905,6 +911,12 @@ func _covered(lobes: Array, middle: Vector3, sides: int, leaves: int, many: int,
 		var up := 0.45 * (at.y - low) / (high - low) + 0.55 * float(made[k][2])
 		var tone := clampf(lerpf(shaded, sunny, up) + 0.14 * sin(k * 4.7), 0.0, 1.0)
 		_spray(at + middle, made[k][1], _shade(_leaf, tone) * (0.58 + 0.42 * up), 0.45 + 0.3 * float(made[k][2]), leaves, half * float(made[k][3]) * (1.0 + 0.24 * sin(k * 3.1)))
+	# And some in the dark under the core, for whoever stands there and looks up.
+	var below := many / 9
+	for k in below:
+		var turn := k * 2.39996
+		var way := Vector3(cos(turn), 0.0, sin(turn)) * sqrt((k + 0.5) / below)
+		_spray(middle + way * reach * CORE + Vector3(0, under * (1.1 - 0.5 * way.length()), 0), (way * 0.7 + Vector3.DOWN).normalized(), _shade(_leaf, 0.1 + 0.12 * sin(k * 4.7)) * 0.62, 0.35, leaves, half * (1.15 + 0.2 * sin(k * 3.1)))
 
 
 ## One spray: four points in one place, which its shader draws apart (leaves.gdshaderinc).
