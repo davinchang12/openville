@@ -1,0 +1,95 @@
+extends RefCounted
+## With one step of the game to a picture (core/screen.gd: STEPS_HALVED), a picture that comes
+## half a step late can only show you where the last step left you: too short a way, and in the
+## one after it twice as far. So what is seen of you, on foot or at the wheel, and the camera
+## with it, are moved on by as much of a step as has gone by without having been taken. Nobody
+## but the eye goes by that: before the next step all of it is back in its place.
+##
+## (Only as far as that differs from what it was of late: where pictures come evenly nothing is
+## moved at all. Not in the air nor on the water, where a vehicle's look has its own way to lean.)
+
+const Screen := preload("res://core/screen.gd")
+## Further than this in one step (m): put there, not gone there.
+const PUT := 5.0
+## How much of the difference is forgotten in each picture.
+const FORGETS := 0.08
+
+## Who is moved on in this picture, and how far (m, in the world).
+static var who: Node3D
+static var by := Vector3.ZERO
+
+var _rig: Node3D
+var _from := Vector3.ZERO  # where they stood before the last step
+var _stepped := false
+var _went := Vector3.ZERO  # in that step
+var _usual := 0.0
+var _looks: Array = []  # what of them is moved on now
+
+
+func setup(rig: Node3D) -> void:
+	_rig = rig
+	var tree := rig.get_tree()
+	tree.physics_frame.connect(_on_step)
+	tree.process_frame.connect(_on_picture)
+
+
+## How far on this is drawn from where it stands.
+static func of(body: Node3D) -> Vector3:
+	return by if body == who else Vector3.ZERO
+
+
+func _on_step() -> void:
+	_put_back()
+	if is_instance_valid(who):
+		_from = who.global_position
+		_stepped = true
+
+
+## (After the steps, and before anyone has done anything for the picture.)
+func _on_picture() -> void:
+	var target := _whom()
+	var over := Engine.get_physics_interpolation_fraction()
+	if target != who:
+		_put_back()
+		who = target
+		_stepped = false
+		_went = Vector3.ZERO
+		_usual = over
+	if who == null:
+		return
+	if _stepped:
+		_stepped = false
+		_went = (who.global_position - _from) * Vector3(1, 0, 1)
+		if _went.length() > PUT:
+			_went = Vector3.ZERO
+	_usual = lerpf(_usual, over, FORGETS)
+	by = _went * (over - _usual)
+	# (Who sits in it is put there in the step, not carried by it.)
+	for one: Variant in [who, who.get("driver")]:
+		if not is_instance_valid(one) or not one.get("_model"):
+			continue
+		var look: Node3D = one._model
+		var on: Vector3 = one.get_global_basis().inverse() * by
+		look.position.x = on.x
+		look.position.z = on.z
+		if not _looks.has(look):
+			_looks.append(look)
+
+
+## Whoever the camera follows, if they go by steps and with one of them to a picture.
+func _whom() -> Node3D:
+	if Screen.steps != Screen.STEPS_HALVED or not is_instance_valid(_rig):
+		return null
+	var target: Variant = _rig.target
+	if not is_instance_valid(target) or not (target.is_in_group("player") or target.get("handling")):
+		return null
+	return target
+
+
+func _put_back() -> void:
+	by = Vector3.ZERO
+	for look: Variant in _looks:
+		if is_instance_valid(look):
+			look.position.x = 0.0
+			look.position.z = 0.0
+	_looks.clear()

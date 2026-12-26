@@ -421,6 +421,8 @@ func _what_is_seen() -> Array:
 	var out := [_began]
 	for one: Node3D in [camera, you, _other]:
 		var at := one.global_position if one else Vector3.ZERO
+		if one == you and you.get("_model"):  # (what is drawn of it: core/onward.gd)
+			at += (you._model.global_position - at) * Vector3(1, 0, 1)
 		out.append_array([snappedf(at.x, 0.0001), snappedf(at.y, 0.0001), snappedf(at.z, 0.0001)])
 	return out + [_number(you), _number(_other)]
 

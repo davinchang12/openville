@@ -9,6 +9,18 @@ const FASTER := 4
 const KEYS: Array[String] = ["move_forward", "move_back", "move_left", "move_right", "run", "jump", "crouch", "handbrake"]
 const CARS: Array[String] = ["base.sedan", "base.supercar", "base.bus", "base.scooter"]
 
+
+
+## Comes last in every picture, and writes down where things are drawn in it.
+class Eye extends Node:
+	var car: Node3D
+	var rig: Node3D
+	var seen: Array[Array] = []  # [s since the last, where the car stands, is drawn, the camera]
+
+	func _process(delta: float) -> void:
+		seen.append([delta, car.global_position, car._model.global_position, rig.global_position])
+
+
 var t: Node
 var main: Node
 var player: CharacterBody3D
@@ -27,6 +39,7 @@ func run(p_t: Node) -> void:
 		Engine.time_scale = FASTER
 		Engine.physics_ticks_per_second = rate * FASTER
 		ends[rate] = await _all_of_it(rate)
+	await _evenly()
 	Screen.steps = Screen.STEPS
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = Screen.STEPS
@@ -140,6 +153,40 @@ func _drive(id: String, out: Dictionary) -> void:
 		widest = maxf(widest, car.handling.angle(car.speed) if car.handling else 0.0)
 	out[name_ + ", rad of slide on the handbrake"] = [widest, 0.12]
 	await _leave(car)
+
+
+## Three steps to every two pictures: what is seen of the car, and the camera, still go as far in
+## each as the time that went by, and the car itself does not.
+func _evenly() -> void:
+	var car := await _take("base.sedan", Vector3(0, 0.1, 200), 15.0)
+	Input.action_press("move_forward")
+	Engine.max_fps = 20 * FASTER
+	var eye := Eye.new()
+	eye.process_priority = 1000
+	eye.car = car
+	eye.rig = main.camera_rig
+	main.add_child(eye)
+	await _for(4.0)
+	Engine.max_fps = 0
+	var off: Array[float] = []
+	for what: int in [1, 2, 3]:
+		var sum := 0.0
+		var many := 0
+		for i in range(eye.seen.size() / 3, eye.seen.size() - 2):
+			var went := func(k: int) -> float: return Vector2(eye.seen[k][what].x - eye.seen[k - 1][what].x, eye.seen[k][what].z - eye.seen[k - 1][what].z).length()
+			var way := 0.0
+			var time := 0.0
+			for k in range(i - 2, i + 3):
+				way += went.call(k)
+				time += eye.seen[k][0]
+			sum += pow(went.call(i) / eye.seen[i][0] / (way / time) - 1.0, 2.0)
+			many += 1
+		off.append(sqrt(sum / maxi(many, 1)))
+	eye.free()
+	t.check(off[0] > 0.2 and off[1] < 0.1 and off[2] < 0.1, "with three steps to two pictures the car is %.2f off its speed from one to the next, what is seen of it %.2f and the camera %.2f (rms)" % off)
+	Engine.max_fps = 0
+	await _leave(car)
+	t.check(main.player._model.position.x == 0.0 and main.player._model.position.z == 0.0, "and out of it you are drawn where you stand")
 
 
 ## Faster than any car goes, at a wall as thin as they come.
