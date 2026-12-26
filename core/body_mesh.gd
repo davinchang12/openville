@@ -174,9 +174,9 @@ const LEG_IN_SKIRT := [
 	[0.640, 0.098, 0.008, 0.042, 0.042, 0.050, 1.0, 1]]
 const SKIRTS := {
 	"skirt": [
-		[0.515, 0, 0.004, 0.222, 0.166, 0.170, 1.0, 2],
-		[0.660, 0, 0.004, 0.209, 0.150, 0.158, 1.0, 1],
-		[0.800, 0, 0.004, 0.193, 0.131, 0.147, 0.85, 0],
+		[0.515, 0, 0.004, 0.210, 0.158, 0.166, 1.0, 2],
+		[0.660, 0, 0.004, 0.202, 0.146, 0.157, 1.0, 1],
+		[0.800, 0, 0.004, 0.191, 0.130, 0.147, 0.85, 0],
 		[0.895, 0, 0.004, 0.182, 0.115, 0.139, 0.45, 1],
 		[0.965, 0, 0.003, 0.170, 0.103, 0.124, 0.12, 0],
 		[1.050, 0, 0.000, 0.129, 0.089, 0.088, 0.2, 2]],
@@ -588,13 +588,17 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 		var rows: Array = SKIRTS[legs]
 		out.tube(Loft.finer(rows) if near else rows, 32 if near else 16, TOP if legs == "tunic" else BOTTOM, [], {"low": "hollow", "lap": LAP, "least": 8, "power": 0.92})
 		if near:
-			_flutes(out, rows[0][0], 0.030 if legs == "skirt" else 0.018, 0.045)
+			_flutes(out, rows[0][0], 0.055 if legs == "skirt" else 0.040 if legs == "tunic" else 0.030)
 	if not skirt:
 		# (Under a shirt that hangs over it, no further than out of sight.)
-		var hips: Array = PELVIS[woman] if tucked and legs != "tunic" else PELVIS[woman].slice(0, 4)
+		var hips: Array = PELVIS[woman].duplicate(true) if tucked and legs != "tunic" else (PELVIS[woman] as Array).slice(0, 3 if legs == "tunic" else 4).duplicate(true)
+		if not tucked or legs == "tunic":
+			for row: Array in hips:
+				for k in [3, 4, 5]:
+					row[k] *= 0.955
 		var first := out.points.size()
 		out.tube(Loft.finer(hips) if near else hips, round_it, BOTTOM, TRUNK, {"low": "round", "least": 8, "power": SQUARE})
-		out.swell(first, Vector3(0.075, 0.905, 0.105), Vector3(0.060, 0.070, 0.060), Vector3(0, 0, 0.014 if woman else 0.008))
+		out.swell(first, Vector3(0.075, 0.905, 0.105), Vector3(0.060, 0.070, 0.060), Vector3(0, 0, 0.010 if woman else 0.006))
 	for i in 2:
 		var limb := {"side": -1.0 if i == 0 else 1.0}
 		if LEG_CUTS.has(legs):
@@ -641,14 +645,14 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 
 
 ## A hem that hangs in flutes: the lower, the deeper.
-static func _flutes(out: Loft, hem: float, deep: float, fade: float) -> void:
+static func _flutes(out: Loft, hem: float, deep: float) -> void:
 	for i in out.points.size():
 		var p := out.points[i]
 		var low := clampf((0.93 - p.y) / maxf(0.93 - hem, 0.01), 0.0, 1.0)
 		if low > 0.0:
 			var round_it := atan2(p.x, -p.z)
 			var wave := sin(round_it * 9.0 + 0.7 * sin(round_it * 2.0)) * low * low
-			var by := 1.0 + deep * wave / maxf(fade, 0.01) * 0.75 * low
+			var by := 1.0 + deep * wave
 			out.points[i] = Vector3(p.x * by, p.y, p.z * by)
 
 
@@ -763,7 +767,7 @@ static func _worn(woman: bool, top: String, tucked: bool, under := false) -> Arr
 		rows[0] = PELVIS[woman][4].duplicate()
 		rows[0][0] = 1.034
 		for k in [3, 4, 5]:
-			rows[0][k] += 0.010 if how["collar"] == "" else 0.005
+			rows[0][k] -= 0.006  # (into what is worn below)
 		return rows
 	var hem: float = how["hem"] if not under else 0.905
 	var on := (hem - 0.902) / 0.098
@@ -815,8 +819,10 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 	for given: Array in sleeve:
 		var row := Loft.full(given).duplicate()
 		var more := bigger * clampf((float(row[0]) - 1.16) / 0.15, 0.0, 1.0)
+		var up: float = float(row[10]) * float(row[3])
 		for k in [3, 4, 5]:
 			row[k] += more
+		row[10] = up / float(row[3])
 		worn.append(row)
 	if near:
 		worn = Loft.finer(worn)
@@ -850,7 +856,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 			out.face(last + k, last + n, rim[k])
 			out.face(last + n, rim[n], rim[k])
 	if open:
-		_opened(out, first, rows.size(), around)
+		_opened(out, first, rows.size(), around, how["collar"] == "lapel")
 	if near and not tucked and not how.get("gathered", false):
 		_loose(out, first, rows.size() * around, float(how["ease"][0]))
 	if open:
@@ -863,7 +869,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 
 
 ## Something open down the front: no front to it, and its two edges turned in.
-static func _opened(out: Loft, first: int, rows: int, around: int) -> void:
+static func _opened(out: Loft, first: int, rows: int, around: int, buttoned: bool) -> void:
 	var kept := PackedVector3Array()
 	for one in out.sets[0]:
 		var middle := false
@@ -879,7 +885,7 @@ static func _opened(out: Loft, first: int, rows: int, around: int) -> void:
 		for r in rows:
 			var p := out.points[first + r * around + side]
 			# (Wider apart from the chest down.)
-			p.x *= lerpf(1.55, 1.0, smoothstep(1.02, 1.42, p.y))
+			p.x *= lerpf(1.55, 1.0, smoothstep(1.02, 1.42, p.y)) if not buttoned else 0.30 + (2.2 * (1.115 - p.y) if p.y < 1.115 else 2.6 * (p.y - 1.115))
 			p.z -= 0.004
 			out.points[first + r * around + side] = p
 			edge.append(p)

@@ -77,7 +77,7 @@ void vertex() {
 		// A blink every few seconds and a mouth that goes with the talking need nobody's
 		// script: everyone has their own time for it.
 		float own = fract(dot(features, vec4(3.17, 5.31, 7.13, 11.7)) + dot(hair_color.rgb, vec3(31.0)));
-		float blink = 1.0 - smoothstep(0.3, 1.0, abs(fract(TIME * (0.2 + 0.09 * own) + own * 7.0) - 0.5) / 0.028);
+		float blink = 1.0 - smoothstep(0.3, 1.0, abs(fract(TIME * (0.2 + 0.09 * own) + own * 7.0) - 0.5) / 0.022);
 		float turn = eyes.z > 0.8 ? 1.0 : smoothstep(-0.1, 0.1, sin(TIME * 0.9 + own * 40.0));
 		float word = (0.5 + 0.5 * sin(TIME * 19.0 + own * 9.0)) * (0.35 + 0.65 * abs(sin(TIME * 5.3 + own * 5.0)));
 		// Left to themselves eyes never rest: every second or so they go to something else.

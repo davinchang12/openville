@@ -13,6 +13,7 @@ extends RefCounted
 ##   "to"    or a place they are all drawn to
 ##   "from"  they all begin in one place, and spread
 ##   "long", "wide", "thick" (m), "drop" (how soon they fall), "lift" (how far off the head)
+##   "keeps" how much of the way what stands off further than that lies down again (0.85)
 ##   "out"   how much they stand up from it, "curl" (m aside, round and round), "every" (how far
 ##           round in a step), "wild" (how unlike each other), "steps", "loose" (seen from
 ##           beneath as well), "low" (they come out under a hat)
@@ -139,33 +140,33 @@ const STYLES := {
 		{"rows": [[0.06, -52, 52, 9], [0.30, -46, 46, 8]], "go": Vector3(0.75, 0.75, 0.15), "part": -0.035, "long": 0.060, "wide": 0.027, "thick": 0.008, "lift": 0.013, "wild": 0.25, "steps": 4}]},
 	"crop": {"cap": "crop", "far": ["crop", ""], "combs": []},
 	"textured": {"cap": "short", "far": ["short", ""], "combs": [SIDES,
-		{"rows": [[0.46, 30, 330, 13], [0.68, 0, 360, 13], [0.90, 0, 360, 8]], "go": Vector3(0.1, 0.25, -0.8), "long": 0.058, "wide": 0.024, "thick": 0.009, "lift": 0.014, "wild": 0.9, "out": 0.35, "steps": 4},
+		{"rows": [[0.46, 30, 330, 13], [0.68, 0, 360, 13], [0.90, 0, 360, 8]], "go": Vector3(0.1, 0.25, -0.8), "long": 0.058, "wide": 0.024, "thick": 0.009, "lift": 0.017, "wild": 0.7, "out": 0.25, "keeps": 0.75, "steps": 4},
 		{"rows": [[0.16, -58, 58, 11], [0.36, -50, 50, 9]], "go": Vector3(0.25, -0.35, -0.8), "long": 0.052, "wide": 0.023, "thick": 0.008, "lift": 0.014, "drop": 0.22, "wild": 0.5, "steps": 4, "loose": true}]},
 	"swept": {"cap": "swept", "far": ["swept", ""], "combs": [
 		{"rows": [[0.02, 62, 298, 15], [0.26, 52, 308, 15]], "go": Vector3(0.0, -0.35, 1.0), "long": 0.058, "wide": 0.030, "thick": 0.005, "lift": 0.004, "steps": 4, "low": true},
-		{"rows": [[0.04, -56, 56, 10], [0.28, -50, 50, 9], [0.55, -60, 60, 8], [0.80, -90, 90, 6]], "go": Vector3(0.12, 0.65, 0.8), "long": 0.105, "wide": 0.029, "thick": 0.009, "lift": 0.022, "wild": 0.16, "steps": 6}]},
+		{"rows": [[0.04, -56, 56, 10], [0.28, -50, 50, 9], [0.55, -60, 60, 8], [0.80, -90, 90, 6]], "go": Vector3(0.12, 0.65, 0.8), "long": 0.105, "wide": 0.031, "thick": 0.009, "lift": 0.024, "wild": 0.12, "steps": 6}]},
 	"slick": {"cap": "short", "far": ["short", ""], "combs": [
 		{"rows": [[0.0, 0, 360, 26], [0.24, 0, 360, 22], [0.50, 0, 360, 16], [0.78, 0, 360, 9]], "go": Vector3(0.0, 0.05, 1.0), "long": 0.088, "wide": 0.031, "thick": 0.004, "lift": 0.006, "wild": 0.06, "steps": 5, "low": true}]},
 	"curls": {"cap": "short", "far": ["curls", ""], "combs": [
-		{"rows": [[0.02, 58, 302, 16]], "go": Vector3(0.0, -1.0, 0.3), "long": 0.045, "wide": 0.019, "thick": 0.009, "lift": 0.006, "curl": 0.007, "every": 1.9, "wild": 0.6, "steps": 5, "low": true},
-		{"rows": [[0.08, -56, 56, 10], [0.26, 0, 360, 21], [0.48, 0, 360, 18], [0.70, 0, 360, 13], [0.90, 0, 360, 8]], "go": Vector3(0.3, 0.1, -0.5), "long": 0.068, "wide": 0.020, "thick": 0.011, "lift": 0.016, "out": 0.8, "curl": 0.011, "every": 1.7, "wild": 1.0, "steps": 6, "loose": true}]},
+		{"rows": [[0.02, 58, 302, 16]], "go": Vector3(0.0, -1.0, 0.3), "long": 0.040, "wide": 0.020, "thick": 0.009, "lift": 0.006, "curl": 0.006, "every": 1.9, "wild": 0.6, "steps": 5, "low": true},
+		{"rows": [[0.08, -56, 56, 10], [0.26, 0, 360, 21], [0.48, 0, 360, 18], [0.70, 0, 360, 13], [0.90, 0, 360, 8]], "go": Vector3(0.3, 0.1, -0.5), "long": 0.062, "wide": 0.024, "thick": 0.013, "lift": 0.024, "out": 0.45, "keeps": 0.8, "curl": 0.009, "every": 1.5, "wild": 1.0, "steps": 6, "loose": true}]},
 	"afro": {"cap": "afro", "far": ["afro", ""], "combs": [
-		{"rows": [[0.0, 40, 320, 18], [0.16, 0, 360, 24], [0.34, 0, 360, 24], [0.54, 0, 360, 19], [0.74, 0, 360, 13], [0.92, 0, 360, 8]], "go": Vector3(0.0, 0.2, 0.0), "long": 0.034, "wide": 0.024, "thick": 0.014, "base": 0.034, "lift": 0.034, "out": 1.6, "curl": 0.007, "every": 2.0, "wild": 1.2, "steps": 3, "loose": true}]},
+		{"rows": [[0.0, 40, 320, 18], [0.16, 0, 360, 24], [0.34, 0, 360, 24], [0.54, 0, 360, 19], [0.74, 0, 360, 13], [0.92, 0, 360, 8]], "go": Vector3(0.0, 0.2, 0.0), "long": 0.034, "wide": 0.024, "thick": 0.014, "base": 0.034, "lift": 0.046, "keeps": 0.5, "out": 1.2, "curl": 0.007, "every": 2.0, "wild": 1.2, "steps": 3, "loose": true}]},
 	"dreads": {"cap": "crop", "far": ["full", "bob"], "combs": [
-		{"rows": [[0.05, 55, 305, 15], [0.24, 0, 360, 17], [0.48, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, 0.1, 0.35), "long": 0.185, "wide": 0.0135, "thick": 0.011, "drop": 0.55, "lift": 0.012, "out": 0.35, "wild": 0.35, "steps": 7, "loose": true, "low": true, "blunt": true}]},
+		{"rows": [[0.05, 55, 305, 15], [0.24, 0, 360, 17], [0.48, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, 0.1, 0.35), "long": 0.185, "wide": 0.0135, "thick": 0.011, "drop": 0.80, "lift": 0.014, "out": 0.1, "wild": 0.25, "steps": 8, "loose": true, "low": true, "blunt": true}]},
 	"crest": {"cap": "crop", "far": ["crop", "crest"], "combs": [
-		{"rows": [[0.06, -9, 9, 4], [0.36, -10, 10, 4], [0.64, -14, 14, 4], [0.92, -40, 40, 4], [0.90, 160, 200, 4], [0.60, 170, 190, 4], [0.30, 172, 188, 4]], "go": Vector3(0.0, 0.8, 0.45), "long": 0.075, "wide": 0.030, "thick": 0.014, "lift": 0.0, "out": 1.6, "wild": 0.2, "steps": 4, "loose": true}]},
+		{"rows": [[0.06, -9, 9, 4], [0.36, -10, 10, 4], [0.64, -14, 14, 4], [0.92, -40, 40, 4], [0.90, 160, 200, 4], [0.60, 170, 190, 4], [0.30, 172, 188, 4]], "go": Vector3(0.0, 0.8, 0.45), "long": 0.075, "wide": 0.030, "thick": 0.014, "lift": 0.0, "keeps": 0.0, "out": 1.6, "wild": 0.2, "steps": 4, "loose": true}]},
 	"thin": {"cap": "", "far": ["", ""], "combs": [
 		{"rows": [[0.02, 66, 294, 20], [0.20, 74, 286, 19], [0.38, 96, 264, 13]], "go": Vector3(0.0, -0.8, 0.7), "long": 0.045, "wide": 0.028, "thick": 0.004, "lift": 0.003, "steps": 3, "low": true}]},
 	"knot": {"cap": "gathered", "far": ["gathered", "knot"], "combs": [DRAWN_UP,
 		{"rows": [[0, 0, 360, 9]], "from": Vector3(0.0, 1.796, 0.055), "round": 0.026, "long": 0.05, "wide": 0.024, "thick": 0.009, "steps": 4}]},
 	"bob": {"cap": "gathered", "far": ["gathered", "bob"], "combs": [
-		{"rows": [[0.10, 70, 290, 13], [0.42, 32, 328, 17], [0.70, 0, 360, 15], [0.93, 0, 360, 9]], "go": Vector3(1.0, -0.1, 0.1), "part": 0.022, "long": 0.215, "wide": 0.036, "thick": 0.008, "drop": 0.42, "lift": 0.013, "wild": 0.10, "steps": 7, "loose": true, "low": true}]},
+		{"rows": [[0.10, 70, 290, 13], [0.42, 32, 328, 17], [0.70, 0, 360, 15], [0.93, 0, 360, 9]], "go": Vector3(1.0, -0.1, 0.1), "part": 0.022, "long": 0.215, "wide": 0.036, "thick": 0.008, "drop": 0.60, "lift": 0.016, "wild": 0.10, "steps": 7, "loose": true, "low": true}]},
 	"pixie": {"cap": "gathered", "far": ["short", ""], "combs": [
 		{"rows": [[0.0, 58, 302, 17], [0.22, 50, 310, 16]], "go": Vector3(0.0, -1.0, 0.30), "long": 0.056, "wide": 0.028, "thick": 0.005, "lift": 0.004, "wild": 0.2, "steps": 4, "low": true},
 		{"rows": [[0.36, -60, 60, 10], [0.60, 0, 360, 13], [0.86, 0, 360, 8]], "go": Vector3(-0.9, -0.1, -0.55), "long": 0.088, "wide": 0.030, "thick": 0.008, "drop": 0.12, "lift": 0.012, "wild": 0.22, "steps": 5, "loose": true}]},
 	"long": {"cap": "gathered", "far": ["gathered", "long"], "combs": [
-		{"rows": [[0.06, 96, 264, 11], [0.32, 66, 294, 15], [0.62, 28, 332, 15]], "go": Vector3(0.8, -0.3, 0.75), "part": 0.018, "long": 0.42, "wide": 0.040, "thick": 0.008, "drop": 0.34, "lift": 0.011, "wild": 0.10, "steps": 9, "loose": true, "low": true},
+		{"rows": [[0.06, 96, 264, 11], [0.32, 66, 294, 15], [0.62, 28, 332, 15]], "go": Vector3(0.8, -0.3, 0.75), "part": 0.018, "long": 0.42, "wide": 0.040, "thick": 0.008, "drop": 0.50, "lift": 0.013, "wild": 0.10, "steps": 9, "loose": true, "low": true},
 		{"rows": [[0.42, -44, 44, 8], [0.88, 0, 360, 10]], "go": Vector3(1.0, 0.05, 0.75), "part": 0.018, "long": 0.36, "wide": 0.034, "thick": 0.007, "drop": 0.26, "lift": 0.014, "wild": 0.10, "steps": 9, "loose": true}]},
 	"bangs": {"cap": "gathered", "far": ["gathered", "long"], "combs": [
 		{"rows": [[0.06, 78, 282, 13], [0.34, 58, 302, 16], [0.70, 0, 360, 16], [0.93, 0, 360, 8]], "go": Vector3(0.9, -0.5, 0.35), "long": 0.36, "wide": 0.040, "thick": 0.008, "drop": 0.42, "lift": 0.012, "wild": 0.08, "steps": 8, "loose": true, "low": true},
@@ -174,9 +175,9 @@ const STYLES := {
 		{"rows": [[0.08, 78, 282, 12], [0.34, 52, 308, 15], [0.62, 26, 334, 13]], "go": Vector3(0.9, -0.1, 0.45), "part": -0.02, "long": 0.37, "wide": 0.036, "thick": 0.010, "drop": 0.36, "lift": 0.020, "curl": 0.011, "every": 1.15, "wild": 0.25, "steps": 10, "loose": true, "low": true},
 		{"rows": [[0.46, -40, 40, 7], [0.90, 0, 360, 9]], "go": Vector3(1.0, 0.3, 0.45), "part": -0.02, "long": 0.33, "wide": 0.034, "thick": 0.010, "drop": 0.30, "lift": 0.022, "curl": 0.010, "every": 1.15, "wild": 0.25, "steps": 9, "loose": true}]},
 	"ringlets": {"cap": "curls", "far": ["afro", "bob"], "combs": [
-		{"rows": [[0.05, 62, 298, 15], [0.26, 30, 330, 18], [0.50, 0, 360, 18], [0.72, 0, 360, 13], [0.92, 0, 360, 8]], "go": Vector3(1.0, 0.0, 0.1), "long": 0.205, "wide": 0.023, "thick": 0.014, "drop": 0.40, "lift": 0.026, "out": 0.5, "curl": 0.014, "every": 1.7, "wild": 0.7, "steps": 10, "loose": true, "low": true}]},
+		{"rows": [[0.05, 62, 298, 15], [0.26, 30, 330, 18], [0.50, 0, 360, 18], [0.72, 0, 360, 13], [0.92, 0, 360, 8]], "go": Vector3(1.0, 0.0, 0.1), "long": 0.205, "wide": 0.026, "thick": 0.014, "drop": 0.60, "lift": 0.030, "out": 0.2, "curl": 0.010, "every": 1.35, "wild": 0.5, "steps": 10, "loose": true, "low": true}]},
 	"braids": {"cap": "crop", "far": ["gathered", "long"], "combs": [
-		{"rows": [[0.05, 62, 298, 15], [0.26, 34, 326, 16], [0.50, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0125, "thick": 0.009, "drop": 0.40, "lift": 0.010, "wild": 0.12, "steps": 9, "loose": true, "low": true, "blunt": true}]},
+		{"rows": [[0.05, 62, 298, 15], [0.26, 34, 326, 16], [0.50, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 9, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "combs": [DRAWN,
 		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "wild": 0.30, "steps": 8, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "combs": [DRAWN]},
@@ -240,6 +241,23 @@ static func _clear_of(p: Vector3, lift: float) -> Vector3:
 	return p
 
 
+## Hair lies on the head: what has got further off it than `lift` comes back so much of the way.
+static func _down_to(p: Vector3, lift: float, much: float) -> Vector3:
+	var off := p - SKULL
+	var x := off.x / (HALF.x + lift)
+	var z := off.z / ((HALF.z if off.z < 0.0 else HALF_BACK) + lift)
+	var across := sqrt(x * x + z * z)
+	if off.y >= 0.0:
+		var far := pow(pow(across, 2.5) + pow(off.y / (HALF.y + lift), 2.5), 0.4)
+		return SKULL + off / lerpf(1.0, far, much) if far > 1.0 else p
+	if p.y > 1.52:
+		var slim := _narrows(p.y) + 0.04
+		if across > slim:
+			var by := lerpf(1.0, slim / across, much * 0.6)
+			return Vector3(off.x * by, off.y, off.z * by) + SKULL
+	return p
+
+
 static func _grown(out: RefCounted, comb: Dictionary, dice: RandomNumberGenerator, part_of_body: float) -> void:
 	var from: Variant = comb.get("from")
 	for row: Array in comb["rows"]:
@@ -260,7 +278,7 @@ static func _bundle(out: RefCounted, comb: Dictionary, from: Vector3, round_it: 
 	var wide: float = comb["round"]
 	var aside := Vector3(sin(round_it), cos(round_it), 0.0) * wide
 	if comb.has("go"):
-		_lock(out, comb, from + aside, dice, part_of_body, aside * 14.0)
+		_lock(out, comb, from + aside, dice, part_of_body, aside * 5.0)
 		return
 	# (Wound round a knot.)
 	var p := from + Vector3(sin(round_it), 0.0, cos(round_it)) * wide
@@ -305,7 +323,8 @@ static func _lock(out: RefCounted, comb: Dictionary, root: Vector3, dice: Random
 			p = (about as Vector3) + (p - (about as Vector3)).normalized() * (root - (about as Vector3)).length()
 		else:
 			var on := float(k + 1) / steps
-			p = _clear_of(p, lift * sin(PI * minf(on * 0.8 + 0.12, 1.0)))
+			var off := lift * sin(PI * minf(on * 0.8 + 0.12, 1.0))
+			p = _clear_of(_down_to(p, off, comb.get("keeps", 0.85)) if to == null else p, off)
 		way = (p - spine[k]).normalized()
 		if about != null:
 			way = (way + (((about as Vector3) - p).normalized()) * 0.4).normalized()

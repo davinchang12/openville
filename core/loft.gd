@@ -59,6 +59,9 @@ static func finer(rows: Array) -> Array:
 				mid.append(0)
 			else:
 				mid.append((9.0 * (float(b[k]) + float(c[k])) - float(a[k]) - float(d[k])) / 16.0)
+		# (How far up its outer edge is, and not how steep: a steep narrow row between two others
+		# would stand out like a horn.)
+		mid[LEAN] = 0.0 if mid[WIDE] <= 0.0 else (9.0 * (float(b[LEAN]) * float(b[WIDE]) + float(c[LEAN]) * float(c[WIDE])) - float(a[LEAN]) * float(a[WIDE]) - float(d[LEAN]) * float(d[WIDE])) / 16.0 / float(mid[WIDE])
 		out.append(mid)
 	return out
 

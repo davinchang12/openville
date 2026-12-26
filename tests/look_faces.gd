@@ -50,6 +50,7 @@ func _person(which: int, at: Vector3, turned := PI) -> Node3D:
 	_main.add_child(body)
 	body.global_position = at
 	body.rotation.y = turned
+	body.be_close(true)
 	return body
 
 
