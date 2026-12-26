@@ -11,6 +11,7 @@ extends RefCounted
 ##           angle to which round the head (degrees from the front, by the right), how many]
 ##   "go"    the way they are combed; x is away from the parting ("part": its x, m)
 ##   "to"    or a place they are all drawn to
+##   "base"  how far off the skin they begin (m; under it, and no root shows)
 ##   "from"  they all begin in one place, and spread
 ##   "long", "wide", "thick" (m), "drop" (how soon they fall), "lift" (how far off the head)
 ##   "close" how far aside they get at most (m): what is tied stays together
@@ -133,8 +134,8 @@ const FALLS := {
 }
 
 const SIDES := {"rows": [[0.02, 62, 298, 17], [0.24, 58, 302, 17]], "go": Vector3(0.0, -1.0, 0.35), "long": 0.040, "wide": 0.030, "thick": 0.004, "lift": 0.0015, "steps": 2, "low": true}
-const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "lift": 0.0075, "steps": 5, "low": true}
-const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "lift": 0.0075, "steps": 6}
+const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 5, "low": true}
+const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 6}
 const STYLES := {
 	"short": {"cap": "short", "far": ["short", ""], "combs": [SIDES,
 		{"rows": [[0.50, 40, 320, 13], [0.72, 0, 360, 12], [0.92, 0, 360, 7]], "go": Vector3(0.9, 0.0, -0.25), "part": -0.035, "long": 0.062, "wide": 0.032, "thick": 0.007, "lift": 0.010, "wild": 0.25, "steps": 4},
@@ -180,10 +181,11 @@ const STYLES := {
 	"braids": {"cap": "crop", "far": ["gathered", "long"], "combs": [
 		{"rows": [[0.05, 62, 298, 14], [0.26, 34, 326, 14], [0.50, 0, 360, 13], [0.72, 0, 360, 9], [0.92, 0, 360, 5]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "combs": [DRAWN,
-		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "close": 0.034, "wild": 0.14, "steps": 7, "loose": true, "low": true}]},
+		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "close": 0.045, "wild": 0.14, "steps": 7, "loose": true, "low": true},
+		{"rows": [[0.10, 46, 58, 2], [0.10, 302, 314, 2]], "go": Vector3(0.0, -1.0, -0.1), "long": 0.135, "wide": 0.011, "thick": 0.006, "lift": 0.014, "drop": 0.3, "wild": 0.2, "steps": 5, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "combs": [DRAWN]},
 	"plait": {"cap": "gathered", "far": ["gathered", "braid"], "combs": [
-		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "lift": 0.0075, "steps": 6, "low": true}]},
+		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "base": -0.005, "lift": 0.006, "steps": 6, "low": true}]},
 }
 
 
@@ -445,7 +447,7 @@ static func beard(part_of_body: float) -> RefCounted:
 	out.note = 1.0
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 77
-	for row: Array in [[1.590, 0.0655, 0.052, 56.0, 78.0, 3], [1.570, 0.063, 0.060, 30.0, 76.0, 6], [1.556, 0.060, 0.070, 0.0, 70.0, 7], [1.543, 0.053, 0.074, 0.0, 60.0, 6]]:
+	for row: Array in [[1.570, 0.063, 0.060, 30.0, 76.0, 6], [1.556, 0.060, 0.070, 0.0, 70.0, 7], [1.543, 0.053, 0.074, 0.0, 60.0, 6]]:
 		for side: float in [-1.0, 1.0]:
 			for i in int(row[5]):
 				var turn := deg_to_rad(lerpf(row[3], row[4], (i + 0.35) / float(row[5])))
