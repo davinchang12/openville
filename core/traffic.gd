@@ -30,6 +30,7 @@ const CYCLE := [["z", "green", 10.0], ["z", "yellow", 2.0], ["", "red", 1.0], ["
 
 const TrafficCar := preload("res://core/traffic_car.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const CityBlock := preload("res://core/city_block.gd")
 const Lanes := preload("res://core/lanes.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 
@@ -150,6 +151,7 @@ func _update_lamps() -> void:
 		if lit != _lit:
 			_lit = lit
 			Materials.built_material().set_shader_parameter("lit", lit)
+			Materials.show_signals(CityBlock.LAMPS[lit.find(1.0)], CityBlock.LAMPS[lit.find(1.0, 3) - 3])
 		return
 	for axis in ["x", "z"]:
 		var state := signal_for(axis)

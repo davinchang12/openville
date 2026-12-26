@@ -13,6 +13,7 @@ shader_type spatial;
 #include "res://core/rooms.gdshaderinc"
 #include "res://core/facade.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
+#include "res://core/mirrored.gdshaderinc"
 #include "res://core/wind.gdshaderinc"
 
 global uniform float city_night;
@@ -138,13 +139,23 @@ void fragment() {
 		vec2 at = flat_face ? place.xz : (by_x ? place.zy : place.xy);
 		float fine = texture(grain, at).r - 0.5;
 		// On walls the wide marks are drawn out downward, the way rain leaves them.
-		float wide = texture(grain, at * (flat_face ? vec2(0.06) : vec2(0.13, 0.03))).g - 0.5;
+		// (On the ground they are its hollows: the road's, and where a wet street shows the lamps.)
+		float wide = texture(grain, flat_face ? world.xz * STANDS_BY : at * vec2(0.13, 0.03)).g - 0.5;
 		color *= 1.0 + fine * 0.12 + wide * 0.2;
 		if (flat_face) {
 			// Paving and roofs shine a little in the rain, and dry in patches.
-			float wet = wet_at(clamp(wide * 1.6 + 0.5, 0.0, 1.0));
-			color *= 1.0 - wet * 0.25;
-			rough = mix(0.88, 0.35, wet * step(0.5, n.y));
+			float wet = wet_at(clamp(wide * 1.1 + fine * 0.5 + 0.5, 0.0, 1.0)) * step(0.5, n.y);
+			float puddle = stands_at(wide, -0.05) * step(0.5, n.y);
+			color *= 1.0 - wet * 0.4 - puddle * 0.15;
+			rough = mix(mix(0.88, 0.35, wet), 0.06, puddle);
+			gloss = mix(gloss, 0.9, puddle);
+#ifndef HIGH
+			if (wet > 0.01) {
+				vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
+				float flat_on = 1.0 - clamp(-toward.y, 0.0, 1.0);
+				shine = mirrored(reflect(toward, vec3(0.0, 1.0, 0.0)), 0.3) * (0.03 + 0.8 * flat_on * flat_on * flat_on * flat_on * flat_on) * mix(wet * 0.4, 0.85, puddle);
+			}
+#endif
 		} else {
 			// Splashed and brushed against near the ground.
 			float low_down = smoothstep(1.7 + wide * 2.4, -0.1, world.y);

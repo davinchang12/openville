@@ -14,6 +14,7 @@ extends Node3D
 const Wind := preload("res://core/wind.gd")
 const Swell := preload("res://core/swell.gd")
 const InTheAir := preload("res://core/in_the_air.gd")
+const NightLights := preload("res://core/night_lights.gd")
 
 const KINDS_FILE := "res://content/weather.json"
 const SLOT_HOURS := 3
@@ -31,6 +32,11 @@ const RAIN_GOES := 0.06
 const SOAKED_IN := 10.0
 ## From so much rain on, one gets wet in it.
 const RAINS := 0.15
+## From so wet on the ground mirrors what is on the screen, on the best devices.
+const MIRRORS_FROM := 0.25
+## Whoever is out in it is wet through in so many seconds, and dry again so long after.
+const SOAKS_IN := 25.0
+const DRIES_IN := 70.0
 ## Mist lies on the marshes about this hour, on calm mornings (its middle, and how long before
 ## and after): how thick, against fog, and how much more of it so near the ground (m over the sea).
 const MIST := Vector2(6.4, 2.4)
@@ -38,6 +44,14 @@ const MIST_THICK := 0.8
 const MIST_LOW := 0.25
 const MIST_HIGH := 2.0
 const LOOK_AROUND := 0.5
+## What a city throws up at the sky by night, on a clear one and how many times as much under cloud,
+## how far off it is all round you no more, and how far from it a third of it is left (m).
+const TOWN_LIGHT := Vector3(0.05, 0.031, 0.031)
+const TOWN_ON_CLOUD := 0.65
+const TOWN_ROUND := 350.0
+const TOWN_SEEN := 900.0
+## In a city as much of the light that is everywhere at night is gone: it has lamps.
+const TOWN_DARKER := 0.15
 ## A great storm (`great` in the climate) floods the low streets in its first hours, and the
 ## water runs off in so many after it. What it broke off the trees lies there until the next day.
 const FLOODS_IN := 5.0
@@ -75,6 +89,8 @@ var _front_goes := 0.0  # so much of the sky a second
 var _base_fog := 0.0
 var _marshy := 0.0  # how much of a marsh it is round the camera
 var _look_around := 0.0
+var _town := Vector4(0.0, 1.0, 1.0, 1.0)  # which way the city is (x, z), how much it is all round, and how strong its light is here
+var _town_in := 0.0
 var _since := 0.0  # s that the light has not been made anew for
 var _air: MeshInstance3D
 var _told := Vector4.ZERO
@@ -83,6 +99,8 @@ var _thunder_in := INF
 var _debris := 0.0
 var _flood_told := -1.0
 var _shut := -0.01
+var _soaks := 0.0  # how wet those are who are out in it
+var _soaks_told := 0.0
 var _drawn := {}  # which three hours -> its kind
 var _greats := {}  # which stretch of days -> its great storm, or {}
 var _rng := RandomNumberGenerator.new()
@@ -99,6 +117,8 @@ func setup(p_day_night: Node, region: Dictionary) -> void:
 	day_night.environment.fog_height = float(region.get("world", {}).get("sea_level", -1.0)) + MIST_HIGH
 	_air = InTheAir.new()
 	add_child(_air)
+	_air.night_lights = NightLights.new()
+	add_child(_air.night_lights)
 	settle()
 
 
@@ -131,6 +151,8 @@ func settle() -> void:
 		wet = 0.0
 	_shut = 1.01 if shuts() else -0.01  # (told in the next frame)
 	flood = _flooding()
+	_town_in = 0.0
+	_soaks = float(_rain >= RAINS)
 	_debris = _broken_off()
 	Swell.strength = Swell.raised_by(_breeze)
 	_blow(0.0)
@@ -396,6 +418,40 @@ func _mist(delta: float) -> float:
 	return (1.0 - off * off) * smoothstep(0.6, 0.35, Wind.hard()) * (1.0 - _rain) * _marshy
 
 
+## What the city throws up at the sky and into the haze, and how much darker it is between its lamps.
+func _light_of_the_town(delta: float, sky: Node3D, env: Environment) -> void:
+	if Materials.night < 0.01:
+		sky.town_light = Vector3.ZERO
+		return
+	_look_for_town(delta)
+	var strong := Materials.night * _town.w * (1.0 - 0.35 * Materials.late)
+	var thrown := TOWN_LIGHT * strong * (1.0 + _cloud * TOWN_ON_CLOUD)
+	sky.town_light = thrown
+	sky.town_way = Vector2(_town.x, _town.y)
+	sky.town_round = _town.z
+	env.ambient_light_energy *= 1.0 - TOWN_DARKER * strong * _town.z
+	var haze := env.fog_light_color.srgb_to_linear()
+	thrown *= 0.3 * _town.z
+	env.fog_light_color = Color(haze.r + thrown.x, haze.g + thrown.y, haze.b + thrown.z).linear_to_srgb()
+
+
+## Where the city is from the camera, now and then.
+func _look_for_town(delta: float) -> void:
+	_town_in -= delta
+	if _town_in > 0.0:
+		return
+	_town_in = LOOK_AROUND
+	var world := get_tree().get_first_node_in_group("world_root")
+	var gen: RefCounted = world.world_gen if world else null
+	var camera := get_viewport().get_camera_3d()
+	if gen == null or camera == null:
+		return
+	var at := Vector2(camera.global_position.x, camera.global_position.z)
+	var gap: float = maxf(gen.city_gap(at.x, at.y), 0.0)
+	var way: Vector2 = ((gen.city_rect as Rect2).get_center() - at).normalized()
+	_town = Vector4(way.x, way.y, 1.0 - smoothstep(0.0, TOWN_ROUND, gap), exp(-gap / TOWN_SEEN))
+
+
 func _is_marsh() -> float:
 	var world := get_tree().get_first_node_in_group("world_root")
 	var gen: RefCounted = world.world_gen if world else null
@@ -436,14 +492,20 @@ func _apply(delta: float) -> void:
 	var mist := _mist(delta) * MIST_THICK
 	var fog := maxf(_fog, mist)
 	sky.haze = maxf(maxf(fog, _rain * 0.6), _heat * 0.3)
-	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * 0.7)
+	# (By night there is little to take away: more, and a road in the rain is a black hole.)
+	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * lerpf(0.7, 0.3, Materials.night))
 	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, fog))
+	_light_of_the_town(delta, sky, env)
 	env.background_color = sky.horizon
 	env.fog_density = _base_fog + fog * fog * 0.012
 	mist *= MIST_LOW
 	if absf(mist - env.fog_height_density) > 0.002 or (mist == 0.0 and env.fog_height_density != 0.0):
 		env.fog_height_density = mist
 	Materials.set_wet(wet)
+	# (Where there is time for soft corners there is for what stands about to be seen in a wet street.)
+	var mirrors := env.ssao_enabled and wet > MIRRORS_FROM and not under_water
+	if env.ssr_enabled != mirrors:
+		env.ssr_enabled = mirrors
 	Materials.gloom = maxf(smoothstep(0.1, 0.4, _rain), smoothstep(0.5, 0.9, _fog))
 	var air := Vector4(_rain, _heat * _sunny() * (1.0 - wet), _cloud, Materials.gloom)
 	if not air.is_equal_approx(_told):
@@ -456,6 +518,11 @@ func _apply(delta: float) -> void:
 	if absf(flood - _flood_told) > 0.003 or (flood == 0.0) != (_flood_told == 0.0):
 		_flood_told = flood
 		RenderingServer.global_shader_parameter_set("city_flood", flood)
+	_soaks = move_toward(_soaks, float(_rain >= RAINS), delta / (SOAKS_IN if _rain >= RAINS else DRIES_IN))
+	var soaks := 0.0 if _air.in_a_room() else _soaks
+	if absf(soaks - _soaks_told) > 0.01 or (soaks == 0.0) != (_soaks_told == 0.0):
+		_soaks_told = soaks
+		RenderingServer.global_shader_parameter_set("city_soaks", soaks)
 	_air.branches = _debris
 	var flashed := _flash > 0.0
 	_lightning(delta, sun, sky, env)

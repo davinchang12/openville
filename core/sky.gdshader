@@ -19,6 +19,9 @@ uniform float front = 0.0;  // a bank of cloud on its way over: 0 not yet to be 
 uniform float front_cover = 0.0;
 uniform vec2 front_from = vec2(1.0, 0.0);  // where on the horizon it comes up
 uniform float haze = 0.0;
+uniform vec3 town_light = vec3(0.0);  // what a city throws up at night, as light
+uniform vec2 town_way = vec2(0.0, 1.0);  // which way it is, and how much of it is all round
+uniform float town_round = 0.0;
 uniform float flash = 0.0;
 uniform float bolt = 0.0;  // which way the lightning is (radians)
 uniform float gain = 1.0;  // how much brighter than its colors the sky is
@@ -49,6 +52,10 @@ void fragment() {
 	float warm = pow(near_sun, 5.0) * exp(-up * 3.2) * 0.75 + pow(near_sun, 90.0) * 0.4;
 	sky = mix(sky, round_sun, clamp(warm, 0.0, 1.0));
 
+	// Over a city the night is not black: warm low down, and all of the cloud over it from under.
+	vec3 town = town_light * mix(pow(max(dot(d.xz, town_way), 0.0), 6.0), 1.0, town_round);
+	sky += town * exp(-up * mix(9.0, 4.0, town_round));
+
 	float hidden = 0.0;
 	vec3 cloud = vec3(0.0);
 	if (d.y > 0.015) {
@@ -75,6 +82,7 @@ void fragment() {
 		// (Not yet over you, it is as dark as the sky will be under it.)
 		cloud = mix(cloud, vec3(dot(cloud, vec3(0.3, 0.5, 0.2))) * vec3(0.34, 0.4, 0.47), bank) * (1.0 - shelf * 0.55);
 		cloud += round_sun * pow(near_sun, 10.0) * (1.0 - hidden) * 0.8;
+		cloud += town * (0.35 + 0.9 * thick) * exp(-up * mix(9.0, 0.9, town_round));
 		cloud = mix(low_sky, cloud, smoothstep(0.0, mix(mix(0.3, 0.08, under * front_cover), 0.016, bank), d.y));
 	}
 	if (stars > 0.01) {
