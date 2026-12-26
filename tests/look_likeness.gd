@@ -1,0 +1,196 @@
+extends RefCounted
+## How like people they are (tests/look.gd): heads from four sides, the two leads first, rows from
+## head to foot in both of their bodies, the same few from 2 to 30 m away, a pavement by day and
+## by night, and two who speak. (Drawn on an older core/ too, to lay the two side by side.)
+
+const Humanoid := preload("res://core/humanoid.gd")
+
+const WIDE := Vector2i(1600, 560)
+## [shirt, pants, skin, in a headscarf, how a file would have them].
+const PEOPLE := [
+	["blue", "denim", "skin_tan", false, {"woman": false, "weight": -0.2, "broad": 0.3, "age": 0.3, "head": "short", "top": "shirt", "legs": "trousers", "beard": 0.25, "hat": "", "glasses": "", "face": 1, "hair_color": "#241a14"}],
+	["wall_mint", "wall_sand", "skin_light", false, {"woman": true, "weight": -0.4, "broad": -0.2, "age": 0.25, "head": "long", "top": "fitted", "legs": "slim", "hat": "", "glasses": "", "face": 1, "hair_color": "#5a3a22"}],
+	["yellow", "dark", "skin_dark", false, {"woman": false, "weight": 0.5, "broad": 0.8, "age": 0.45, "head": "crop", "top": "polo", "legs": "trousers", "beard": 0.6, "hat": "", "glasses": "", "face": 2, "hair_color": "#15110f"}],
+	["wall_pink", "white", "skin_medium", false, {"woman": true, "weight": 0.6, "broad": 0.2, "age": 0.6, "head": "bun", "top": "blouse", "legs": "wide", "hat": "", "glasses": "square", "face": 4, "hair_color": "#241a14"}],
+	["wall_grey", "navy", "skin_light", false, {"woman": false, "weight": 0.7, "broad": 0.0, "age": 0.95, "head": "slick", "top": "sweater", "legs": "trousers", "beard": 0.0, "hat": "", "glasses": "", "face": 3, "hair_color": "#a9a49c"}],
+	["mustard", "denim", "skin_medium", true, {"woman": true, "weight": 0.0, "broad": 0.0, "age": 0.35, "top": "tunic", "legs": "long_skirt", "glasses": "", "face": 0}],
+	["green", "denim", "skin", false, {"woman": false, "weight": -0.7, "broad": -0.5, "age": 0.1, "head": "curls", "top": "boxy", "legs": "shorts", "beard": 0.0, "hat": "", "glasses": "round", "face": 5, "hair_color": "#6b3a1f"}],
+	["brick", "dark", "skin_dark", false, {"woman": true, "weight": 0.1, "broad": 0.1, "age": 0.4, "head": "tail", "top": "denim_jacket", "legs": "slim", "hat": "", "glasses": "", "face": 2, "hair_color": "#15110f"}],
+]
+## Those of the second row: what is worn on the head, more hair, more clothes.
+const MORE := [
+	["red", "denim", "skin_light", false, {"woman": false, "weight": 0.9, "broad": 0.5, "age": 0.5, "head": "short", "top": "tee", "legs": "cargo", "beard": 0.95, "hat": "beanie", "glasses": "", "face": 4, "hair_color": "#8a6238", "cloth": "mustard"}],
+	["wall_sky", "navy", "skin_tan", false, {"woman": true, "weight": 0.2, "broad": 0.0, "age": 0.3, "head": "bob", "top": "dress", "legs": "skirt", "hat": "", "glasses": "", "face": 3, "hair_color": "#1a1410"}],
+	["dark", "dark", "skin_medium", false, {"woman": false, "weight": 0.1, "broad": 0.6, "age": 0.4, "head": "swept", "top": "blazer", "under": "white", "legs": "trousers", "beard": 0.12, "hat": "", "glasses": "", "face": 0, "hair_color": "#241a14"}],
+	["orange", "olive", "skin_dark", false, {"woman": false, "weight": -0.3, "broad": 0.4, "age": 0.3, "head": "dreads", "top": "work_vest", "legs": "cargo", "beard": 0.6, "hat": "", "glasses": "", "face": 4, "hair_color": "#15110f"}],
+	["white", "denim", "skin", false, {"woman": true, "weight": -0.2, "broad": 0.0, "age": 0.95, "head": "pixie", "top": "sweater", "legs": "trousers", "hat": "", "glasses": "round", "face": 1, "hair_color": "#b9b5ae"}],
+	["wall_sand", "dark", "skin_tan", false, {"woman": false, "weight": 0.3, "broad": 0.0, "age": 0.8, "head": "thin", "top": "plaid", "legs": "wide", "beard": 0.25, "hat": "", "glasses": "", "face": 1, "hair_color": "#77736e"}],
+	["teal_dark", "denim", "skin_medium", false, {"woman": true, "weight": 0.3, "broad": 0.2, "age": 0.2, "head": "waves", "top": "hoodie", "legs": "leggings", "hat": "", "glasses": "", "face": 0, "hair_color": "#3a2619"}],
+	["navy", "dark", "skin_tan", false, {"woman": false, "weight": 0.2, "broad": 0.6, "age": 0.4, "head": "crop", "top": "jacket", "under": "white", "legs": "slim", "beard": 0.25, "hat": "ball_cap", "cloth": "red", "glasses": "", "face": 2, "hair_color": "#1a1410"}],
+]
+
+var _look: Node
+var _main: Node
+var _middle: Vector3
+
+
+func run(look: Node) -> void:
+	_look = look
+	_main = look._main
+	if look._only != "" and not look._only.begins_with("like"):
+		return
+	_middle = look.STUDIO + Vector3(-60, 60, -330)
+	var floor_mesh := MeshInstance3D.new()
+	var slab := BoxMesh.new()
+	slab.size = Vector3(90, 0.2, 90)
+	floor_mesh.mesh = slab
+	floor_mesh.material_override = Content.material("sidewalk", "concrete")
+	_main.add_child(floor_mesh)
+	floor_mesh.global_position = _middle - Vector3(0, 0.1, 0)
+	_main.day_night.set_time(10.0)
+	var up_close: Node = _main.systems["up_close"]
+	up_close.set_process(false)  # (who has the fine body is said here)
+	var size: Vector2i = look.get_tree().root.size
+	look.get_tree().root.size = WIDE
+	await _leads()
+	await _heads("like_faces", PEOPLE)
+	await _heads("like_more", MORE)
+	await _rows("like_rows", PEOPLE)
+	await _rows("like_dress", MORE)
+	await _away()
+	look.get_tree().root.size = size
+	await _talk()
+	floor_mesh.queue_free()
+	await _pavement()
+	up_close.set_process(true)
+	_main.day_night.set_time(16.0)
+
+
+func _person(how: Array, at: Vector3, turned: float, close: bool) -> Node3D:
+	var body := Humanoid.new()
+	body.configure(how[0], how[1], how[2], how[3])
+	body.build = how[4]
+	_main.add_child(body)
+	body.global_position = at
+	body.rotation.y = turned
+	for step in 40:
+		body.animate(0.0, 1.0 / 60.0)
+	body.be_close(close)
+	return body
+
+
+func _clear(made: Array[Node3D]) -> void:
+	for body in made:
+		body.free()
+	made.clear()
+
+
+## From in front, aslant, from the side and from behind.
+func _leads() -> void:
+	var leads: Node = _main.systems["leads"]
+	var was: String = GameState.who
+	for id: String in ["bayport.jun", "bayport.dita"]:
+		leads.be("bayport.dita" if id == "bayport.jun" else "bayport.jun")
+		var made: Array[Node3D] = []
+		for i in 4:
+			var lead: Node3D = leads.body_for(id)
+			lead.process_mode = Node.PROCESS_MODE_DISABLED
+			_main.add_child(lead)
+			lead.global_position = _middle + Vector3((i - 1.5) * 0.56, 0, 0)
+			lead.rotation.y = PI + [0.0, 0.75, PI * 0.5, PI - 0.4][i]
+			lead._body.settle()
+			lead._body.be_close(true)
+			made.append(lead)
+		var name_ := id.get_slice(".", 1)
+		var up := 1.60 if name_ == "jun" else 1.56
+		await _look._shot("like_%s" % name_, _middle + Vector3(0, up, 2.6), _middle + Vector3(0, up - 0.02, 0), 16.5)
+		await _look._shot("like_%s_whole" % name_, _middle + Vector3(0, 1.3, 5.6), _middle + Vector3(0, 0.90, 0), 20)
+		_clear(made)
+	leads.be(was)
+
+
+func _heads(name_: String, whose: Array) -> void:
+	for half in 2:
+		var made: Array[Node3D] = []
+		for i in 4:
+			made.append(_person(whose[half * 4 + i], _middle + Vector3((i - 1.5) * 0.58, 0, 0), PI + [0.35, -0.35, 0.5, 0.0][i], true))
+		await _look._shot("%s_%d" % [name_, half + 1], _middle + Vector3(0, 1.58, 2.7), _middle + Vector3(0, 1.55, 0), 16.5)
+		for i in 4:
+			made[i].rotation.y = PI * 0.5 if i % 2 == 0 else 0.5
+		await _look._shot("%s_%d_side" % [name_, half + 1], _middle + Vector3(0, 1.58, 2.7), _middle + Vector3(0, 1.55, 0), 16.5)
+		_clear(made)
+
+
+## All of them, close by and as they are drawn from afar (seen from as near).
+func _rows(name_: String, whose: Array) -> void:
+	for close: bool in [true, false]:
+		var made: Array[Node3D] = []
+		for i in 8:
+			made.append(_person(whose[i], _middle + Vector3((i - 3.5) * 0.74, 0, 0), PI + [0.3, -0.2, 0.0, 0.4][i % 4], close))
+		var what := name_ + ("" if close else "_far")
+		await _look._shot(what, _middle + Vector3(0, 1.25, 6.4), _middle + Vector3(0, 0.90, 0), 18)
+		if close:
+			for i in 8:
+				made[i].rotation.y = PI * 0.5 if i % 2 == 0 else 0.4
+			await _look._shot(what + "_behind", _middle + Vector3(0, 1.25, 6.4), _middle + Vector3(0, 0.90, 0), 18)
+		else:
+			await _look._shot(what + "_heads", _middle + Vector3(-1.1, 1.58, 3.4), _middle + Vector3(-1.1, 1.52, 0), 14)
+		_clear(made)
+
+
+## 2, 4, 8, 15 and 30 m from the camera, each in the body they have from there in play.
+func _away() -> void:
+	var eye := _middle + Vector3(0, 1.6, 30.0)
+	for set_ in 2:
+		var made: Array[Node3D] = []
+		for i in 5:
+			var far: float = [2.0, 4.0, 8.0, 15.0, 30.0][i]
+			var aside := deg_to_rad([-30.0, -15.0, 0.0, 8.0, 14.0][i])
+			made.append(_person(PEOPLE[[0, 3][set_]], eye + Vector3(sin(aside) * far, -1.6, -cos(aside) * far), PI - aside, false))
+		_look._camera.fov = 45
+		_look._camera.global_position = eye
+		_look._camera.look_at(eye + Vector3(0, -0.12, -1))
+		_look._camera.make_current()
+		_main.systems["up_close"].settle()
+		await _look._shot("like_away_%d" % (set_ + 1), eye, eye + Vector3(0, -0.12, -1), 45)
+		_clear(made)
+
+
+## Two who speak to each other, as a scene has them.
+func _talk() -> void:
+	for set_ in 2:
+		var made: Array[Node3D] = [
+			_person(PEOPLE[[0, 2][set_]], _middle + Vector3(-0.55, 0, 0), PI - 1.0, true),
+			_person(PEOPLE[[1, 3][set_]], _middle + Vector3(0.55, 0, 0), PI + 1.0, true)]
+		made[0].speak(60.0, made[1])
+		made[1].watch(made[0], 60.0)
+		made[1].show_mood("pleased")
+		for body in made:
+			for step in 40:
+				body._process(1.0 / 60.0)
+		await _look._shot("like_talk_%d" % (set_ + 1), _middle + Vector3(0.0, 1.62, 1.9), _middle + Vector3(0, 1.45, 0), 42)
+		_clear(made)
+
+
+func _pavement() -> void:
+	_main.day_night.set_time(14.0)
+	var at := Vector3(59.65, 0.15, 82.0)
+	await _look._go(at + Vector3(12, 0, 10))
+	var made: Array[Node3D] = []
+	for i in 16:
+		var walks := i % 4 != 2
+		var body := _person((PEOPLE + MORE)[i], at + Vector3([-0.9, 0.5, 1.3, -0.1][i % 4], 0, i * 1.1 - 8.4), [0.0, PI, PI * 0.5 + i, PI][i % 4], false)
+		for step in 50 + i * 13:
+			body.animate([1.4, 1.2, 0.0, 1.3][i % 4] if walks else 0.0, 1.0 / 60.0)
+		made.append(body)
+	await _look._wait(30)
+	var from := at + Vector3(-2.2, 1.75, -12.0)
+	for hour: float in [14.0, 20.5]:
+		_main.day_night.set_time(hour)
+		_look._camera.fov = 50
+		_look._camera.global_position = from
+		_look._camera.look_at(at + Vector3(0.2, 1.05, 0))
+		_look._camera.make_current()
+		_main.systems["up_close"].settle()
+		await _look._shot("like_crowd_" + ("day" if hour < 18.0 else "night"), from, at + Vector3(0.2, 1.05, 0), 50)
+	_clear(made)

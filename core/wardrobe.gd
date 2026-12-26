@@ -132,7 +132,9 @@ static func of(who: Node3D) -> Dictionary:
 	top = out["top"]
 	var beard: float = 0.0 if woman else build.get("beard", [0.0, 0.0, 0.25, 0.95, 0.12, 0.0, 0.7][who._own(12, 7)])
 	out["beard"] = beard
-	out["clipped"] = 0.0 if head in LONG or head in ["hijab", "shaved", "thin", "afro"] else 0.45 if woman and not uniform else 1.0
+	# (How far the hair over his temples has gone back.)
+	out["temples"] = 0.0 if woman else clampf((age - 0.25) * 1.1, 0.0, 0.75) * who._own(33, 5) / 4.0
+	out["clipped"] = 0.0 if head in LONG or head in ["hijab", "afro"] else 0.75 if head == "thin" else 0.3 if head == "shaved" else 0.45 if woman and not uniform else 1.0
 	out["style"] = Body.TOPS[top]["style"]
 
 	var shirt := Content.color(who.shirt)

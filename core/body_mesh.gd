@@ -43,7 +43,7 @@ const KNUCKLES := Vector3(0.1965, 0.802, -0.014)
 const FINGER_BEND := Vector3(0.1915, 0.760, -0.016)
 
 ## The parts of the body the shader tells apart.
-enum { SKIN, FACE, TOP, BOTTOM, HAIR, SHOE, SOLE, CLOTH, DARK, FRAME }
+enum { SKIN, FACE, TOP, BOTTOM, HAIR, SHOE, SOLE, CLOTH, DARK, FRAME, SCALP, SLEEVE }
 
 ## How long an edge may go missing (m) before the engine draws the second and the third set of
 ## triangles instead of the first. On a screen 1280 wide with the game's camera that is about
@@ -94,6 +94,8 @@ const TRUNKS := {
 		[1.4985, 0, 0.010, 0.0585, 0.0500, 0.0605, 1.12, 0, 0.38]],
 }
 const ARMHOLE := 4
+## What is worn below -> how deep it folds, against a pair of jeans.
+const FOLDS_BELOW := {"slim": 0.8, "leggings": 0.3, "wide": 1.25, "cargo": 1.2, "shorts": 0.8}
 const SQUARE := 0.86
 ## Where "ease" is measured: the hem, the waist, the chest, the armpits, the shoulders.
 const EASED_AT := [0.902, 1.095, 1.318, 1.385, 1.452]
@@ -321,6 +323,14 @@ static func hangs(legs: String) -> bool:
 	return SKIRTS.has(legs)
 
 
+## How deep a top folds: the more the further it stands off the body, and a thick one less.
+static func folds(top: String) -> float:
+	var how: Dictionary = TOPS[top]
+	if how["style"] == 13:
+		return 0.0
+	return clampf(0.45 + float(how["ease"][1]) * 28.0, 0.4, 1.25) * (0.75 if how["sleeves"] == "thick" else 1.0)
+
+
 # --- Put together ------------------------------------------------------------------------------
 
 ## The mesh of someone dressed like this, as they are from a few steps away on, built the first
@@ -436,9 +446,9 @@ static func _make(one: Array) -> RefCounted:
 		"_ears":
 			return Head.ears(one[1], SKIN)
 		"_locks":
-			return Hair.piece(one[1], one[2], one[3], HAIR)
+			return Hair.piece(one[1], one[2], one[3], HAIR, SCALP)
 		"_hair":
-			return Hair.afar(one[1], one[2], HAIR)
+			return Hair.afar(one[1], one[2], HAIR, SCALP)
 		"_hat":
 			return Head.hat(one[1], one[2], CLOTH, DARK)
 		"_beard":
@@ -857,13 +867,14 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 			ring.push_front(ring.pop_back())
 		for one in ring:
 			rim.append(first + (low + one.y) * around + posmod(at + one.x, around))
-		if how["sleeves"] == "none":
-			# (Skin on the shoulder too: from here on nothing of the shirt's.)
-			for k in rim.size():
-				var n := rim[k]
-				rim[k] = out.point(out.points[n], SKIN, 1.0, [out.bones.slice(n * 4, n * 4 + 4), out.weights.slice(n * 4, n * 4 + 4)])
+		# (A sleeve is painted as one, and where there is none it is skin on the shoulder too: from here
+		# on nothing of the trunk's.)
+		var part := SKIN if how["sleeves"] == "none" else SLEEVE
+		for k in rim.size():
+			var n := rim[k]
+			rim[k] = out.point(out.points[n], part, 1.0, [out.bones.slice(n * 4, n * 4 + 4), out.weights.slice(n * 4, n * 4 + 4)])
 		var many := 8 * fine
-		var began := out.tube(worn, many, SKIN if how["sleeves"] == "none" else TOP, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0, "low": "hollow"})
+		var began := out.tube(worn, many, part, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0, "low": "hollow"})
 		var last := began + (worn.size() - 1) * many
 		for k in many:
 			var n := (k + 1) % many
