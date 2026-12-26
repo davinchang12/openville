@@ -8,6 +8,10 @@ extends Node
 ## (core/race_gate.gd), the laps, and your place. The others drive or run it themselves
 ## (core/racer.gd, core/race_boat.gd, core/race_runner.gd). The police mind a race through their streets.
 ##
+## A race through the air (core/race_pilot.gd) has rings for gates (core/race_ring.gd) and begins in
+## the air: everyone is held in formation until the start. Nobody flies back for a ring: each one
+## missed is some seconds to wait at the end, for you and for them.
+##
 ## What is kept: your best time and your best place on each course, and how often you won.
 
 const Course := preload("res://core/race_course.gd")
@@ -15,6 +19,10 @@ const Racer := preload("res://core/racer.gd")
 const RaceBoat := preload("res://core/race_boat.gd")
 const Runner := preload("res://core/race_runner.gd")
 const Gate := preload("res://core/race_gate.gd")
+const RacePlane := preload("res://core/race_plane.gd")
+const RaceHelicopter := preload("res://core/race_helicopter.gd")
+const Pilot := preload("res://core/race_pilot.gd")
+const Ring := preload("res://core/race_ring.gd")
 const Board := preload("res://core/score_board.gd")
 const Places := preload("res://core/places.gd")
 const MissionMarker := preload("res://core/mission_marker.gd")
@@ -39,15 +47,18 @@ const LOOK_EVERY := 0.4
 const ROW := 9.0
 const GRID := 27.0
 const AFOOT_ROW := 2.0
+## In the air: rows so far apart, and so far to either side.
+const FORMATION := {"plane": Vector2(28.0, 13.0), "helicopter": Vector2(20.0, 10.0)}
 ## How far to the side of a gate you may be and still have gone through it (m), and how far
 ## out its flags stand.
 const REACH := {"car": 13.0, "motorbike": 13.0, "bicycle": 9.0, "boat": 16.0, "foot": 7.0, "swim": 8.0}
-const FLAGS := {"car": 7.2, "motorbike": 7.2, "bicycle": 5.0, "boat": 9.0, "foot": 3.2, "swim": 4.5}
+const FLAGS := {"car": 7.2, "motorbike": 7.2, "bicycle": 5.0, "boat": 9.0, "foot": 3.2, "swim": 4.5, "plane": 14.0, "helicopter": 10.0}
 ## Something to drink at the gate, where you go by your own strength (energy).
 const DRINKS := {"foot": 26.0, "bicycle": 24.0, "swim": 13.0}
 ## Off the line by more than this (m), or not in what the leg is done in, for this long (s),
 ## and it goes on without you.
 const ASTRAY := 70.0
+const ASTRAY_ALOFT := 280.0
 const ASTRAY_FOR := 20.0
 ## Once the last of the others is home you have this long (s).
 const TOO_LATE := 60.0
@@ -81,6 +92,7 @@ var _starts := {}  # race id -> Transform3D
 var _courses := {}  # race id -> the line of it, once it has been laid
 var _marker: Node3D
 var _gates: Array[Node3D] = []
+var _rings: Array[Node3D] = []
 var _board: Control
 var _look := 0.0
 var _waited := 0.0
@@ -97,6 +109,9 @@ var _waved := []  # cars that go through the red for it
 var _place := 0
 var _after := 0.0
 var _went_wrong := ""
+var _holds: RefCounted  # who flies your craft until the start (core/race_pilot.gd)
+var _was := Vector3.ZERO
+var _owed := 0.0  # for the rings you missed (s)
 ## A mission has you run this one (core/mission_steps.gd): it says what comes of it.
 var _hosted := false
 
@@ -109,6 +124,8 @@ func setup(p_world: Node) -> void:
 	for k in 2:
 		_gates.append(Gate.new())
 		add_child(_gates[k])
+		_rings.append(Ring.new())
+		add_child(_rings[k])
 	_board = Board.of(world)
 	world.player.movers.append(self)
 	GameState.taken_out.connect(func(_how: String) -> void:
@@ -177,7 +194,7 @@ func signs() -> Array[Dictionary]:
 
 ## The next gate, for the maps (Vector3.INF: none).
 func goal() -> Vector3:
-	return course.at(_gate_at(passed)) if state == COUNTING or state == RACING else Vector3.INF
+	return course.at(_gate_at(passed)) if (state == COUNTING or state == RACING) and not _through_all() else Vector3.INF
 
 
 ## The course from here to the next gate but one, for the way on the maps.
@@ -218,7 +235,7 @@ func _process(delta: float) -> void:
 	if not _lent.is_empty() or not rivals.is_empty():
 		_sweep()
 	var near := _nearest_start()
-	var there: bool = near != "" and world.systems["missions"].run == null
+	var there: bool = near != "" and world.systems["missions"].run == null and not _in_a_lesson()
 	_marker.show_at(start_of(near).origin if there else Vector3.INF, _ring(near) if there else 1.0)
 	if not there or not _in_ring(near):
 		_asked = ""
@@ -231,6 +248,12 @@ func _process(delta: float) -> void:
 	_waited = _waited + LOOK_EVERY if still else 0.0
 	if _waited >= WAITS and _asked != near and not world.systems["missions"].card.asking() and world.wanted.stars == 0:
 		_ask(near)
+
+
+## (The rings of the flying school hang over the same field.)
+func _in_a_lesson() -> bool:
+	var school: Node = world.systems.get("flight_school")
+	return school != null and not school.lesson.is_empty()
 
 
 func _nearest_start() -> String:
@@ -284,7 +307,7 @@ static func kind_of(vehicle: Node3D) -> String:
 	if vehicle == null:
 		return "foot"
 	if vehicle.def.get("air", false):
-		return "air"
+		return "plane" if vehicle.def.has("plane") else "helicopter"
 	if vehicle.water:
 		return "boat"
 	var wheels: Dictionary = vehicle.def.get("two_wheels", {})
@@ -304,7 +327,8 @@ func begin(id: String, hosted := false) -> bool:
 		GameState.notify(Content.t("game_no_money"))
 		return false
 	world.systems["missions"].card.blink()
-	var own := _yours_will_do(race)
+	# (What they lent you last time goes back, even with you in it.)
+	var own := _yours_will_do(race) and not world.player.vehicle in _lent
 	_clear()
 	_hosted = hosted
 	def = race
@@ -315,6 +339,7 @@ func begin(id: String, hosted := false) -> bool:
 	_astray = 0.0
 	_late = 0.0
 	_place = 0
+	_owed = 0.0
 	_went_wrong = ""
 	var spots: int = race["rivals"].size() + 1
 	_make_room()
@@ -322,6 +347,8 @@ func begin(id: String, hosted := false) -> bool:
 	for k in spots - 1:
 		_bring(race["rivals"][k], k, _slot(k, spots))
 	along = _slot(spots - 1, spots).x
+	if _aloft():
+		_know_each_other()
 	state = COUNTING
 	_count = 3.99
 	_marker.show_at(Vector3.INF, 1.0)
@@ -341,8 +368,28 @@ func _on_foot() -> bool:
 	return String(course.legs[0]["by"]) in ["foot", "swim"]
 
 
+func _aloft() -> bool:
+	return course != null and String(course.legs[0]["way"]) == "air"
+
+
+## They keep apart as well as they can, from you as well. Where two of them cannot, neither knocks the
+## other out of the sky.
+func _know_each_other() -> void:
+	var all_: Array[Node3D] = rivals.duplicate()
+	if world.player.vehicle:
+		all_.append(world.player.vehicle)
+	for one in rivals:
+		one.hand.others = all_
+		for other in rivals:
+			if other != one:
+				one.add_collision_exception_with(other)
+
+
 ## Where on the grid the k-th of so many stands: metres along, and to the side.
-func _slot(k: int, _of: int) -> Vector2:
+func _slot(k: int, of: int) -> Vector2:
+	if _aloft():
+		var apart_: Vector2 = FORMATION[course.legs[0]["by"]]
+		return Vector2(4.0 + apart_.x * ((of - 1) / 2 - k / 2), apart_.y if k % 2 == 1 else -apart_.y)
 	var room: Vector2 = course.room(0.0, GRID)
 	var middle := (room.x + room.y) * 0.5
 	if _on_foot():
@@ -418,7 +465,10 @@ func _put_you(own: bool, slot: Vector2) -> void:
 	for leg: Dictionary in course.legs.slice(1):
 		if leg["by"] == "bicycle":
 			_lend(course.place(leg["from"] + 3.0, slot.y + 2.2))
-	if car:
+	if car and _aloft():
+		_holds = Pilot.new()
+		_holds.hold(car, course, slot.x, slot.y)
+	elif car:
 		car.global_transform = spot.translated(Vector3.UP * 0.1) if not car.water else spot
 		car.speed = 0.0
 		car.velocity = Vector3.ZERO
@@ -445,7 +495,8 @@ func _bring(rival: Dictionary, k: int, slot: Vector2) -> void:
 		one.enter(world, course, rival, dice, slot.x, slot.y)
 	else:
 		var id := String(rival.get("vehicle", def.get("lends", "")))
-		one = RaceBoat.new() if Content.vehicles[id].get("water", false) else Racer.new()
+		var what: Dictionary = Content.vehicles[id]
+		one = RacePlane.new() if what.has("plane") else RaceHelicopter.new() if what.get("air", false) else RaceBoat.new() if what.get("water", false) else Racer.new()
 		one.paint = String(rival.get("paint", ""))
 		one.setup(id, Content.vehicles[id], "race:%d" % k)
 		add_child(one)
@@ -481,15 +532,28 @@ func leaves_hands_free() -> bool:
 	return true
 
 
+## The controls are yours.
+func _hand_over() -> void:
+	if _holds and is_instance_valid(_holds.craft) and _holds.craft.pilot == _holds:
+		_holds.craft.pilot = null
+	_holds = null
+
+
 func _count_down(delta: float) -> void:
 	var car: Node3D = world.player.vehicle
-	if car:
+	if _holds:
+		if is_instance_valid(_holds.craft):
+			_holds.moved(delta)
+		along = _holds.along
+	elif car:
 		car.speed = 0.0
 		car.velocity = Vector3.ZERO
 	var was := int(_count)
 	_count -= delta
 	if _count < 1.0:
 		state = RACING
+		_hand_over()
+		_was = car.global_position if car else world.player.global_position
 		_minds = 0.0
 		for one in rivals:
 			one.going = true
@@ -502,13 +566,16 @@ func _count_down(delta: float) -> void:
 
 func _race(delta: float) -> void:
 	time += delta
-	_follow_you()
+	if _aloft():
+		_follow_you_aloft(delta)
+	else:
+		_follow_you()
 	if state != RACING:
 		return
 	for one in rivals:
 		if "hand" in one:
 			one.hand.lead = one.along - along
-		if one.time < 0.0 and one.along >= course.total() - 2.0:
+		if one.time < 0.0 and _is_home(one, delta):
 			one.time = time
 			_home += 1
 	if _home == rivals.size():
@@ -517,7 +584,8 @@ func _race(delta: float) -> void:
 	if _sweeps <= 0.0 and not course.lanes_used.is_empty():
 		_sweeps = MARSHALS
 		_marshal()
-	_shadows(delta)
+	if not _aloft():
+		_shadows(delta)
 	_watch(delta)
 	_minds -= delta
 	if _minds <= 0.0 and def.get("police", false):
@@ -526,9 +594,22 @@ func _race(delta: float) -> void:
 	_show()
 
 
+## Has one of the others finished? In the air not before they have waited for what they missed.
+func _is_home(one: Node3D, delta: float) -> bool:
+	if not _aloft():
+		return one.along >= course.total() - 2.0
+	if not one.hand.home():
+		return false
+	one.hand.owes -= delta
+	return one.hand.owes <= 0.0
+
+
 func _gate_at(count: int) -> float:
-	var each: int = course.gates.size()
-	return course.length * (count / each) + course.gates[count % each]
+	return course.gate_at(count)
+
+
+func _through_all() -> bool:
+	return passed >= course.gates.size() * course.laps
 
 
 func _leg() -> Dictionary:
@@ -554,12 +635,42 @@ func _follow_you() -> void:
 	if absf(course.off(you, next) - _middle(next - 0.5)) > REACH[by] or not _rightly():
 		along = next - 2.0
 		return
-	passed += 1
 	if DRINKS.has(by):
 		GameState.restore_energy(DRINKS[by])
 	Audio.play_ui("sounds/game_gate.wav", -10.0)
-	if passed >= course.gates.size() * course.laps:
-		_finish()
+	_next_gate(by)
+
+
+## The same in the air: through each ring, or past it, and that costs.
+func _follow_you_aloft(delta: float) -> void:
+	if _through_all():
+		_owed -= delta
+		if _owed <= 0.0:
+			_finish()
+		return
+	var car: Node3D = world.player.vehicle
+	var you: Vector3 = car.global_position if car else world.player.global_position
+	var by := String(_leg()["by"])
+	along = course.along(you, along, 80.0)
+	if course.crossed(_gate_at(passed), _was, you) <= Pilot.REACH[by] and _rightly():
+		Audio.play_ui("sounds/game_gate.wav", -10.0)
+		_next_gate(by)
+	elif course.missed(_gate_at(passed), you, along) and _rightly():
+		_owed += Course.MISSED
+		Audio.play_ui("sounds/game_count.wav", -8.0)
+		_board.say(Content.t("race_missed", [int(Course.MISSED)]))
+		_next_gate(by)
+	_was = you
+
+
+func _next_gate(by: String) -> void:
+	passed += 1
+	if _through_all():
+		if _owed <= 0.0:
+			_finish()
+			return
+		for ring in _rings:
+			ring.visible = false
 		return
 	if passed % course.gates.size() == 0:
 		_board.say(Content.t("race_lap", [passed / course.gates.size() + 1, course.laps]))
@@ -576,16 +687,18 @@ func _middle(metres: float) -> float:
 
 func _stand_gates() -> void:
 	var last: int = course.gates.size() * course.laps - 1
+	var stand := _rings if _aloft() else _gates
 	for k in 2:
 		var nth := passed + k
 		if nth > last:
-			_gates[k].visible = false
+			stand[k].visible = false
 			continue
 		var metres := _gate_at(nth)
 		var leg: Dictionary = course.leg_at(metres - 1.0)
 		var spot: Transform3D = course.place(metres - 0.01, _middle(metres - 0.5))
-		spot.origin.y = Places.ground(world, spot.origin)
-		_gates[k].stand(spot, FLAGS[leg["by"]], "last" if nth == last else "next" if k == 0 else "after")
+		if not _aloft():
+			spot.origin.y = Places.ground(world, spot.origin)
+		stand[k].stand(spot, FLAGS[leg["by"]], "last" if nth == last else "next" if k == 0 else "after")
 
 
 ## Your place now: how many are ahead of you, and one.
@@ -594,8 +707,14 @@ func place() -> int:
 		return _place
 	var ahead := 0
 	for one in rivals:
-		ahead += int(one.time >= 0.0 or one.along > along)
+		ahead += int(one.time >= 0.0 or (_so_far(one.along, one.hand.owes) > _so_far(along, _owed) if _aloft() else one.along > along))
 	return ahead + 1
+
+
+## How far somebody is through a course in the air, less what they still have to wait for.
+func _so_far(metres: float, owes: float) -> float:
+	const PACE := 40.0
+	return minf(metres, course.total()) - maxf(owes, 0.0) * PACE
 
 
 func _show() -> void:
@@ -603,6 +722,8 @@ func _show() -> void:
 	if course.laps > 1:
 		out.append([Content.t("race_lap_now"), "%d/%d" % [mini(passed / course.gates.size() + 1, course.laps), course.laps]])
 	out.append([Content.t("race_time"), clock(time)])
+	if _owed > 0.0:
+		out.append([Content.t("race_owed"), "+%d s" % ceili(_owed), Style.LOSS])
 	_board.lines = out
 
 
@@ -636,11 +757,13 @@ func _watch(delta: float) -> void:
 	if car and (car.wrecked or car.sunk):
 		_lose("wrecked")
 		return
+	if _through_all():
+		return
 	if _late > TOO_LATE:
 		_lose("late")
 		return
 	var you: Vector3 = car.global_position if car else world.player.global_position
-	var gone: bool = not _rightly() or Places.flat(you, course.at(along)) > ASTRAY
+	var gone: bool = not _rightly() or Places.flat(you, course.at(along)) > (ASTRAY_ALOFT if _aloft() else ASTRAY)
 	if gone and _astray == 0.0 and _rightly():
 		GameState.notify(Content.t("race_astray"))
 	_astray = _astray + delta if gone else 0.0
@@ -680,7 +803,8 @@ func _lose(why: String) -> void:
 func _over(seconds: float) -> void:
 	state = OVER
 	_after = seconds
-	for gate in _gates:
+	_hand_over()
+	for gate: Node3D in _gates + _rings:
 		gate.visible = false
 	for one in rivals:
 		one.going = one.time < 0.0 and not _on_foot()
@@ -753,7 +877,8 @@ func _clear() -> void:
 				world.player.exit_vehicle()
 			car.queue_free()
 	_lent.clear()
-	for gate in _gates:
+	_hand_over()
+	for gate: Node3D in _gates + _rings:
 		gate.visible = false
 	_board.clear()
 	state = IDLE

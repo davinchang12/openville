@@ -1,0 +1,35 @@
+{
+	"id": "bayport.unfinished_business",
+	"name": {"en": "Unfinished Business", "id": "Urusan Belum Selesai"},
+	"about": {"en": "Two rounds of the bay in Wagtails, low over the runway and under the bridge nobody finished.", "id": "Dua putaran teluk naik Wagtail, rendah di atas landasan dan di bawah jembatan yang tak pernah jadi."},
+	"order": 12,
+	"hours": [8, 18],
+	"fee": 200,
+	"prize": 1500,
+	"only": true,
+	"lends": "base.wagtail",
+	"laps": 2,
+	"start": {"landmark": "airfield", "offset": [22, 0, 14]},
+	"legs": [
+		{"by": "plane", "way": "air", "through": [
+			{"yard": "airfield", "offset": [114, 24, -40]},
+			{"yard": "airfield", "offset": [-196, 26, -40]},
+			{"yard": "airfield", "offset": [-331, 30, -142]},
+			{"yard": "airfield", "offset": [-236, 16, -262]},
+			{"yard": "airfield", "offset": [-91, 14, -262]},
+			{"yard": "airfield", "offset": [24, 28, -360]},
+			{"yard": "airfield", "offset": [94, 32, -480]},
+			{"yard": "airfield", "offset": [224, 40, -520]},
+			{"yard": "airfield", "offset": [314, 42, -390]},
+			{"yard": "airfield", "offset": [294, 34, -180]}
+		]}
+	],
+	"rivals": [
+		{"name": "Hesper", "nerve": 0.94, "paint": "awning_red", "look": {"shirt": "brick", "pants": "dark", "skin": "skin_medium"}},
+		{"name": "Quill", "nerve": 0.88, "paint": "sign_blue", "look": {"shirt": "navy", "pants": "denim", "skin": "skin_light"}},
+		{"name": "Bram", "nerve": 0.82, "paint": "taxi_yellow", "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}},
+		{"name": "Tamsin", "nerve": 0.74, "paint": "sign_blue", "look": {"shirt": "wall_mint", "pants": "denim", "skin": "skin_tan"}}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}

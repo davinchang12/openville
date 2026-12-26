@@ -1,0 +1,39 @@
+{
+	"id": "bayport.over_the_rooftops",
+	"name": {"en": "Over the Rooftops", "id": "Di Atas Atap"},
+	"about": {"en": "Helicopters, once across the city: between the towers, round the tallest of them, and out over the pier.", "id": "Helikopter, sekali melintasi kota: di antara menara, memutari yang tertinggi, lalu keluar ke atas dermaga."},
+	"order": 14,
+	"hours": [9, 21],
+	"fee": 300,
+	"prize": 2200,
+	"lends": "base.helicopter",
+	"start": {"yard": "helipad", "offset": [-12, 0, 9]},
+	"legs": [
+		{"by": "helicopter", "way": "air", "through": [
+			{"yard": "helipad", "offset": [-5, 24, -26]},
+			{"yard": "helipad", "offset": [-169, 34, -304]},
+			{"landmark": "bank", "offset": [-364, 46, 179]},
+			{"landmark": "bank", "offset": [-310, 48, 71]},
+			{"landmark": "bank", "offset": [-211, 46, 49]},
+			{"landmark": "bank", "offset": [-71, 56, 11]},
+			{"landmark": "bank", "offset": [-3, 58, 80]},
+			{"landmark": "bank", "offset": [13, 58, 184]},
+			{"landmark": "bank", "offset": [97, 56, 287]},
+			{"landmark": "bank", "offset": [213, 42, 262]},
+			{"landmark": "hospital", "offset": [84, 28, 257]},
+			{"pier": "end", "offset": [-164, 18, -30]},
+			{"pier": "end", "offset": [-9, 16, 42]},
+			{"pier": "end", "offset": [151, 22, -43]},
+			{"landmark": "police_station", "offset": [88, 38, -49]},
+			{"landmark": "hospital", "offset": [62, 36, 67]},
+			{"pier": "end", "offset": [-64, 16, 4]}
+		]}
+	],
+	"rivals": [
+		{"name": "Isandro", "nerve": 0.93, "paint": "teal_dark", "look": {"shirt": "teal_dark", "pants": "dark", "skin": "skin_tan"}},
+		{"name": "Nell", "nerve": 0.86, "paint": "awning_red", "look": {"shirt": "brick", "pants": "denim", "skin": "skin_light"}},
+		{"name": "Bram", "nerve": 0.78, "paint": "mustard", "look": {"shirt": "mustard", "pants": "dark", "skin": "skin_dark"}}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
