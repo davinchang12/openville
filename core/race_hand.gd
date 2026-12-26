@@ -32,10 +32,13 @@ const ALONGSIDE := 4.6
 const EASES_FROM := 20.0
 const EASES_AT := 120.0
 const EASES := 0.12
-## Not moving for so long (s) they back out of it, and for so long they are put back on the
-## line.
+## Not moving for so long (s) they back out of it. Not getting on for so long, however much they
+## go back and forth behind whoever stands there, they are put back on the line further along,
+## where there is so much room (m).
 const STUCK := 1.5
-const LOST := 6.0
+const LOST := 9.0
+const GETS_ON := 1.0
+const ROOM := 5.5
 
 var car: Node3D
 var course: RefCounted
@@ -62,6 +65,8 @@ var _slip_for := 0.0
 var _slip_side := 1.0
 var _stuck := 0.0
 var _backing := 0.0
+var _furthest := -INF  # as far along as they have been
+var _no_further := 0.0  # for so long (s)
 
 
 ## rival: {name, look, nerve}. Its place on the grid is where the vehicle has been put.
@@ -242,21 +247,30 @@ func _glide(delta: float) -> void:
 	spot.origin.y += float(car.def.get("float_height", 0.0))
 	car.global_transform = spot
 	_stuck = 0.0
+	_no_further = 0.0
 
 
 func _get_out_of_it(delta: float) -> void:
 	_backing -= delta
 	_stuck = _stuck + delta if absf(car.speed) < 1.2 else maxf(0.0, _stuck - delta * 2.0)
+	_no_further += delta
+	if along > _furthest + GETS_ON:
+		_furthest = along
+		_no_further = 0.0
 	var lost: bool = absf(course.off(car.global_position, along)) > 30.0 or car.fallen
-	if _stuck > LOST or lost:
+	if _no_further > LOST or lost:
 		_stuck = 0.0
+		_no_further = 0.0
 		_back_on_the_line()
 	elif _stuck > STUCK and _backing < -1.5:
 		_backing = 1.1
 
 
 func _back_on_the_line() -> void:
-	along += 8.0
+	for tries in 8:
+		along += 8.0
+		if _nobody_at(course.at(along)):
+			break
 	aside = 0.0
 	_keeps = 0.0
 	car.global_transform = course.place(along).translated(Vector3.UP * 0.3)
@@ -264,6 +278,14 @@ func _back_on_the_line() -> void:
 	car.velocity = Vector3.ZERO
 	car._lift = 0.0
 	car.fallen = false
+
+
+func _nobody_at(spot: Vector3) -> bool:
+	for group: StringName in [&"vehicle", &"on_wheels"]:
+		for other: Node3D in Nearby.around(group, spot, ROOM):
+			if other != car and Vector2(other.global_position.x - spot.x, other.global_position.z - spot.z).length() < ROOM:
+				return false
+	return true
 
 
 ## They look after what they drive: dented, never out of the race.

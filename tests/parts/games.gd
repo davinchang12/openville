@@ -149,6 +149,7 @@ func _a_robot_races() -> void:
 	_t.check(place >= 1, "swim, ride and run: the triathlon can be done (place %d)" % place)
 	# Out of it halfway, and with someone who minds.
 	Content.kinds("races")["bayport.port_run"]["police"] = true
+	await _dead_in_the_way()
 	var minded: Array[String] = []
 	var note := func(kind: String, _where: Vector3, _by: Node) -> void: minded.append(kind)
 	GameState.crime.connect(note)
@@ -172,6 +173,49 @@ func _a_robot_races() -> void:
 
 ## So many tries at a place that good, as a player has them. (0: not home at all.)
 func _best_of(tries: int, good: int, id: String, vehicle: String, nerve: float) -> int:
+## You stand in a street too narrow to get by in, with nothing in the tank: whoever comes up
+## behind tries, and is past you in the end. (They went back and forth there for good, and as
+## the race is only over once they are home, so did it.)
+func _dead_in_the_way() -> void:
+	var player: CharacterBody3D = _main.player
+	_put(_races.start_of("bayport.port_run").origin)
+	_main.wanted.clear()
+	await _t.frames(3)
+	var car: Node3D = _main.spawn_taken_vehicle("base.coupe", player.global_position + Vector3.UP * 0.2, 0.0)
+	await _t.frames(2)
+	player.enter_vehicle(car)
+	_races.begin("bayport.port_run")
+	await _until_off()
+	var course: RefCounted = _races.course
+	var there := 300.0
+	for metres in range(300, 800, 5):
+		var room: Vector2 = course.room(metres)
+		var least: Vector2 = course.room(there)
+		if room.y - room.x < least.y - least.x:
+			there = metres
+	_main.terrain.build_near_now(course.at(there))
+	car.global_transform = course.place(there).translated(Vector3.UP * 0.1)
+	car.speed = 0.0
+	car.velocity = Vector3.ZERO
+	car.fuel = 0.0
+	_races.along = there
+	_races.passed = Array(course.gates).filter(func(gate: float) -> bool: return gate < there).size()
+	_main.camera_rig.snap_to_target()
+	_t.quickly()
+	var steps := 0
+	var first := -1
+	var past := func(one: Node3D) -> bool: return one.along > _races.along + 8.0
+	while _races.state == Races.RACING and steps < 60 * 150 and not _races.rivals.all(past):
+		await _t.frames(1)
+		steps += 1
+		if first < 0 and _races.rivals.any(func(one: Node3D) -> bool: return one.along > there - 15.0):
+			first = steps
+	_t.quickly(false)
+	_t.check(_races.state == Races.RACING and _races.rivals.all(past),
+			"with you dead in a narrow street the others get by in the end (%.1f m wide, %d m on; the last %.0f s after the first came; they are at %s)" % [course.room(there).y - course.room(there).x, there, (steps - first) / 60.0, _races.rivals.map(func(one: Node3D) -> int: return int(one.along))])
+	_races.call_off()
+
+
 	var best := 0
 	for k in tries:
 		var place := await _race(id, vehicle, nerve)
