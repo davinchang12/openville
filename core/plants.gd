@@ -174,7 +174,8 @@ void vertex() {
 		vec3 right = cross(way, up);
 		float turn = luck * 6.2832 * (1.0 - wide.w);
 		corner = vec2(corner.x * cos(turn) - corner.y * sin(turn), corner.x * sin(turn) + corner.y * cos(turn));
-		// (From above a lobe is as deep as it is wide.)
+		// (From above a lobe is as deep as it is wide. A bush that was run down is pressed flat.)
+		wide.y *= length(MODEL_MATRIX[1].xyz) / length(MODEL_MATRIX[0].xyz);
 		vec3 to = right * corner.x * wide.x + up * corner.y * mix(wide.y, max(wide.x, wide.y), abs(way.y));
 		VERTEX = middle + to * length(MODEL_MATRIX[0].xyz) * grown;
 		NORMAL = normalize(out_to * 0.6 + to / max(wide.x, 0.1) * 0.7 - way * 0.2 + vec3(0.0, 0.3, 0.0));
@@ -516,7 +517,7 @@ func _oak(def: Dictionary, fine: bool) -> void:
 		var out := Vector3(cos(limb[0] * TAU), 0, sin(limb[0] * TAU))
 		_stem([Vector3(0, 1.9, 0), out * limb[1] * 0.5 + Vector3(0, lerpf(1.9, limb[2], 0.7), 0), out * limb[1] + Vector3(0, limb[2], 0)], [0.27, 0.2, 0.1], 5, _bark, 0.02, 0.15)
 		# (Each parts again, up into the leaves.)
-		var fork := out * limb[1] * 0.55 + Vector3(0, lerpf(1.9, limb[2], 0.74), 0)
+		var fork: Vector3 = out * limb[1] * 0.55 + Vector3(0, lerpf(1.9, limb[2], 0.74), 0)
 		_stem([fork, fork + out.rotated(Vector3.UP, 0.9) * 1.1 + Vector3(0, 1.2, 0)], [0.13, 0.05], 3, _bark, 0.05, 0.2)
 	_canopy("oak", fine)
 	_moss(OAK_CROWN, Vector3(0, 4.7, 0), 22 if fine else 17, _colors_of(def, "moss"), 1.0)

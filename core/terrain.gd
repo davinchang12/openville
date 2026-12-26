@@ -537,8 +537,8 @@ func run_down(tile: Tile, cell: Vector2i, i: int, way: Vector3) -> void:
 	var stood := Transform3D(Basis(Vector3.UP, of[i + 5]).scaled(Vector3(of[i + 3], of[i + 3] * of[i + 4], of[i + 3])), Vector3(of[i], of[i + 2], of[i + 1]))
 	var over := Vector3.UP.cross(Vector3(way.x, 0.0, way.z)).normalized()
 	# (A bush is as wide as it is high: it is pressed flat more than laid over.)
-	var flat := Vector3(1.0, 0.4, 1.0) if kind.under.x > 1.2 else Vector3.ONE
-	var lies := Transform3D(Basis(over, 0.5 if kind.under.x > 1.2 else 1.36) * stood.basis.scaled(flat), stood.origin)
+	var flat := Vector3(1.1, 0.36, 1.1) if kind.under.x > 1.2 else Vector3.ONE
+	var lies := Transform3D(Basis(over, 0.3 if kind.under.x > 1.2 else 1.36) * stood.basis.scaled(flat), stood.origin)
 	var nth := int(of[i + 8])
 	var square := int(of[i + 7])
 	var stands_in := tile.laid_over(cell, i, lies)

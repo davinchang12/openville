@@ -11,6 +11,7 @@ const RoadNetwork := preload("res://core/road_network.gd")
 const RailLine := preload("res://core/rail_line.gd")
 const Places := preload("res://core/places.gd")
 const Roadside := preload("res://core/roadside.gd")
+const Leaves := preload("res://core/leaves.gd")
 
 ## What says where something is out there (core/places.gd, core/town_places.gd).
 const NAMES := ["coast", "round", "yard", "town", "station"]
@@ -26,6 +27,7 @@ func run(kit: Node) -> void:
 	world = await t.world()
 	gen = world.world_gen
 	_kinds()
+	_leaves_and_sky()
 	_the_same()
 	_in_nobodys_way()
 	_not_where_you_are_set_down()
@@ -66,6 +68,30 @@ func _kinds() -> void:
 			t.check(absf(tall - far.custom_aabb.end.y) < 1.3 and absf(near.custom_aabb.size.x - far.custom_aabb.size.x) < 2.8,
 					"and as big from afar (%.1f and %.1f m tall, %.1f and %.1f m wide)" % [tall, far.custom_aabb.end.y, near.custom_aabb.size.x, far.custom_aabb.size.x])
 	t.check(Plants.stand_in().surface_get_array_index_len(0) / 3 <= 66, "all of them from afar are one mesh of %d triangles" % (Plants.stand_in().surface_get_array_index_len(0) / 3))
+
+
+## A crown ends in leaves with sky between them, and not in a skin.
+func _leaves_and_sky() -> void:
+	var sheet := Leaves.sheet().get_image()
+	for which in 4:
+		var there := 0
+		var at_the_rim := 0
+		for y in range(0, Leaves.CELL, 2):
+			for x in range(0, Leaves.CELL, 2):
+				var off := (Vector2(x, y) / Leaves.CELL - Vector2.ONE * 0.5).length() * 2.0
+				var leaf := int(sheet.get_pixel(which * Leaves.CELL + x, y).g > 0.48)
+				there += leaf if off < 0.6 else 0
+				at_the_rim += leaf if off > 0.72 and off < 0.95 else 0
+		var inside := there / (PI * 0.6 * 0.6 * 1024.0)
+		var outside := at_the_rim / (PI * (0.95 * 0.95 - 0.72 * 0.72) * 1024.0)
+		t.check(inside > 0.4 and outside < 0.45 and outside < inside * 0.7, "spray %d of leaves is %.0f %% leaf in its middle and %.0f %% at its rim: there is sky between them" % [which, inside * 100.0, outside * 100.0])
+	for id: String in ["base.live_oak", "base.broadleaf", "base.bald_cypress", "base.slash_pine", "base.wax_myrtle", "base.sapling", "base.mangrove"]:
+		var arrays := Plants.mesh(id, true).surface_get_arrays(0)
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var sprays := 0
+		for one in uv:
+			sprays += int(one.y >= 1.0)
+		t.check(sprays / 4 >= 16, "the leaves of %s are %d sprays" % [id, sprays / 4])
 
 
 func _the_same() -> void:

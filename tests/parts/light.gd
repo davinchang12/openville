@@ -65,18 +65,24 @@ func _glow(t: Node) -> void:
 ## Texture reads a pixel on phones: what a surface may cost (triplanar mapping took three
 ## for each map, six with relief). At night one of them is the street lamps' light, one
 ## of the sea's is for each point of its net, and only you are ever DRESSED piece by piece. The road has three,
-## and on a wet night what a city street mirrors (one line here, read at five places).
+## and on a wet night what a city street mirrors (one line here, read at five places). Of the four of
+## what has leaves a pixel takes one, if it is of a spray, or two, and the lamps' light.
 func _reads(t: Node) -> void:
-	for budget in [["built", 3], ["surface", 3], ["road", 4], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
+	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 2], ["window", 0], ["car_paint", 3], ["person", 1], ["water", 5], ["sky", 3]]:
 		var code := ""
 		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
 			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"
 		var reads := 0
-		var high := false
+		var without: Array = ["HIGH", "DRESSED"] + budget.slice(2)
+		var within: Array[bool] = []  # (of each #if one is in, whether this is what it takes)
 		for line in code.split("\n"):
-			if line.begins_with("#"):
-				high = line.begins_with("#ifdef HIGH") or line.begins_with("#ifdef DRESSED")
-			elif not high:
+			if line.begins_with("#if"):
+				within.append((line.get_slice(" ", 1) in without) == line.begins_with("#ifndef"))
+			elif line.begins_with("#else"):
+				within[-1] = not within[-1]
+			elif line.begins_with("#endif"):
+				within.pop_back()
+			elif not false in within:
 				reads += line.count("texture(") + line.count("textureLod(")
 		t.check(reads <= budget[1], "%s reads %d textures a pixel at most on phones" % [budget[0], reads])
 

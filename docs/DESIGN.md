@@ -143,7 +143,8 @@ core/
   highway_traffic.gd     cars on the roads between towns, near the player; takes over a car that drives out of the city
   terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player, and a patch of ground at once where one of those is late
   terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
-  plants.gd        what grows on the island, from content/base/plants: a kind of tree is one mesh close by, and from afar all kinds together are one draw
+  plants.gd        what grows on the island, from content/base/plants: a kind of tree is one mesh close by, its crown a small dark core with sprays of leaves round it, and from afar all kinds together are one draw of the same lobes with one spray each
+  leaves.gd        the pictures of leaves, needles and bark, and of what lies on the ground (blades, fallen leaves, grit), drawn once at the start; where a crown's sprays sit. leaves.gdshaderinc turns them to the eye
   trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
   roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes
