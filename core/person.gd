@@ -181,6 +181,13 @@ const AFAR := 45.0
 var _afar := false
 var _afar_in := 0.0
 var _sat_out := 0.0  # s
+## How fast they are going just now (m/s), and the picture they last went on in (see `_eased`).
+var _going := 0.0
+var _went_in := -1
+## Two thirds of a second to any pace; back to a slower one, and to a stop (m/s²).
+const PULLS := 1.6
+const SLOWS := 8.0
+const BRAKES := 2.2
 const UNSEEN := 0.12  # s, out of the picture
 var _body: Node3D
 ## The role's "may", and whether a chase is among what it allows: asked every frame.
@@ -385,6 +392,7 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	_body.cap = theirs.get("cap", "")
 	_body.beach = theirs.get("beach", false)
 	_body.helmet = kind.get("armoured", false)
+	_body.comes_round = true
 	add_child(_body)
 	if _body.helmet:
 		_body.ready.connect(Armour.wear.bind(_body), CONNECT_ONE_SHOT)
@@ -392,7 +400,6 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 
 func _ready() -> void:
 	_wanted = get_tree().get_first_node_in_group("wanted")
-	_body.comes_round = true
 
 
 ## A place of their own on their block: they stand at the first point of `way` facing
@@ -593,7 +600,7 @@ func _work(delta: float) -> void:
 			if _state_time <= 0.0:
 				_done()
 				return
-		if _step_to(way[0], float(job.get("pace", speed)), delta):
+		if _step_to(way[0], float(job.get("pace", speed)), delta, way.size() == 1 and not job.has("loop")):
 			var reached: Vector3 = way.pop_front()
 			if job.has("loop"):
 				way.append(reached)
@@ -648,10 +655,11 @@ const WIDE := 0.3
 
 
 ## A step towards a point, round the trunks on the way. True: there. Where there is nothing to
-## stand on ahead (deep water) this is as far as they get.
-func _step_to(point: Vector3, pace: float, delta: float) -> bool:
+## stand on ahead (deep water) this is as far as they get. `stops`: they stay there.
+func _step_to(point: Vector3, pace: float, delta: float, stops := false) -> bool:
 	var to := Vector3(point.x - get_position().x, 0.0, point.z - get_position().z)
 	var gap := to.length()
+	pace = _eased(pace, gap if stops else INF, delta)
 	var step := pace * delta
 	_body.animate(pace, delta)
 	if gap <= maxf(step, 0.03) or (gap < Trunks.LOOKS and Trunks.taken(point, WIDE)):
@@ -1289,10 +1297,10 @@ func _process(delta: float) -> void:
 
 	var was := get_position()
 	var here := was
-	var pace := speed * (3.2 if state == "flee" else 1.0)
-	_body.animate(pace, delta)
 	var to_target := target - was
 	to_target.y = 0.0
+	var pace := _eased(speed * (3.2 if state == "flee" else 1.0), to_target.length() - 0.15 if _wait_axis != "" else INF, delta)
+	_body.animate(pace, delta)
 	var step := pace * delta
 	if to_target.length() <= step:
 		position = Vector3(target.x, was.y, target.z)
@@ -1339,6 +1347,19 @@ func _process(delta: float) -> void:
 		else:
 			position.y = ground
 		_abroad = _out_of_town()
+
+
+## The pace of this step on the way to `pace`: nobody is at theirs at once, and they slow down
+## towards a place where they stop, `room` (m) from here.
+func _eased(pace: float, room: float, delta: float) -> float:
+	var now := Engine.get_process_frames()
+	if now - _went_in > 10 and delta < 0.1:
+		_going = 0.0  # (they stood)
+	_went_in = now
+	_going = move_toward(_going, pace, (pace * PULLS if _going < pace else SLOWS) * delta)
+	if room < 2.0:
+		_going = minf(_going, sqrt(2.0 * BRAKES * maxf(room, 0.0)) + 0.25)
+	return _going
 
 
 ## Far off, one picture in two goes by without them (never while they fly). Out of the picture

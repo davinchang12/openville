@@ -516,6 +516,7 @@ func _go(to: Vector3, pace: float, delta: float, near: float) -> bool:
 		return true
 	if _body.pose != "stand":
 		_body.set_pose("stand")
+	pace = _eased(pace, INF, delta)
 	_rethink -= delta
 	if _round and not _round.done and _round.look(LOOKS_AT):
 		_rethink = 0.0
