@@ -39,8 +39,8 @@ substitute, and none is counted in the score.
 | A hand-built map of about 75 km², no two streets alike | Art | A generated island (7.5 km² of land today) and regions anyone can add. Row 32 scores whether there are streets enough for a chase, not square kilometers |
 
 Also out of scope, as before: multiplayer, matching the benchmark's graphics, and a
-physics-driven character animation system. People here are thrown and fall by simple
-rules (R5), and get physical bodies only with Track A.
+physics-driven character animation system. How far somebody is thrown and what it does
+to them stays a simple rule (R5); only the falling body itself is worked out (Track A, A3).
 
 ## 3. The scorecard
 
@@ -56,7 +56,7 @@ classes exist as data with one vehicle in each, not when there are 260 of them.
 |---|---|---|---|---|---|
 | 1 ● | Moving | walk, sprint, jump, climb, vault, ladders, crouch | walk 4 m/s, run 8, gathered in 0.15 s and leaned into; crouch, a slide out of a run, a roll out of a fall; vault what is low (a car's bonnet too), climb to 2.45 m, hang and go along an edge, ladders, swim and dive; all found by asking the shapes that are there, none marked (7.1 to 7.3). Run, vault, climb, drop, swim, dive and ladder in one go, never still for a quarter of a second (`tests/parts/sea.gd`, `moves.gd`) | 3 | done |
 | 2 | Health, stamina, armour | regen only up to 50%, five armour tiers, stamina drains health when spent | health comes back by itself to a half, food and sleep give the rest; armour in five weights takes blows and shots first; energy is stamina (tested in `tests/parts/guns.gd`: "health comes back to a half", "five weights of armour") | 2 | done |
-| 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider is thrown off; thrown by rule, no ragdoll (R5) | 2 | done |
+| 3 | Falls and being hit | fall damage, ragdoll, hit by cars | falls hurt by landing speed; cars throw people and you; a rider comes off out of the saddle. How far is a rule (R5); the body goes limp out of the pose it was in and comes to rest over what is there (kerb, steps, slope, wall, a standing car), then gets up from how it lies; a blow that does not fell makes them stagger. The nearest five at a time, two on a weak device, the rest in one piece (`core/limp.gd`, tested in `tests/parts/falls.gd`) | 2 | done |
 | 4 | Cover | snap, peek, blind fire | one key puts you behind whatever there is, low or high; along it to its end, up or out to aim, blind fire over it, no going round corners (tested in `tests/parts/guns.gd`: "you get down behind a low wall", "only the weapon comes up over it") | 2 | done |
 | 5 | Stealth | stealth mode, takedowns, noise | steps heard as far as pace, ground and rain let them; an officer notices you crouched from nearer and later, in the dark later still; a whistle to draw someone; from behind, an arm round the neck and no witness (7.2, `tests/parts/stealth.gd`) | 2 | done |
 | 6 | Swimming and diving | dive, about 15 s of breath plus skill, scuba | dive where you look on 15 s of breath, up to 45 with practice; under the surface near, blue, dull to the ear; a wreck with crates, coral and fish off the pier (7.3, `tests/parts/sea.gd`); a tank from the dive shop on the pier gives four minutes and a lamp (7.4: "with it you stay down") | 2 | done |
@@ -706,7 +706,9 @@ the rules are. Cover (2.9) and climbing (7.1) read far better with it.
 
 - A1 `feat(models): .glb support with polygon budgets` (item 14).
 - A2 ◆ `feat(people): character models and animations` (item 15).
-- A3 `feat(people): bodies that fall`: physical limbs in place of R5's simple throw.
+- A3 ✅ `feat(people): bodies that fall`: limbs that swing, fold and lie on what is there, in
+  place of a stiff figure (`core/limp.gd`: fourteen points and the lengths between them, not
+  the engine's ragdolls). The throw itself is still R5's. Animals still fall in one piece.
 - A4 ✅ `feat(economy): looks`: clothes by part, hair, beards, tattoos (`core/clothes.gd`,
   chosen before a mirror: `core/dressing.gd`).
 

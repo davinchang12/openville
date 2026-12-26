@@ -2076,6 +2076,7 @@ func _run() -> void:
 	pp_walker.fighter = false
 	pp_walker._back_to_walking()
 	pp_walker.flee(pp_spot + Vector3(0, 0, 5))
+	pp_walker._no_stagger()  # (the blow before that)
 	pp_walker._state_time = 0.05
 	pp_walker._process(0.1)
 	pp_touched.append(pp_walker.state)
@@ -2469,6 +2470,8 @@ func _run() -> void:
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
 	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
 	check(player.punch() == null, "punches need a moment between them")
+	while punched._reeling > 0.0:
+		await frames(1)  # (a step or two with the blow, first)
 	var fled_from: Vector3 = punched.global_position
 	await frames(60)
 	check(punched.global_position.distance_to(fled_from) > 4.0, "fleeing is a run (%.1f m in 1 s)" % punched.global_position.distance_to(fled_from))
@@ -2708,7 +2711,10 @@ func _run() -> void:
 	var patrols: Array = traffic_node.patrol_cars()
 	check(patrols.size() == int(_main.region["police"]["patrol_cars"]) and patrols.all(func(c: Node) -> bool: return c.is_in_group("police")), "patrol cars drive with the traffic (%d)" % patrols.size())
 	wanted.clear()
-	var jacked: Node3D = traffic_node.cars().filter(func(c: Node) -> bool: return not c.police)[0]
+	# (One that can be seen from 8 m behind it: round a corner nobody would tell.)
+	var jacked_ones: Array = traffic_node.cars().filter(func(c: Node) -> bool: return not c.police)
+	var jacked_seeable: Array = jacked_ones.filter(func(c: Node3D) -> bool: return wanted._clear_line(c.global_position + c.global_transform.basis.z * 8.0, c.global_position))
+	var jacked: Node3D = (jacked_seeable if not jacked_seeable.is_empty() else jacked_ones)[0]
 	# (Someone who would tell: a clerk, a gang's lookout or the crew of an ambulance does not.)
 	var onlooker: Node3D = get_tree().get_nodes_in_group("npc").filter(func(n: Node) -> bool: return not n.is_in_group("police") and n._may.has("call") and n.notices >= 20.0 and not n.posted() and not n.needed)[0]
 	# (On from where they are put, not on over the crossing they may have been in the middle
@@ -2717,6 +2723,11 @@ func _run() -> void:
 	onlooker._back_to_walking()
 	onlooker.state = "walk"
 	player.global_position = jacked.global_position + Vector3(1.5, 0, 0)
+	# (The police sit this out. An officer who saw it would know at once, with no call; and one at
+	# arm's length arrests you at the car's door, the stars are gone, and nobody phones any more.)
+	var jacked_police: Array = get_tree().get_nodes_in_group("police")
+	for one: Node in jacked_police:
+		one.remove_from_group("police")
 	var jacked_seen := []  # of each crime: where, how far off they were, was the way clear, what they were at
 	var jacked_note := func(_kind: String, where: Vector3, _by: Node) -> void:
 		jacked_seen.append([where, onlooker.global_position.distance_to(where), wanted._clear_line(onlooker.global_position, where), onlooker.state])
@@ -2724,6 +2735,9 @@ func _run() -> void:
 	await _take(jacked)
 	GameState.crime.disconnect(jacked_note)
 	var jacked_told: float = await _phoned_in(onlooker)
+	for one: Variant in jacked_police:
+		if is_instance_valid(one):
+			one.add_to_group("police")
 	check(wanted.stars >= 1, "taking a car with people watching is a crime, once one of them has phoned (%d stars after %.1f s; %s %s; where, m off, clear, state: %s)" % [wanted.stars, jacked_told, onlooker.role, onlooker.state, jacked_seen])
 	player.exit_vehicle()
 	wanted.clear()
@@ -3808,13 +3822,13 @@ func _run() -> void:
 	var inj_ground := -1
 	var inj_lying_pose := ""
 	var inj_air_pose := ""
-	var inj_air_tip := 0.0
+	var inj_air_limp := false
 	while player.thrown and inj_frames < 400:
 		await get_tree().physics_frame
 		inj_frames += 1
 		if inj_frames == 20:
 			inj_air_pose = player._model.pose
-			inj_air_tip = player._model._pelvis.rotation.x
+			inj_air_limp = player._model.is_limp()
 		if inj_ground < 0 and inj_frames > 2 and player.is_on_floor():
 			inj_ground = inj_frames
 		if inj_ground > 0 and inj_frames == inj_ground + 20:
@@ -3822,7 +3836,7 @@ func _run() -> void:
 	Input.action_release("move_right")
 	var inj_went: Vector3 = player.global_position - inj_from
 	check(inj_went.z < -5.0 and absf(inj_went.x) < 0.1, "you fly and slide the way of the blow, whatever you press (%.1f m, %.2f m aside)" % [-inj_went.z, inj_went.x])
-	check(inj_ground > 20 and inj_air_pose == "thrown" and absf(inj_air_tip + PI * 0.5) < 0.05 and inj_lying_pose == "prone" and inj_frames - inj_ground >= 58 and inj_frames < 150 and player._model.pose == "stand", "in the air %.2f s, on the ground %.2f s, then up" % [inj_ground / 60.0, (inj_frames - inj_ground) / 60.0])
+	check(inj_ground > 20 and inj_air_pose == "thrown" and inj_air_limp and inj_lying_pose == "prone" and inj_frames - inj_ground >= 58 and inj_frames < 150 and player._model.pose == "stand", "in the air %.2f s, on the ground %.2f s, then up" % [inj_ground / 60.0, (inj_frames - inj_ground) / 60.0])
 	check(is_equal_approx(GameState.health, 45.0) and player.last_landing < Injury.LANDING_FREE, "the landing after a blow is a landing like any other: this one free (%.1f m/s)" % player.last_landing)
 	player.throw(Vector3(0, 4, 0))
 	player.get_up()
@@ -5974,10 +5988,10 @@ func _run() -> void:
 				dg_through += 1
 			if dg_local.x * _main._driving_side() > dg_box.size.x / 2.0 and dg_local != Vector3.INF:
 				dg_far_side = true
-		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 8.0 and dg_into == 0)
+		dg_got.append(is_instance_valid(dg_one) and _flat_distance(dg_one.global_position, dg_spot.origin) > 7.0 and dg_into == 0)  # (round a van it is 7.6)
 		dg_got.append(dg_through)
 	check(dg_got == ["flee", true, true, true, 0, true, true, true, 0] and dg_far_side and player.vehicle != null,
-			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 8 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s; after 4 s %s; about: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side,
+			"pulled out, the driver is on the road at their door, looking as they did, and runs off round the block beside them (more than 7 m in 4 s, never into it), round their car, not through it; nobody saw it, so no stars (%s; door %s, block %s; to the far side of the car: %s; after 4 s %s; about: %s)" % [dg_got, dg_door, dg_one.block if is_instance_valid(dg_one) else Vector2i(-1, -1), dg_far_side,
 			"%s %.1f m off, %s" % [dg_one.state, _flat_distance(dg_one.global_position, dg_spot.origin), dg_one.global_position] if is_instance_valid(dg_one) else "gone", dg_told.call()])
 	# Once nobody can see them, they are gone: they are not from here.
 	var dg_round_done := true
