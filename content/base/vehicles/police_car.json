@@ -64,7 +64,7 @@
 					{"from": "side", "shape": [[-1.0, 0.18], [1.0, 0.225]], "color": "dark", "material": "plastic"},
 					{"from": "top", "shape": [[0.676, -2.0496], [0.684, -2.0504], [0.779, -1.0904], [0.771, -1.0896]], "color": "dark", "material": "plastic", "mirror": true, "depth": [0.72, 9]},
 					{"from": "top", "shape": [[-0.68, -2.046], [-0.68, -2.054], [0.68, -2.054], [0.68, -2.046]], "color": "dark", "material": "plastic", "depth": [0.72, 9]},
-					{"from": "top", "shape": [[-0.6911, -1.03], [0.6911, -1.03], [0.6971, 0.32], [0.6654, 1.67], [-0.6654, 1.67], [-0.6971, 0.32]], "color": "dark", "material": "cloth", "depth": [0.8, 9]}
+					{"from": "top", "shape": [[-0.6911, -1.03], [0.6911, -1.03], [0.6971, 0.32], [0.6654, 1.67], [-0.6654, 1.67], [-0.6971, 0.32]], "color": "dark", "material": "cloth", "depth": [0.8, 9], "seen": "close"}
 				]},
 			{"type": "loft", "color": "white", "material": "carpaint", "profile": "cabin", "open": true,
 				"sections": [

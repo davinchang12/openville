@@ -73,7 +73,7 @@
 					{"from": "side", "shape": [[0.87, 0.965], [1.04, 0.969], [1.04, 0.993], [0.87, 0.989]], "color": "chrome", "material": "metal", "sunk": -0.02},
 					{"from": "top", "shape": [[0.756, -2.2198], [0.764, -2.2202], [0.834, -1.0802], [0.826, -1.0798]], "color": "dark", "material": "plastic", "mirror": true, "depth": [0.9, 9]},
 					{"from": "top", "shape": [[-0.76, -2.216], [-0.76, -2.224], [0.76, -2.224], [0.76, -2.216]], "color": "dark", "material": "plastic", "depth": [0.9, 9]},
-					{"from": "top", "shape": [[-0.7642, -0.99], [0.7642, -0.99], [0.7887, 0.61], [0.7788, 2.21], [-0.7788, 2.21], [-0.7887, 0.61]], "color": "dark", "material": "cloth", "depth": [1.0, 9]}
+					{"from": "top", "shape": [[-0.7642, -0.99], [0.7642, -0.99], [0.7887, 0.61], [0.7788, 2.21], [-0.7788, 2.21], [-0.7887, 0.61]], "color": "dark", "material": "cloth", "depth": [1.0, 9], "seen": "close"}
 				]},
 			{"type": "loft", "color": "wall_grey", "material": "carpaint", "profile": "cabin_square", "open": true,
 				"sections": [
