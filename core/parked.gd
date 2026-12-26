@@ -17,6 +17,7 @@ extends Node3D
 
 const StreetMesh := preload("res://core/street_mesh.gd")
 const Screen := preload("res://core/screen.gd")
+const CarShade := preload("res://core/car_shade.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const Plates := preload("res://core/plates.gd")
 const Population := preload("res://core/population.gd")
@@ -59,6 +60,7 @@ var _cells := {}  # Vector2i of CELL metres -> the numbers of the bays in it
 var _in_sight := {}
 var _gone := {}
 var _drawn := {}  # [id, paint] -> MultiMesh
+var _shades := {}  # id -> what throws the shadows of those, where there are any
 var _real := {}  # the number of a bay -> the vehicle that stands in it
 var _near := PackedInt32Array()
 var _at := Vector3.INF
@@ -329,9 +331,15 @@ func _draw() -> void:
 		if not where.has(kind):
 			where[kind] = []
 		where[kind].append(bay["at"])
+	var standing := {}  # id -> where, of whatever color
 	for kind: Array in where:
 		if not _drawn.has(kind):
 			_drawn[kind] = _stand_in(kind[0], kind[1])
+			if Materials.high_quality and not _shades.has(kind[0]):
+				_shades[kind[0]] = _shade(_drawn[kind].multimesh.mesh)
+		if not standing.has(kind[0]):
+			standing[kind[0]] = []
+		standing[kind[0]].append_array(where[kind])
 	for kind: Array in _drawn:
 		var many: MultiMesh = _drawn[kind].multimesh
 		var there: Array = where.get(kind, [])
@@ -341,13 +349,37 @@ func _draw() -> void:
 			for k in many.instance_count:
 				many.set_instance_color(k, Color.WHITE)
 				many.set_instance_custom_data(k, Plates.packed("", true))
-		many.visible_instance_count = there.size()
-		var box := AABB()
-		for k in there.size():
-			many.set_instance_transform(k, there[k])
-			var one := AABB((there[k] as Transform3D).origin, Vector3.ZERO).grow(3.0)
-			box = one if k == 0 else box.merge(one)
-		_drawn[kind].custom_aabb = box
+		_stand(_drawn[kind], there)
+	for id: String in _shades:
+		var there: Array = standing.get(id, [])
+		_shades[id].visible = not there.is_empty()
+		if _shades[id].multimesh.instance_count < there.size():
+			_shades[id].multimesh.instance_count = there.size() + 8
+		_stand(_shades[id], there)
+
+
+func _stand(those: MultiMeshInstance3D, there: Array) -> void:
+	var many := those.multimesh
+	many.visible_instance_count = there.size()
+	var box := AABB()
+	for k in there.size():
+		many.set_instance_transform(k, there[k])
+		var one := AABB((there[k] as Transform3D).origin, Vector3.ZERO).grow(3.0)
+		box = one if k == 0 else box.merge(one)
+	those.custom_aabb = box
+
+
+## (Drawn as they are, all those of a kind would be drawn whole into each split of the light.)
+func _shade(mesh: Mesh) -> MultiMeshInstance3D:
+	var out := MultiMeshInstance3D.new()
+	out.name = "Shades"
+	out.multimesh = MultiMesh.new()
+	out.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	out.multimesh.mesh = CarShade.of(mesh)
+	out.material_override = Materials.shade_within()
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	add_child(out)
+	return out
 
 
 ## (What a vehicle is drawn by from afar: core/recipe.gd.)
@@ -363,6 +395,6 @@ func _stand_in(id: String, paint: String) -> MultiMeshInstance3D:
 			many.mesh = drawn["mesh"]
 			out.material_override = drawn["material"]
 	out.multimesh = many
-	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if Materials.high_quality else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(out)
 	return out

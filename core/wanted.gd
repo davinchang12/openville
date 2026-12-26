@@ -103,6 +103,10 @@ var unseen_time := 0.0
 ## they take it that you have had enough, hold their fire and come to arrest you.
 var still := 0.0
 const GIVES_UP_AFTER := 2.0
+## It is over with: you lie there, or one of them has you (core/going_down.gd). Nobody fires, looks for
+## you or loses you until it is done; and which officer it is that has you.
+var over := false
+var held_by: Node3D
 var _check := 0.0
 var _backup_check := 0.0
 ## Seconds of play since the start: what a report is dated by.
@@ -128,7 +132,7 @@ var _radio_in := 0.0
 
 
 func gives_up() -> bool:
-	return still > GIVES_UP_AFTER
+	return over or still > GIVES_UP_AFTER
 
 
 func setup(p_world: Node) -> void:
@@ -437,6 +441,8 @@ func target() -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if over:
+		return
 	_now += delta
 	if _radio_in > 0.0:
 		_radio_in -= delta

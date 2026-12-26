@@ -173,7 +173,7 @@ func _asked() -> Vector3:
 		return Vector3(0, 0, -1)
 	if pilot:
 		return pilot.hands(self)
-	if driver:
+	if driver and not driver.get("away"):
 		return Vector3(Input.get_axis("move_left", "move_right"), Input.get_axis("move_forward", "move_back"), Input.get_axis("sink", "rise"))
 	return Vector3(0.0 if landed else 0.35, 0.0 if landed else -0.3, -1.0)  # (nobody: round and down it goes)
 

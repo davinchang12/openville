@@ -101,6 +101,7 @@ core/
   day_night.gd     sun, sky, light colors, window and street light glow
   weather.gd       what the sky does: a kind of content/weather.json for each three hours, drawn from the region's climate and its seed; how it comes, soaks the ground and goes; the forecast
   wind.gd          the one wind everything asks; wind.gdshaderinc has the same for palms, cloth and leaves, wind_cloth.gd makes flags and windsocks
+  car_shade.gd     the hull a parked car further off throws its shadow with, made from its own shape
   night_lights.gd  what lamps do beyond themselves: a haze round them, their image in a wet street, cones in damp air, headlights and spray of whoever drives, water off the awnings; two draws, no light to the engine, each quad worked out in night_lights.gdshader
   in_the_air.gd    rain, its splashes, steam and leaves on the wind, one mesh in one draw, and how it sounds; wet.gdshaderinc is where the ground is wet
   humanoid.gd      a person's body: how they look (core/wardrobe.gd, from their colours and a number of their own), poses, walking, swimming, carrying, and the stages of a climb, a vault, a roll; what the face shows (`show_mood`, `speak`, `watch`: the head and eyes go to whoever they talk to) and how far the hands are closed (`grip`)
@@ -151,7 +152,10 @@ core/
   leaves.gd        the pictures of leaves, needles and bark, and of what lies on the ground (blades, fallen leaves, grit), drawn once at the start; where a crown's sprays sit. leaves.gdshaderinc turns them to the eye
   trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets
   fallen.gd        who lies on the ground, and a way round them for whoever walks there
-  limp.gd          a falling body: fourteen points and the lengths between them, joints that bend as real ones do, and what is under them; the nearest few at a time, and nothing once it lies still
+  slack.gd         what falls and what it falls on: points, the lengths between them, ground, walls, cars and water, and the rest at the end. Whose points they are is said by the two below; the nearest few at a time, and nothing once it lies still
+  limp.gd          a person falling: fourteen points, and joints that bend as real ones do
+  limp_animal.gd   an animal falling: its points and how far its joints go come out of what its kind says of its body, legs, neck, tail and wings; people come first
+  going_down.gd    the few seconds in which you are seen to go down, or are cuffed and led off, before the hospital or the station has you: the slower clock, the camera, the line of text; any key ends it
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
   roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes, and by the region's "world.roadsides" what people put there
   roadside_things.gd  how those look: a lay-by with a bench, a stall, a trail post, a field gate, bales, a culvert at the foot of a bank, a kilometre stone; the ground worn bare there is drawn over the land, of the same gravel as the road's edge (track.gdshader)
@@ -183,6 +187,7 @@ core/
   races.gd         races (docs/games.md): who waits where and when, the grid, the countdown, places, prizes and records; score_board.gd shows them
   race_course.gd   the line a race is run along, laid from its places by street, over land or over water, and its gates (race_gate.gd)
   race_hand.gd     a rival who drives: racer.gd: on wheels; race_boat.gd: afloat; race_runner.gd: one on foot or swimming
+  race_pilot.gd    a rival who flies, by the same three controls as you: race_plane.gd, race_helicopter.gd; race_ring.gd: a gate that hangs in the air
   shooting_range.gd  the range out of town: a course for each class of weapon, medals, cheaper rounds
   pastimes.gd      who plays what where, and for how much; pastime.gd is one game, with its rules in pastime_darts, _hoops, _arms, _fishing and _golf
   finds.gd         what lies about to be picked up or photographed, with a glint and a sound near by; stunt_jumps.gd: the ramps, and the camera that films you
