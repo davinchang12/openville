@@ -154,7 +154,9 @@ static func span(model: Node3D) -> AABB:
 	var out := AABB()
 	for part in model.get_children():
 		if part is GeometryInstance3D and not part.is_queued_for_deletion():
-			var box: AABB = model.transform * (part.transform * part.get_aabb())
+			# (A skin is one of one, core/plates.gd: how big it is only a renderer knows, or its mesh.)
+			var own: AABB = part.multimesh.mesh.get_aabb() if part is MultiMeshInstance3D else part.get_aabb()
+			var box: AABB = model.transform * (part.transform * own)
 			out = out.merge(box) if out.has_surface() else box
 	return out
 

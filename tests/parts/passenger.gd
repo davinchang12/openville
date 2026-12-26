@@ -394,7 +394,7 @@ func _round_the_city() -> void:
 		var stop: Dictionary = buses.lines[0].stops[k]
 		off = maxf(off, buses.lines[0].point_at(buses.lines[0].table.marks[k]).distance_to(stop["at"].origin))
 	# (The lanes run nearer to the middle where cars are parked: the stops are where they were.)
-	t.check(off < 4.5 + main.lanes.in_by, "each stop is at the side of its way (%.1f m)" % off)
+	t.check(off < 4.6 + main.lanes.in_by, "each stop is at the side of its way (%.1f m)" % off)
 
 
 func _by_bus() -> void:

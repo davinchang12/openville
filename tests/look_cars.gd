@@ -38,6 +38,8 @@ func _one(id: String, which: int) -> void:
 	_main.add_child(model)
 	model.global_position = _here
 	model.sit(0, DRIVERS[which % DRIVERS.size()], 1.0)
+	if "plate" in model:
+		model.plate = load("res://core/plates.gd").of("look:" + id)
 	var box: AABB = model.get_meta("aabb")
 	var nose := box.position.z
 	var tail := box.end.z
