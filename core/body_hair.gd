@@ -117,8 +117,8 @@ const STYLES := {
 	"slick": {"cap": "slick", "far": ["slick", ""], "lies": 1, "combs": [
 		{"rows": [[0.0, 0, 360, 26], [0.24, 0, 360, 22], [0.50, 0, 360, 16], [0.78, 0, 360, 9]], "go": Vector3(0.0, 0.05, 1.0), "long": 0.088, "wide": 0.031, "thick": 0.004, "lift": 0.006, "wild": 0.06, "steps": 4, "low": true}]},
 	"curls": {"cap": "curls", "far": ["curls", ""], "lies": 2, "combs": [
-		{"rows": [[0.0, 48, 312, 18], [0.02, -50, 50, 9]], "tuft": 0.0125, "thick": 0.013, "base": 0.002, "wild": 0.5, "low": true},
-		{"rows": [[0.14, 0, 360, 20], [0.32, 0, 360, 19], [0.50, 0, 360, 16], [0.68, 0, 360, 12], [0.86, 0, 360, 7], [1.0, 0, 360, 1]], "tuft": 0.0175, "thick": 0.019, "base": 0.009, "wild": 0.5}]},
+		{"rows": [[0.0, 48, 312, 18], [0.02, -50, 50, 9]], "tuft": 0.0125, "thick": 0.012, "base": 0.001, "wild": 0.9, "low": true},
+		{"rows": [[0.14, 0, 360, 20], [0.32, 0, 360, 19], [0.50, 0, 360, 16], [0.68, 0, 360, 12], [0.86, 0, 360, 7], [1.0, 0, 360, 1]], "tuft": 0.0170, "thick": 0.016, "base": 0.008, "wild": 0.9}]},
 	"afro": {"cap": "afro", "far": ["afro", ""], "lies": 2, "combs": [
 		{"rows": [[0.02, 44, 316, 16], [0.14, 0, 360, 22], [0.31, 0, 360, 21], [0.49, 0, 360, 17], [0.67, 0, 360, 13], [0.85, 0, 360, 8], [1.0, 0, 360, 1]], "tuft": 0.0205, "thick": 0.018, "base": 0.025, "wild": 0.35}]},
 	"dreads": {"cap": "crop", "far": ["full", "bob"], "lies": 0, "combs": [
@@ -266,7 +266,7 @@ static func _clear_of(p: Vector3, lift: float) -> Vector3:
 	var z := off.z / (_deep(off) + lift)
 	var across := sqrt(x * x + z * z)
 	if off.y >= 0.0:
-		var far := pow(pow(across, 2.5) + pow(off.y / (HALF.y + lift), 2.5), 0.4)
+		var far := pow(pow(across, 2.2) + pow(off.y / (HALF.y + lift), 2.2), 0.4545)
 		if far < 1.0 and far > 0.01:
 			return SKULL + off / far
 	elif p.y > 1.56:
@@ -296,7 +296,7 @@ static func _down_to(p: Vector3, lift: float, much: float) -> Vector3:
 	var z := off.z / (_deep(off) + lift)
 	var across := sqrt(x * x + z * z)
 	if off.y >= 0.0:
-		var far := pow(pow(across, 2.5) + pow(off.y / (HALF.y + lift), 2.5), 0.4)
+		var far := pow(pow(across, 2.2) + pow(off.y / (HALF.y + lift), 2.2), 0.4545)
 		return SKULL + off / lerpf(1.0, far, much) if far > 1.0 else p
 	if p.y > 1.52:
 		var slim := _narrows(p.y) + 0.04
@@ -354,7 +354,7 @@ static func _tufts(out: RefCounted, comb: Dictionary, dice: RandomNumberGenerato
 		for i in int(row[3]):
 			var share := (i + 0.5 + dice.randf_range(-0.3, 0.3) * wild) / float(row[3])
 			var round_it := deg_to_rad(lerpf(row[1], row[2], share) + (float(row[0]) * 97.0 if whole else 0.0))
-			var p := _scalp(round_it, lerpf(_edge(round_it), TOP, sin(float(row[0]) * PI * 0.5)), 0.0)
+			var p := _scalp(round_it, minf(TOP, lerpf(_edge(round_it), TOP, sin(float(row[0]) * PI * 0.5)) + 0.008 * wild * dice.randf_range(-1.0, 1.0)), 0.0)
 			var up := _outward(p)
 			p += up * (float(comb["base"]) + 0.006 * wild * dice.randf_range(-1.0, 1.0))
 			var wide: float = float(comb["tuft"]) * (1.0 + 0.4 * wild * dice.randf_range(-1.0, 1.0))

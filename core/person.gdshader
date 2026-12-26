@@ -466,6 +466,14 @@ void fragment() {
 		float red = (look.a - 0.502) * 2.0;
 		color *= lit * mix(vec3(1.0), red > 0.0 ? vec3(1.05, 0.83, 0.79) : vec3(0.95, 1.03, 1.03), abs(red));
 		rough = mix(0.60, 0.44, smoothstep(0.032, 0.010, front.x) * smoothstep(1.53, 1.56, p.y));
+		// Freckles, on some whose skin is fair.
+		float fair = near ? smoothstep(0.56, 0.70, to_light(skin_color.rgb).r) * step(0.62, fract(dot(features, vec4(5.7, 9.1, 3.3, 0.0)) + 0.31)) : 0.0;
+		if (fair > 0.0) {
+			vec2 spot = p.xy / 0.0052;
+			vec2 luck = fract(sin(vec2(dot(floor(spot), vec2(12.99, 78.23)), dot(floor(spot), vec2(39.35, 11.13)))) * 4375.85);
+			float fleck = length(fract(spot) - 0.3 - 0.4 * luck) - 0.10 - 0.12 * luck.x;
+			color *= mix(vec3(1.0), vec3(0.86, 0.72, 0.62), fair * inside(fleck * 0.0052, pixel) * exp(-pow(length((front - vec2(0.026, 1.620)) / vec2(0.036, 0.016)), 2.0)) * clamp(1.5 - pixel / 0.0016, 0.0, 1.0));
+		}
 		if (ahead && p.y > 1.5) {
 			color = with_face(color, p, pixel);
 		}
@@ -648,7 +656,7 @@ void fragment() {
 					float low = style == 7.0 ? 1.385 : 1.418;
 					if (ahead) {
 						float neck = front.x - max(0.0, (p.y - low) * (style == 7.0 ? 0.55 : 0.36));
-						color = mix(color, style == 3.0 ? vec3(0.02) : bare * 0.82, inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
+						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;
 						vec2 button = vec2(p.x, (fract(p.y / 0.082) - 0.5) * 0.082);
@@ -695,8 +703,15 @@ void fragment() {
 		}
 	} else if (part == SHOE) {
 		color = shoe_color.rgb;
+		float laced = abs(front.x - 0.098);
+		if (p.y < 0.2) {
+			// Sewn together of a cap over the toes, a piece round the heel and one that the laces hold.
+			float seam = min(abs(length(vec2(laced * 1.15, p.z + 0.095)) - 0.060) + step(-0.115, p.z), abs(p.z - 0.018 - 0.35 * (p.y - 0.06)));
+			seam = min(seam, abs(laced - 0.0245) + step(-0.022, p.z) + step(p.z, -0.128) + step(p.y, 0.05));
+			color *= 1.0 - 0.34 * inside(seam - 0.0007, pixel);
+			color *= mix(0.72, 1.0, smoothstep(0.030, 0.042, p.y));
+		}
 		if (p.y < 0.2 && p.z < -0.02 && p.z > -0.125) {
-			float laced = abs(front.x - 0.098);
 			color = mix(color, vec3(0.75), 0.8 * inside(abs(fract(-p.z / 0.018) - 0.5) * 0.018 - 0.0028, pixel) * step(laced, 0.018) * step(0.05, p.y));
 		}
 		rough = 0.6;

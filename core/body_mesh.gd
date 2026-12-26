@@ -681,10 +681,12 @@ static func _legs(woman: bool, legs: String, tucked: bool, near: bool) -> Loft:
 	if not skirt:
 		out.swell(0, Vector3(0.075, 0.905, 0.105), Vector3(0.060, 0.070, 0.060), Vector3(0, 0, 0.010 if woman else 0.006))
 	out.smooth()
-	if fine:
+	if near and not skirt and legs != "tunic":
 		# (One seat, and not two legs put into something: there the light goes over them as over one.)
 		for i in out.points.size():
 			var p := out.points[i]
+			if p.y < 0.80:
+				continue
 			var share := 0.8 * smoothstep(0.80, 0.90, p.y) * smoothstep(1.03, 0.97, p.y)
 			if share > 0.0 and int(out.marks[i].x) == BOTTOM:
 				out.normals[i] = out.normals[i].lerp(Vector3(p.x / 0.0290, 0.0, p.z / 0.0135).normalized(), share).normalized()
@@ -1015,9 +1017,19 @@ static func _on_top(rows: Array, x: float, y: float, ahead: bool, off: float) ->
 		at += 1
 	var share := clampf((y - float(rows[at][0])) / (float(rows[at + 1][0]) - float(rows[at][0])), 0.0, 1.0)
 	var deep := 4 if ahead else 5
-	var s := pow(clampf(absf(x) / lerpf(rows[at][3], rows[at + 1][3], share), 0.0, 0.98), 1.0 / SQUARE)
+	# (On somebody narrow it goes round the side, and not past it.)
+	var wide := lerpf(rows[at][3], rows[at + 1][3], share)
+	if absf(x) > wide * 0.80:
+		x = signf(x) * minf(wide * 0.80 + (absf(x) - wide * 0.80) * 0.35, wide * 0.97)
+	var s := pow(absf(x) / wide, 1.0 / SQUARE)
 	var out := lerpf(rows[at][deep], rows[at + 1][deep], share) * pow(sqrt(1.0 - s * s), SQUARE) + off
 	return Vector3(x, y, lerpf(rows[at][2], rows[at + 1][2], share) - (out if ahead else -out))
+
+
+## How far a chest stands out of the rows of a trunk there (m; `_top` swells it).
+static func _chest(woman: bool, x: float, y: float) -> float:
+	var off := Vector2((absf(x) - 0.066) / 0.054, (y - (1.292 if woman else 1.325)) / 0.050)
+	return (0.028 if woman else 0.008) * exp(-off.length_squared())
 
 
 static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
@@ -1033,7 +1045,15 @@ static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
 				12, SHOE, TRUNK, {"low": "round", "high": "round", "power": 0.6, "sets": 1})
 	var on := _worn(woman, top, TOPS[top].get("tucked", false))
 	var way: Array = bag["way"]
-	if not near:
+	if near:
+		# (Half-way places too: it lies close, and what is round comes through a long straight piece.)
+		var closer: Array = [way[0]]
+		for k in range(1, way.size()):
+			if way[k][2] == way[k - 1][2]:
+				closer.append([(float(way[k][0]) + float(way[k - 1][0])) * 0.5, (float(way[k][1]) + float(way[k - 1][1])) * 0.5, way[k][2]])
+			closer.append(way[k])
+		way = closer
+	else:
 		way = way.filter(func(p: Array) -> bool: return way.find(p) % 2 == 0)
 	var across := Vector2(1.0, float(bag["slant"]) * -1.0).normalized() * float(bag["wide"])
 	var held := Loft.hold(TRUNK, 1.0)
@@ -1044,7 +1064,7 @@ static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
 			for edge: float in [-1.0, 1.0]:
 				var x: float = float(p[0]) * side + across.x * edge
 				var y: float = float(p[1]) + across.y * edge
-				line.append(Vector3(x, float(p[1]) - 0.10 * absf(edge * across.x), 0.004) if p[2] == 0 else _on_top(on, x, y, p[2] == 1, 0.007 if near else 0.011))
+				line.append(Vector3(x, float(p[1]) - 0.10 * absf(edge * across.x), 0.004) if p[2] == 0 else _on_top(on, x, y, p[2] == 1, (0.010 if near else 0.013) + (_chest(woman, x, y) if p[2] == 1 else 0.0)))
 			lines.append(line)
 		var first := out.sets[0].size()
 		out.sheet(lines, SHOE, 0.95, held)
