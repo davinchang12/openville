@@ -106,7 +106,7 @@ func _difference(one: Dictionary, other: Dictionary) -> String:
 		if Recipe.further_of(meshes[i][0]) != Recipe.further_of(others[i]):
 			return "what is drawn further off"
 		for k in mine[Mesh.ARRAY_VERTEX].size():
-			if mine[Mesh.ARRAY_VERTEX][k].distance_to(its[Mesh.ARRAY_VERTEX][k]) > 0.0005 or mine[Mesh.ARRAY_NORMAL][k].angle_to(its[Mesh.ARRAY_NORMAL][k]) > 0.005:
+			if mine[Mesh.ARRAY_VERTEX][k].distance_to(its[Mesh.ARRAY_VERTEX][k]) > 0.00005 or mine[Mesh.ARRAY_NORMAL][k].angle_to(its[Mesh.ARRAY_NORMAL][k]) > 0.005:
 				return "point %d of mesh %d" % [k, i]
 	return ""
 

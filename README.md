@@ -94,6 +94,7 @@ content/
   base/               items and vehicles used everywhere
   regions/<region>/   a city: region.json (layout, building style, spawns) + local items and vehicles
 core/                 engine code (GDScript)
+addons/               what is done when the game is exported
 tests/                headless tests and screenshot tool
 tools/                content validator (runs in CI)
 prototypes/           experiments, like the art style comparison
