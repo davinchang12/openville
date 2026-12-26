@@ -137,6 +137,7 @@ static func _ends(def: Dictionary, front: float, back: float) -> Array:
 				continue
 			var end := part.duplicate()
 			end["sections"] = kept
+			end.erase("well")  # (what is inside is there already)
 			if part.has("arches"):
 				end["arches"] = part["arches"].filter(func(arch: Array) -> bool: return (arch[0] < cut) == ahead)
 			out.append(end)

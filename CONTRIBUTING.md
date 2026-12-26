@@ -36,13 +36,13 @@ Thanks for helping build the city! Most contributions are **content**: plain JSO
 |---|---|
 | `id` | `<base or region>.<snake_case_name>`, unique |
 | `name` | Display name per language. `en` is required, others optional |
-| `model.parts` | Up to 16 parts (a vehicle 30): `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `seat` (looks along -Z: `places` 1 or 2, `shell` the color of its back), `ring` (looks along -Z: `size` `[diameter, diameter, depth]`, `hole` how wide the opening is), and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
+| `model.parts` | Up to 16 parts (a vehicle 40): `box`, `rounded` (a box with its edges rounded, `radius` in meters), `cylinder`, `cone`, `sphere`, `capsule`, `prism`, `seat` (looks along -Z: `places` 1 or 2, `shell` the color of its back), `ring` (looks along -Z: `size` `[diameter, diameter, depth]`, `hole` how wide the opening is), `helm` (a steering wheel, looks along +Z), and `loft` and `wheel` (see [Draw a car](#draw-a-car)) |
 | part `size` | Meters `[x, y, z]`. Cylinders/spheres/capsules use `x` as diameter, `y` as height |
 | part `offset` | Center of the part. The item's origin is on the ground, so a 1 m tall box sits at `y = 0.5` |
 | part `rot` | Rotation in degrees `[x, y, z]` |
 | part `mirror` | `true` draws the part a second time on the other side (`x` turned round): one door mirror makes two |
 | part `color` | A name from `content/palette.json` (no hex codes, which keeps the world consistent) |
-| part `material` | What the surface is made of: `paint`, `lacquer`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`, `cabin` (the inside of a vehicle that is lit after dark), `carpaint` (a vehicle's bodywork). Optional: guessed from the color name |
+| part `material` | What the surface is made of: `paint`, `lacquer`, `concrete`, `asphalt`, `glass`, `window` (glows at night), `light` (lamps), `metal`, `plastic`, `wood`, `foliage`, `cloth`, `skin`, `rubber`, `dark`, `sign`, `cabin` (the inside of a vehicle that is lit after dark), `carpaint` (a vehicle's bodywork), and beside that `gloss` (black glass and trim), `bars` and `net` (a grille), `plate` (a number plate, its letters drawn on it). Optional: guessed from the color name |
 | `tags` | Behaviours, see below |
 | `solid` | `true` if people and cars should bump into it |
 | `economy.price` | Price in dollars |
@@ -74,20 +74,22 @@ Same idea, in `content/base/vehicles/` or `content/regions/<region>/vehicles/`, 
 
 ### Draw a car
 
-A car is a skin over cross-sections, with its windows and lamps painted on. Copy the nearest one in `content/base/vehicles/` and move the numbers. The hatchback is two lofts (body and cabin), four wheels, a dark box for the underside, and door mirrors.
+A car is a skin over cross-sections, with its windows and lamps painted on. Copy the nearest one in `content/base/vehicles/` and move the numbers. The hatchback is two lofts (body and cabin), four wheels, a dark box for the underside, door mirrors, and what is inside: seats, a dashboard, a steering wheel.
 
 **`loft`** is the skin. It has no `size`:
 
 | Field | Means |
 |---|---|
-| `sections` | 2 to 16 cross-sections from front to back, each `[z, half_low, half_high, y_low, y_high]`: where it is, its half width at the bottom and at the top, its lowest and its highest point. A bonnet, a raked windscreen and a roof are only `y_high` going up and down. Put sections close together where the shape bends (a bumper), far apart where it does not |
+| `sections` | 2 to 20 cross-sections from front to back, each `[z, half_low, half_high, y_low, y_high]`: where it is, its half width at the bottom and at the top, its lowest and its highest point. A bonnet, a raked windscreen and a roof are only `y_high` going up and down. Put sections close together where the shape bends (a bumper), far apart where it does not |
 | `corner` | how round each cross-section is: 0.05 a rectangle, 1 an ellipse, 0.3 to 0.45 a car |
 | `points` | how many points go round it (16; 8 to 12 for something small) |
+| `profile` | a cross-section with a shape of its own, in place of `corner` and `points`: a body with sills and a shoulder that catches the light is `soft`, `crisp`, `square`, `low`, `hips` or `van`, a cabin that bends over to its roof `cabin` or `cabin_square` (`PROFILES` in `core/model_faces.gd`) |
 | `arches` | wheel arches, `[z, y, radius]`: an opening in the lower edge round that point, dark inside |
+| `lip` | the edge round each arch: `[how wide, how far it stands out]`, in the color of the skin, or `[wide, out, color, material]` for a strip of plastic |
 | `lining` | the color of the inside, seen through its windows (default `dark`); with one it is lit after dark |
 | `open` | `true` leaves out the underside, for a skin whose bottom nobody sees |
-| `well` | an open boat: hollows the hull out `from` one z `to` another, down to `floor` (y) and `wall` (m) in from its skin, with a `color` and `material` inside and a `"rim": [wide, high, color, material]` round it. The sections go up to the gunwale all along |
-| `marks` | up to 20 flat shapes (40 on a vehicle) painted on the skin, each cut into it, so they cost no draw call and never flicker |
+| `well` | an open boat, or the inside of a car under its cabin: hollows the hull out `from` one z `to` another, down to `floor` (y) and `wall` (m) in from its skin, with a `color` and `material` inside and a `"rim": [wide, high, color, material]` round it. The sections go up to the gunwale all along |
+| `marks` | up to 20 flat shapes (60 on a vehicle) painted on the skin, each cut into it, so they cost no draw call and never flicker |
 
 A **mark** has a `color`, a `material`, and:
 
@@ -97,9 +99,11 @@ A **mark** has a `color`, a `material`, and:
 | `shape` | the points round it, with no hollow corners. Two points are the corners of a rectangle (a door's edge is a rectangle 1.5 cm wide) |
 | `mirror` | `true` for a second one with `x` turned round (a pair of headlamps) |
 | `depth` | `[from, to]` along the way you look, to keep a lamp from running back along the body |
+| `sunk` | how far it lies in the skin (m), with sides round it: a grille 0.03. Less than nothing stands out of it: a door handle -0.02, a plate -0.01 |
+| `seen` | `close` for a pane in a frame that is dark too: from afar only the frame is drawn |
 | `role` | what the game does with it. `front_bumper`, `rear_bumper`, `hood` and `door` are panels: what is painted with one comes off in a crash. `tail_lamp` brightens when braking, and is the rear signal and the reverse light. `head_lamp` is the front signal. `driver_window` is the window broken to get in: a vehicle that can be locked needs one |
 
-**`wheel`** is a tyre and its rim: `size` is `[width, diameter, diameter]`, `color` the rim's, `spokes` how many (0: a plain steel wheel). Give the one on the left and `mirror` it. Each wheel follows the ground under it, rolls, and steers if it is in front of the middle. A vehicle on land needs at least one.
+**`wheel`** is a tyre and its rim: `size` is `[width, diameter, diameter]`, `color` the rim's, `spokes` how many (0: a plain steel wheel), `style` how they go (`star`, `twin`, `fork`, `blade`, `slim`), `rim` how much of the wheel it is (0.68), `inside` the color of its depth, `disc` a motorbike's brake as a share of the wheel. Give the one on the left and `mirror` it. Each wheel follows the ground under it, rolls, and steers if it is in front of the middle. A vehicle on land needs at least one.
 
 Give the bodywork the material `carpaint`. A model with `carpaint` in it is drawn as one mesh whatever its colors, so everything else on it has to be `plastic`, `metal`, `glass`, `rubber`, `dark`, `cloth`, `wood`, `paint`, `cabin` or `light`. `paints`, a list of palette colors next to `model`, is what the bodywork comes in: which car has which goes by the car, not by the dice. Witnesses and the police radio name a car by it, so every color in `paints` needs a word of its own in `content/ui/strings.json`, as `color_<name>`.
 
@@ -107,7 +111,9 @@ Give the bodywork the material `carpaint`. A model with `carpaint` in it is draw
 
 `model.seats` lists where people sit, their hips as `[x, y, z]`, the driver first, for a car that keeps to the right (the sides are swapped where they keep to the left). Whoever is in it is drawn there: leave `"open": true` on the body's loft so that it has no floor of its own under the cabin, and keep the glass see-through dark. A wheel with `"open": true` is only its spokes (a motorbike's, a bicycle's).
 
-Aim at 3,000 triangles or fewer (4,000 at most). From afar a simpler mesh is made for you. `tests/parts/vehicles.gd` prints what each vehicle takes, and the pictures `studio_vehicles_front` and `studio_vehicles_back` that CI draws of a branch named `look/...` show them all.
+A part with `"driver": true` (the steering wheel, the dials) goes to the side the driver sits on.
+
+A car is seen from an arm's length and from across the street. From beyond about 7 m on a phone, and 20 on a large screen, it is drawn with less (and on a phone only the nearest one ever has all of it: `core/up_close.gd`): skins without their finest marks, simpler wheels, plain boxes for seats and small rounded parts. That is worked out for you (`further` in `core/model_faces.gd`) and costs no draw call. A part with `"seen": "close"` (a wiper) is not there at all from further off, one with `"seen": "further"` only then. Aim at 8,000 triangles or fewer close by (10,000 at most) and 3,500 beyond that (4,000 at most). From afar a third, simpler mesh is made for you, of 1,000 at most. It keeps the car's face (headlamps, what they are let into, a `net` or `bars` grille 11 cm high or more) and leaves out other marks narrower than 14 cm, so give a car a grille of one of those materials. `tests/parts/vehicles.gd` prints what each vehicle takes, and the pictures `studio_vehicles_front` and `studio_vehicles_back` that CI draws of a branch named `look/...` show them all.
 
 ### How it drives
 
