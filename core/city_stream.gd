@@ -119,6 +119,7 @@ var _owed := 0.0  # µs: the last step went on so much longer than there was tim
 var _waited := 0  # so many pictures there was no time left for it
 var _solid_wanted: Array[int] = []
 var _wanted: Array[Vector2i] = []  # (number, which layers of it)
+var _small := {}  # number -> the CityBlock its walls were made with, which knows its small things
 var _bare := {}  # number -> true: its walls came first, and its small things are due as well
 var _props: Array[Array] = []  # [the Node3D of a block's solids, what is still to be put there]
 var _going: Array[int] = []
@@ -509,7 +510,11 @@ func _work() -> bool:
 		_making_layers = layers & next.y
 		if _making_layers & 1 << MeshBatcher.MAIN and layers & ~_making_layers & 1 << MeshBatcher.FINE:
 			_bare[number] = true
-		if _making_layers != 0:
+		if _making_layers == 1 << MeshBatcher.FINE and _small.has(number):
+			_making = _small[number]
+			_small.erase(number)
+			_making.make_small()
+		elif _making_layers != 0:
 			_making = CityBlock.new(lots, lots.by_number[number], ground_at, _making_layers, PHONE_PIECE if reach < PHONE else (0 if shadows else PIECE))
 	elif not _apart.is_empty():
 		_take_apart()
@@ -560,6 +565,9 @@ func _put_prop() -> void:
 func _finish() -> void:
 	var number: int = _making.block["number"]
 	var root := _making.root
+	if _making_layers & (1 << MeshBatcher.MAIN | 1 << MeshBatcher.FINE) == 1 << MeshBatcher.MAIN:
+		_making.put_away()
+		_small[number] = _making
 	_making = null
 	_layers[number] = int(_layers.get(number, 0)) | _making_layers
 	if _making_layers & 1 << MeshBatcher.FINE:
@@ -594,6 +602,7 @@ func _let_go(number: int) -> void:
 		_built[number].queue_free()
 		_built.erase(number)
 		_layers.erase(number)
+		_small.erase(number)
 		_bare.erase(number)
 	elif _solid.has(number):
 		_apart.append(_solid[number])

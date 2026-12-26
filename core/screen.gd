@@ -75,10 +75,10 @@ const WAITS := 3
 ## So much of the time between two pictures may be filled: what else comes in it, nobody knows. For
 ## what is missing right in front of you it is a little more.
 const FILLED := 0.8
-const FILLED_IN_FRONT := 0.9
+const FILLED_IN_FRONT := 0.85
 ## A picture that is late waits for the screen's next one, a sixtieth of a second later: so much of
-## that (µs) may be filled as well, for nobody sees it.
-const LATER := 12500.0
+## that (µs) may be filled as well, for nobody sees it. (Not all: past that it is later still.)
+const LATER := 5000.0
 ## No more than so much of it counts as drawing: some devices wait for the screen in there.
 const DRAWN := 0.2
 ## A picture that came after this many times as long as it should: the one before it was late, and

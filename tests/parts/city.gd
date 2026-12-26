@@ -5,6 +5,8 @@ extends RefCounted
 
 const Buildings := preload("res://core/city_buildings.gd")
 const Screen := preload("res://core/screen.gd")
+const CityBlock := preload("res://core/city_block.gd")
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const Lanes := preload("res://core/lanes.gd")
@@ -406,6 +408,14 @@ func _check_layers(t: Node) -> void:
 	var from_afar: Array = parts.call()
 	_city.settle(Vector3(middle.x + 45.0, 0.2, middle.y))
 	var near: Array = parts.call()
+	var points := func(root: Node3D) -> int:
+		var mesh: ArrayMesh = (root.get_node("Fine") as MeshInstance3D).mesh
+		return range(mesh.get_surface_count()).reduce(func(sum: int, k: int) -> int: return sum + mesh.surface_get_array_len(k), 0)
+	var alone := CityBlock.new(_city.lots, _city.lots.blocks[at], _city.ground_at, 1 << MeshBatcher.FINE)
+	while not alone.step():
+		pass
+	t.check(points.call(_city.root_of(at)) == points.call(alone.root) and points.call(alone.root) > 1000, "the small things that were kept with its walls are all there are (%d points, %d made by themselves)" % [points.call(_city.root_of(at)), points.call(alone.root)])
+	alone.drop()
 	_city.fit(185.0, 130.0, 1.0, true)
 	_city.settle(Vector3(middle.x + 45.0, 0.2, middle.y))
 	var shaded: Array = parts.call()
