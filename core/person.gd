@@ -1034,6 +1034,16 @@ func struck(velocity: Vector3, by: Node) -> void:
 	_body.set_pose("thrown")
 
 
+## Off a scooter that stops under them, going at `going`: out of its saddle, as they sat there.
+func off_the_saddle(def: Dictionary, seat: Transform3D, going: Vector3) -> void:
+	if Injury.hit(Vector3(going.x, 0.0, going.z).length()) > 0.0:
+		global_position = seat.origin
+		rotation.y = seat.basis.get_euler().y
+		_body.ride(def)
+		_body.settle()
+	struck(going, null)
+
+
 ## Touched by something too slow to hurt: out of its way. (Whoever may not run stays:
 ## an officer doesn't step aside for a car; nor does someone waving for a taxi, when it is
 ## what rolls up to them.)
