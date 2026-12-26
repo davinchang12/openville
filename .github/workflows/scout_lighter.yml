@@ -1,0 +1,95 @@
+name: Scout lighter
+on:
+  push:
+    branches: [scout/lighter]
+permissions:
+  contents: read
+jobs:
+  template:
+    name: template ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: same, options: ""}
+          - {name: speed, options: "optimize=speed"}
+          - {name: full, options: "optimize=speed lto=full"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - id: kept
+        uses: actions/cache@v4
+        with:
+          path: template
+          key: template-${{ matrix.name }}-${{ matrix.options }}-${{ hashFiles('tools/build_template.sh') }}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Build it
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          echo "scons==4.10.1 --hash=sha256:bd9d1c52f908d874eba92a8c0c0a8dcf2ed9f3b88ab956d0fce1da479c4e7126" > scons.txt
+          pip install -q --only-binary :all: --require-hashes -r scons.txt
+          mkdir -p template
+          lscpu | grep "Model name"; free -g | head -2
+          time sh tools/build_template.sh "$PWD/template/web_nothreads_release.zip" ${{ matrix.options }} > build.txt 2>&1 || { tail -60 build.txt; exit 1; }
+          tail -8 build.txt
+      - run: |
+          unzip -l template/*.zip; mkdir x; unzip -q -d x template/*.zip; gzip -9 -k x/godot.wasm; brotli -k x/godot.wasm 2>/dev/null || true; ls -l x
+      - uses: actions/upload-artifact@v4
+        with:
+          name: template-${{ matrix.name }}
+          path: template
+          retention-days: 7
+  code:
+    name: code ${{ matrix.n }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: {n: [1, 2, 3]}
+    env: {ARMS: "now=d93e25c1:official:- step30=d93e25c1:official:step30 empty=d93e25c1:official:empty400"}
+    steps: &play
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 0}
+      - uses: actions/download-artifact@v4
+        with: {path: templates, pattern: "template-*"}
+        continue-on-error: true
+      - name: Godot
+        run: |
+          mkdir -p ~/godot-cache && cd ~/godot-cache
+          base="https://github.com/godotengine/godot/releases/download/4.7.2-stable"
+          curl -sSL -o godot.zip "${base}/Godot_v4.7.2-stable_linux.x86_64.zip"
+          unzip -q godot.zip && mv Godot_v4.7.2-stable_linux.x86_64 godot && rm godot.zip
+          curl -sSL -o templates.tpz "${base}/Godot_v4.7.2-stable_export_templates.tpz"
+          T=~/.local/share/godot/export_templates/4.7.2.stable; mkdir -p $T
+          unzip -q -j templates.tpz templates/web_nothreads_release.zip templates/version.txt -d $T && rm templates.tpz
+          mkdir -p "$GITHUB_WORKSPACE/templates/template-official" && cp $T/web_nothreads_release.zip "$GITHUB_WORKSPACE/templates/template-official/"
+      - name: The builds
+        run: sh tests/scout_build.sh
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: A browser
+        run: |
+          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
+          playwright install --with-deps chromium > /dev/null
+          lscpu | grep "Model name"
+      - name: Play them by turns
+        run: python tests/scout_ab.py pace 58 $(for arm in $ARMS; do echo "${arm%%=*}=build/${arm%%=*}"; done)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ab-${{ github.job }}-${{ matrix.n }}
+          path: pace/ab.json
+          retention-days: 7
+  engine:
+    name: engine ${{ matrix.n }}
+    needs: template
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: {n: [1, 2, 3, 4]}
+    env: {ARMS: "official=d93e25c1:official:- same=d93e25c1:same:- speed=d93e25c1:speed:- full=d93e25c1:full:-"}
+    steps: *play
