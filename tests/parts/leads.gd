@@ -554,8 +554,8 @@ func _driven() -> void:
 	await t.frames(2)
 
 
-## Somebody has run from their car and left it in the road, just before a junction. (That is how
-## she once stood behind one for longer than anyone sits still for.)
+## Two have run from their cars and left them side by side in the road, just before a junction.
+## (Behind one of those she once stood for longer than anyone sits still for.)
 func _past_an_empty_car() -> void:
 	var her := await _with_her()
 	if her == null:
@@ -565,19 +565,24 @@ func _past_an_empty_car() -> void:
 	await t.frames(5)
 	player.enter_vehicle(car)
 	await t.frames(5)
-	var left: Node3D = main.spawn_vehicle("base.coupe", Vector3(1.3, 0.1, 11.2), car.rotation.y, "test:left")
+	var left: Array[Node3D] = [main.spawn_vehicle("base.coupe", Vector3(2.6, 0.1, 9.0), car.rotation.y, "test:left"),
+			main.spawn_vehicle("base.coupe", Vector3(-0.4, 0.1, 9.0), car.rotation.y, "test:left_too"), main.spawn_vehicle("base.coupe", Vector3(-3.4, 0.1, 9.0), car.rotation.y, "test:left_as_well")]
 	var from := player.global_position
 	main.route.mark(from - car.global_basis.z * 200.0)
 	var begun: bool = ride.begin()
 	t.quickly()
-	await _until(45.0, func() -> bool: return Places.flat(player.global_position, from) > 30.0)
+	var took := [0]
+	await _until(75.0, func() -> bool:
+		took[0] += 1
+		return Places.flat(player.global_position, from) > 24.0)
 	t.quickly(false)
-	t.check(begun and Places.flat(player.global_position, from) > 30.0, "an empty car in the road does not hold her up for long (%.0f m on, %s)" % [Places.flat(player.global_position, from), _at_her_wheel(ride)])
+	t.check(begun and took[0] < 60 * 36, "empty cars all over the road do not hold her up for long (%.0f m on after %.0f s, %s)" % [Places.flat(player.global_position, from), took[0] / 60.0, _at_her_wheel(ride)])
 	ride.stop(false)
 	main.route.mark(Vector3.INF)
 	main.systems["company"].restore({})
 	car.queue_free()
-	left.queue_free()
+	for one in left:
+		one.queue_free()
 	await t.frames(2)
 
 
