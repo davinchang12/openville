@@ -1369,6 +1369,8 @@ func _eased(pace: float, room: float, delta: float) -> float:
 	if now - _went_in > 10 and delta < 0.1:
 		_going = 0.0  # (they stood)
 	_went_in = now
+	if delta >= 0.1:
+		_going = pace  # (out of the picture, a few steps at a time)
 	_going = move_toward(_going, pace, (maxf(pace * PULLS, BOLTS if state == "flee" else 0.0) if _going < pace else SLOWS) * delta)
 	if room < 2.0:
 		_going = minf(_going, sqrt(2.0 * BRAKES * maxf(room, 0.0)) + 0.25)
