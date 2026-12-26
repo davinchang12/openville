@@ -2812,8 +2812,7 @@ func _run() -> void:
 			car.remove_from_group("traffic")
 			car.queue_free()
 	# Nor anyone on foot in the way: they cross on the cars' red, running one over is a
-	# crime, and a driver who is wanted gets no ticket. (This check failed once in 26 runs
-	# with nothing to say why; that is the likeliest cause, and it says more now.)
+	# crime, and a driver who is wanted gets no ticket.
 	for walker in get_tree().get_nodes_in_group("npc"):
 		var walker_from: Vector3 = walker.global_position - junction
 		if absf(walker_from.x) < 9.0 and walker_from.z > -12.0 and walker_from.z < 22.0:
@@ -2826,6 +2825,9 @@ func _run() -> void:
 	var ran_into := {}
 	GameState.health = GameState.MAX_HEALTH
 	ride.repair()
+	# (Gone at the end of this step and not before: put where one of them stood now, the ride
+	# runs into it, and is not at the light in time. One go in thirteen had one there.)
+	await frames(2)
 	ride.global_position = junction + Vector3(2.8, 0.6, 16)
 	ride.rotation.y = 0.0
 	player.enter_vehicle(ride)
