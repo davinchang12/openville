@@ -47,9 +47,14 @@ const LIMBS := [7, 8, 9, 10]
 const EASY := [0.945, 0.985, 0.88, 0.965]
 const THEIRS := [0.042, -0.06, 0.085, -0.10]
 const SOFTLY := 0.12
-## On their front no shin stays up in the air: from hip to ankle it is no less than this (m), pushed
-## there so softly.
-const PRONE_LEG := 0.68
+## However they lie, no shin stands on its knee: with the foot so much higher than the knee, and the
+## knee no higher than this over the hip (m), it topples away from them (m/s²; one that leans on a
+## wall is pressed down it). It opens the leg to so much from hip to ankle (m), pushed there so
+## softly, as both legs of somebody on their front are.
+const FOOT_OVER := 0.15
+const KNEE_OVER := 0.15
+const TOPPLES := 30.0
+const LEG_OPEN := 0.68
 const FALLS_OPEN := 0.3
 
 ## How far a thigh goes back and out, in, and up (of its length, seen from the hips); an upper arm
@@ -111,7 +116,7 @@ const STOPS_IN := 0.45
 ## Slower than this at every point (m/s) for so long (s), it lies still. Or: once the trunk is slower
 ## than the first of these and the limbs than the second, and no knee stands up, for LULL, all of it
 ## is held back more and more over EBBS, until it does. Or so long after it came down, whatever it
-## was at. (A knee may stand up after all, once they have lain there for so long.)
+## was at. (A knee or a foot may stand up after all, once they have lain there for so long.)
 const STILL := 0.09
 const STILL_FOR := 0.2
 const CALM := Vector2(0.5, 2.0)
@@ -119,6 +124,8 @@ const LULL := 0.15
 const EBBS := 0.5
 const KNEE_UP := 0.3
 const KNEE_FOR := 1.6
+## (But nobody lies still with a part of them further in the ground than this, m.)
+const SINKS := 0.03
 const DONE_AFTER := 3.0
 const DONE_AFTER_SPARING := 2.0
 ## Ground is what is no steeper than this (the up of its normal).
@@ -183,6 +190,9 @@ var _pressed := PackedFloat32Array()
 var _quiet := 0.0
 var _calm := 0.0
 var _mended := 0
+## Is it a left, a right shin that stands up, and does it lean on a wall?
+var _shin_up: Array[bool] = [false, false]
+var _shin_leans: Array[bool] = [false, false]
 var _tone := 1.0
 ## What is under each point, and the wall by it, as a plane; and where it last was clear.
 var _up := PackedVector3Array()
@@ -413,6 +423,15 @@ func _step(going: Vector3) -> void:
 		q[i] = at
 		p[i] = at + v
 		had += v.length_squared() * float(KILOS[i])
+	for i in 2:
+		_shin_up[i] = down_for >= 0.0 and _stands_on_its_knee(q, i)
+		_shin_leans[i] = _shin_up[i] and _leans(q, ANKLE_L + i)
+		if _shin_leans[i]:
+			p[ANKLE_L + i].y -= TOPPLES * STEP * STEP
+		elif _shin_up[i]:
+			var away := p[KNEE_L + i] - p[HIP_L + i]
+			away.y = 0.0
+			p[ANKLE_L + i] += away.normalized() * (TOPPLES * STEP * STEP)
 	_pressed.fill(0.0)
 	var eased := minf(time / 0.4, 1.0)
 	var ends := _ends
@@ -518,9 +537,9 @@ func _keep_room(p: PackedVector3Array, eased: float) -> void:
 		var most := mosts[k]
 		var limb := k - 7
 		var is_limb := limb >= 0 and limb < 4
-		var falls_open := prone and down_for >= 0.0 and (limb == 0 or limb == 1)
+		var falls_open := (limb == 0 or limb == 1) and down_for >= 0.0 and (prone or _shin_up[limb] and not _shin_leans[limb])
 		if falls_open:
-			least = PRONE_LEG * _size
+			least = LEG_OPEN * _size
 		if is_limb:
 			most = lerpf(most, _drawn_up[limb], eased if limb > 1 or not prone else 0.0)
 		if far >= least * least and far <= most * most:
@@ -680,6 +699,29 @@ func _no_snap(p: PackedVector3Array) -> void:
 			p[i] = _was[i] + all + went.limit_length(SNAPS)
 
 
+func _stands_on_its_knee(p: PackedVector3Array, i: int) -> bool:
+	var knee := p[KNEE_L + i].y
+	return p[ANKLE_L + i].y - knee > FOOT_OVER * _size and knee - p[HIP_L + i].y < KNEE_OVER * _size
+
+
+func _leans(p: PackedVector3Array, i: int) -> bool:
+	return _walled[i] > 0 and p[i].dot(_wall[i]) - _wall_at[i] < _thick[i] + 0.03
+
+
+## Is any of it in the ground? (It was asked for by turns: a foot may have gone over a kerb since.)
+func _sunk() -> bool:
+	var is_sunk := false
+	for i in POINTS:
+		_feel(i)
+		is_sunk = is_sunk or _height(_p, i) < _thick[i] - SINKS
+	return is_sunk
+
+
+## How high a point is over what is under it.
+func _height(p: PackedVector3Array, i: int) -> float:
+	return p[i].dot(_up[i]) - _level[i]
+
+
 func _come_to_rest(p: PackedVector3Array) -> void:
 	if down_for < 0.0:
 		return
@@ -693,8 +735,8 @@ func _come_to_rest(p: PackedVector3Array) -> void:
 			limbs = maxf(limbs, went)
 	trunk = sqrt(trunk) / STEP
 	limbs = sqrt(limbs) / STEP
-	var knee := maxf(p[KNEE_L].dot(_up[KNEE_L]) - _level[KNEE_L], p[KNEE_R].dot(_up[KNEE_R]) - _level[KNEE_R])
-	if trunk < CALM.x and limbs < CALM.y and (knee < KNEE_UP or down_for > KNEE_FOR):
+	var highest := maxf(maxf(_height(p, KNEE_L), _height(p, KNEE_R)), maxf(_height(p, ANKLE_L), _height(p, ANKLE_R)))
+	if trunk < CALM.x and limbs < CALM.y and (highest < KNEE_UP or down_for > KNEE_FOR):
 		_calm += STEP
 	else:
 		_calm = maxf(0.0, _calm - 2.0 * STEP)
@@ -703,7 +745,12 @@ func _come_to_rest(p: PackedVector3Array) -> void:
 		for i in POINTS:
 			p[i] = _was[i].lerp(p[i], goes)
 	_quiet = _quiet + STEP if maxf(trunk, limbs) * goes < STILL else 0.0
-	if _quiet > STILL_FOR or goes < 0.1 or down_for > (DONE_AFTER_SPARING if Screen.sparing else DONE_AFTER):
+	var done := down_for > (DONE_AFTER_SPARING if Screen.sparing else DONE_AFTER)
+	if done or _quiet > STILL_FOR or goes < 0.1:
+		if not done and _sunk():
+			_calm = 0.0
+			_quiet = 0.0
+			return
 		rests = true
 		if is_instance_valid(_under):
 			on_car = _under
@@ -729,6 +776,11 @@ func _mend(p: PackedVector3Array, q: PackedVector3Array, k: int) -> void:
 	if off.length_squared() > 0.0002:
 		p[end] += off * 0.5
 		q[end] += off * 0.5
+		# (In the ground, as it is drawn: what it hangs on comes up for it.)
+		var deep := minf(_thick[end] - _height(p, end) - off.dot(_up[end]) * 0.5, 0.05)
+		if deep > 0.0 and down_for >= 0.0:
+			p[joint] += _up[end] * deep * 0.5
+			q[joint] += _up[end] * deep * 0.5
 
 
 # --- What is round it -------------------------------------------------------------------------

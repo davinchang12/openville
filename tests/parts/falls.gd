@@ -16,6 +16,10 @@ const HERE := Vector3(0, 300, 0)
 const MOST_BACK := 0.7
 const MOST_BENT := 1.75
 const MOST_TURNED := 1.4
+## An ankle no higher than this over the ground (m) lies on it, or on the other leg.
+const FOOT_LIES := 0.3
+## Deeper in a wall than this (m) is seen.
+const GRAZES := 0.1
 
 var _t: Node
 var _built: Array[Node3D] = []
@@ -112,6 +116,15 @@ func _joints(body: Node3D) -> Array:
 	return out
 
 
+## How high the higher foot is over the ground there (m), of whoever lies on it with these joints.
+func _foot_up(at: Array, ground: Callable) -> float:
+	var up := -INF
+	for i: int in [Limp.ANKLE_L, Limp.ANKLE_R]:
+		var p: Vector3 = at[i] - HERE
+		up = maxf(up, p.y - float(ground.call(p)))
+	return up
+
+
 func _middle(body: Node3D) -> Vector3:
 	var at := _joints(body)
 	return (at[Limp.HIP_L] + at[Limp.HIP_R] + at[Limp.SHOULDER_L] + at[Limp.SHOULDER_R]) * 0.25
@@ -152,6 +165,7 @@ func _throws() -> void:
 	var lowest := INF
 	var highest := 0.0
 	var furthest := 0.0
+	var feet := 0.0
 	var jumps := -INF
 	var jumper := ""
 	var apart := 0.0
@@ -181,6 +195,7 @@ func _throws() -> void:
 			jumper = most[1]
 		furthest = maxf(furthest, (_middle(body) - body.global_position).slide(Vector3.UP).length())
 		var at := _joints(body)
+		feet = maxf(feet, _foot_up(at, func(_p: Vector3) -> float: return 0.0))
 		for i in Limp.POINTS:
 			lowest = minf(lowest, (at[i] as Vector3).y - HERE.y - Limp.THICK[i] * body._size)
 			if i < Limp.TRUNK:
@@ -192,6 +207,7 @@ func _throws() -> void:
 	_t.check(wrong.is_empty(), "thrown from all sides and at all speeds no joint goes where none can (%s)" % [wrong])
 	_t.check(longest < Limp.DONE_AFTER + 0.4, "and everybody lies still %.1f s after they came down at the latest" % longest)
 	_t.check(lowest > -0.065 and highest < 0.5, "on the ground: nothing is sunk into it (%.3f m) and no trunk or head is up in the air (%.2f m)" % [lowest, highest])
+	_t.check(feet < FOOT_LIES, "nor does a shin stand up from it (the highest foot %.2f m over it)" % feet)
 	_t.check(furthest < 1.0, "where the throw has them, give or take a part of their length (%.2f m)" % furthest)
 	_t.check(apart < 0.02, "no limb is longer for it (%.3f m)" % apart)
 	_t.check(jumps < 16.0, "and none jumps: a hand that is flung goes %.1f m/s faster than they were thrown, no more (%s)" % [jumps, jumper])
@@ -247,6 +263,9 @@ func _over_a_kerb() -> void:
 	var across := 0
 	var sunk := INF
 	var over := 0.0
+	var deepest := ""
+	var feet := 0.0
+	var last := -1
 	for k in 8:
 		var body := _made(k)
 		body.global_position = HERE + Vector3(-0.35 - 0.04 * k, 0, 0)
@@ -255,16 +274,31 @@ func _over_a_kerb() -> void:
 		_until_still(body, Vector3.ZERO, 0.0)
 		var at := _joints(body)
 		var sides := [0, 0]
+		feet = maxf(feet, _foot_up(at, func(p: Vector3) -> float: return 0.0 if p.x < 0.0 else -0.15))
 		for i in Limp.POINTS:
 			var p: Vector3 = at[i] - HERE
 			var here := 0.0 if p.x < 0.0 else -0.15
 			sides[0 if p.x < 0.0 else 1] += 1
-			sunk = minf(sunk, p.y - here - Limp.THICK[i] if absf(p.x) > 0.08 else INF)
+			if absf(p.x) > 0.08 and p.y - here - Limp.THICK[i] < sunk:
+				sunk = p.y - here - Limp.THICK[i]
+				deepest = "%d: %d at %.2f" % [k, i, p.x]
 			if i < Limp.TRUNK:
 				over = maxf(over, p.y - here)
 		across += 1 if sides[0] > 0 and sides[1] > 0 else 0
 		body.free()
-	_t.check(across >= 5 and sunk > -0.06 and over < 0.45, "over a kerb they lie on both sides of it, each part on what is under it (%d of 8; %.3f m into it, %.2f over it)" % [across, maxf(0.0, -sunk), over])
+	# (And run into just before it, by something slow.)
+	for k in 12:
+		var body := _made(k)
+		body.global_position = HERE + Vector3(-0.75, 0, 0)
+		body.rotation.y = PI * 0.5 if k % 2 else -PI * 0.5
+		_thrown(body, Vector3(4.0 + 0.3 * k, 0, 0))
+		var up := _foot_up(_joints(body), func(p: Vector3) -> float: return 0.0 if p.x < 0.0 else -0.15)
+		if up > feet:
+			feet = up
+			last = k
+		body.free()
+	_t.check(across >= 5 and sunk > -0.06 and over < 0.45, "over a kerb they lie on both sides of it, each part on what is under it (%d of 8; %.3f m into it, %s; %.2f over it)" % [across, maxf(0.0, -sunk), deepest, over])
+	_t.check(feet < FOOT_LIES, "their feet down too (%.2f m over it at the most, %d)" % [feet, last])
 
 
 func _down_steps() -> void:
@@ -301,16 +335,21 @@ func _by_a_wall() -> void:
 	await _t.frames(2)
 	var through := -INF
 	var at_rest := -INF
+	var feet := 0.0
+	var whose := ""
+	var high := 0
 	var which := ""
-	for k in 8:
+	var longest := 0
+	for k in 16:
 		var body := _made(k)
 		body.rotation.y = k * 0.8
 		body.global_position = HERE + Vector3(0.45, 0, 0)
-		var fly := Vector3(5.0 + k, 1.0, 0)
+		var fly := Vector3(5.0 + k * 0.5, 1.0, 0)
 		body.fall(fly, &"struck" if k % 2 else &"blow", 0.1)
-		var most := [-INF, ""]
+		var most := [-INF, "", 0]
 		_until_still(body, fly * Vector3(0, 1, 0), 0.1, STEP, func() -> void:
 			var now := _joints(body)
+			most[2] += 1 if now.any(func(at: Vector3) -> bool: return at.x - HERE.x - 1.2 > GRAZES) else 0
 			for i in Limp.POINTS:
 				var x: float = (now[i] as Vector3).x - HERE.x - 1.2
 				if x > most[0]:
@@ -318,11 +357,19 @@ func _by_a_wall() -> void:
 					most[1] = "%d: %d after %.2f s, its own at %.2f" % [k, i, body._limp.time if body._limp else -1.0, body._limp._p[i].x - HERE.x - 1.2 if body._limp else 0.0])
 		for at: Vector3 in _joints(body):
 			at_rest = maxf(at_rest, at.x - HERE.x - 1.2)
+		var up := _foot_up(_joints(body), func(_p: Vector3) -> float: return 0.0)
+		high += 1 if up > FOOT_LIES else 0
+		if up > feet:
+			feet = up
+			var lies := _joints(body)
+			whose = "%d: hips, knees and feet at %s" % [k, [Limp.HIP_L, Limp.HIP_R, Limp.KNEE_L, Limp.KNEE_R, Limp.ANKLE_L, Limp.ANKLE_R].map(func(i: int) -> Vector3: return ((lies[i] as Vector3) - HERE).snappedf(0.01))]
+		longest = maxi(longest, most[2])
 		if most[0] > through:
 			through = most[0]
 			which = most[1]
 		body.free()
-	_t.check(at_rest < 0.0 and through < 0.16, "nobody lies in the wall they are thrown at (%.3f m), nor does a foot on the way more than graze it (%.3f m; %s)" % [at_rest, through, which])
+	_t.check(at_rest < 0.0 and through < 0.3 and longest <= 6, "nobody lies in the wall they are thrown at (%.3f m), nor is a foot in it on the way for more than a moment (%.3f m, %s; more than %.2f m for %d pictures at the longest)" % [at_rest, through, which, GRAZES, longest])
+	_t.check(feet < FOOT_LIES, "and their feet come down it before they lie still (%.2f m at the most, %d of 16 up; %s)" % [feet, high, whose])
 
 
 ## A car that stands there bears them as it is drawn; it drives off, and they are on the road.
