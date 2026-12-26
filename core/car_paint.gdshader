@@ -18,8 +18,13 @@ uniform sampler2D glows : filter_nearest, repeat_disable;  // what a lamp shines
 varying vec3 world;
 varying vec3 place;  // on the vehicle itself (m)
 
-// A number plate's letters, three squares wide and five high, a bit for each: OVL 482.
-const int LETTERS[7] = {31599, 23402, 18727, 0, 23497, 31727, 29671};
+// A number plate (core/plates.gd): all the signs there are, eight in a row, and those of this
+// vehicle, two in each of the four.
+uniform sampler2D signs : filter_linear_mipmap, repeat_disable;
+uniform vec3 plate_ink = vec3(0.02);
+uniform vec3 plate_field = vec3(0.9);
+uniform vec3 plate_band = vec3(0.5);
+varying flat vec4 number;
 
 /** How much of a line of the pattern is here, once it is too fine for the picture the share of it there is. */
 float line_of(float along, float share) {
@@ -28,21 +33,27 @@ float line_of(float along, float share) {
 	return mix(smoothstep(share + wide * 2.0, max(share - wide * 2.0, 0.0), off), share, clamp(wide * 2.0 - 0.4, 0.0, 1.0));
 }
 
-/** `up`: 0 to 1 from the plate's lower edge to its upper one, 2 to 3 on a small one. */
-float letters(vec2 at, float up) {
-	float along = (at.y < 0.0 ? -at.x : at.x) / (up > 1.5 ? 0.028 : 0.048) + 3.5;  // (read from ahead or from behind)
-	float row = ((up > 1.5 ? up - 2.0 : up) - 0.2) / 0.6;
-	float column = (fract(along) - 0.14) / 0.72;
-	if (along < 0.0 || along >= 7.0 || row < 0.0 || row >= 1.0 || column < 0.0 || column >= 1.0) {
-		return 0.0;
+/** `up`: 0 to 1 from the plate's lower edge to its upper one, 2 to 3 on a small one. `blur`: how wide a pixel is there (m). */
+vec3 plate(vec2 at, float up, float blur) {
+	float wide = up > 1.5 ? 0.028 : 0.048;
+	float along = (at.y < 0.0 ? -at.x : at.x) / wide + 3.5;  // (read from ahead or from behind)
+	float high = up > 1.5 ? up - 2.0 : up;
+	float ink = 0.0;
+	if (along > 0.0 && along < 7.0 && high > 0.12 && high < 0.98) {
+		int k = int(along);
+		int two = int((k < 4 ? (k < 2 ? number.x : number.y) : (k < 6 ? number.z : number.w)) + 0.5);
+		int which = (k & 1) == 0 ? two % 32 : two / 32;
+		vec2 cell = vec2(float(which % 8), float(which / 8)) + vec2(fract(along), (0.98 - high) / 0.86);
+		ink = textureLod(signs, cell / vec2(8.0, 4.0), clamp(log2(blur * 28.0 / wide), 0.0, 3.0)).r;
 	}
-	int bit = (4 - int(row * 5.0)) * 3 + int(column * 3.0);
-	return float((LETTERS[int(along)] >> (14 - bit)) & 1);
+	ink = mix(ink, 0.3, clamp(blur * 90.0 - 0.6, 0.0, 1.0));
+	return mix(high < 0.1 ? plate_band : plate_field, plate_ink, ink);
 }
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	place = VERTEX;
+	number = INSTANCE_CUSTOM;
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
 
@@ -74,7 +85,7 @@ void fragment() {
 		// Dust off the road, up to the sills.
 		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), smoothstep(0.12, 0.62, place.y));
 		if (finish.a > 0.9) {
-			color *= 1.0 - 0.9 * mix(letters(place.xz, UV.y), 0.3, clamp(fwidth(place.x) * 90.0 - 0.6, 0.0, 1.0));
+			color *= plate(place.xz, UV.y, fwidth(place.x));
 		} else if (finish.a > 0.5) {
 			// A net of wires, on the dark behind it.
 			vec2 mesh = vec2(place.x + place.y, place.x - place.y) / 0.034;

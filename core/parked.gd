@@ -10,6 +10,7 @@ extends Node3D
 
 const StreetMesh := preload("res://core/street_mesh.gd")
 const Screen := preload("res://core/screen.gd")
+const Plates := preload("res://core/plates.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 
 const LOOKS_EVERY := 0.2
@@ -146,10 +147,18 @@ func _spare(bay: Dictionary, from: Vector3) -> CharacterBody3D:
 		var car: CharacterBody3D = _real[number]
 		if _bays[number]["id"] == bay["id"] and _bays[number]["paint"] == bay["paint"] and _is_left(number, from) and _as_new(car):
 			_real.erase(number)
+			_is_now(car, bay["key"])
 			car.global_transform = bay["at"]
 			car.reset_physics_interpolation()
 			return car
 	return null
+
+
+## Another car than the one it was: its own number, and its own lock.
+func _is_now(car: CharacterBody3D, key: String) -> void:
+	car.key = key
+	car.plate = Plates.of(key)
+	car.security.setup(car, car.def, key)
 
 
 func _let_go(from: Vector3) -> bool:

@@ -33,7 +33,7 @@ var dents: Array = []
 ## The panels that are gone: [role, side].
 var off: Array = []
 
-var _skin: MeshInstance3D
+var _skin: MultiMeshInstance3D
 var _whole: Mesh
 var _pieces: Dictionary = {}  # [role, side] -> the triangles of the whole mesh it is
 var _points := PackedVector3Array()
@@ -51,9 +51,9 @@ static var _waiting: Array[Array] = []
 
 
 ## skin: the instance that draws the bodywork from close by. pieces: from the recipe.
-func setup(skin: MeshInstance3D, pieces: Dictionary) -> void:
+func setup(skin: MultiMeshInstance3D, pieces: Dictionary) -> void:
 	_skin = skin
-	_whole = skin.mesh if skin else null
+	_whole = skin.multimesh.mesh if skin else null
 	_pieces = pieces
 	_names = pieces.keys()
 
@@ -158,7 +158,7 @@ func mend() -> void:
 	off.clear()
 	_points = PackedVector3Array()
 	if _skin:
-		_skin.mesh = _whole
+		_skin.multimesh.mesh = _whole
 
 
 ## What is wrong with it, as plain numbers for a save, and back from them.
@@ -229,7 +229,7 @@ func _show() -> void:
 	arrays[Mesh.ARRAY_INDEX] = _index
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_skin.mesh = mesh
+	_skin.multimesh.mesh = mesh
 
 
 func _add(point: Vector3, normal: Vector3, tint: Color, finish: Vector2) -> int:

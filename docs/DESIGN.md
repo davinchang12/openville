@@ -80,6 +80,7 @@ core/
   city_plan.gd     where a city's streets and blocks lie: a grid, or a plan with bent lines, streets of different widths, merged blocks and shores; everyone who asks about a street asks this
   street_mesh.gd   a city's streets as one mesh and one draw, each piece told what it is; road.gdshader paints the lanes, arrows, bays and crossings of region "city.streets" on it
   street_sheet.gd  what years have done to the asphalt (patches, tar, cracks, manholes), drawn once at the start as a picture that repeats
+  plates.gd        what is on a vehicle's number plate, by what the vehicle is, and how plates look there
   parked.gd        the cars in the bays of the wide streets: vehicles near you, their stand-ins further off
   city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
   city_lots.gd     what stands on every block of a planned city, every address and landmark, worked out at the start and not built yet

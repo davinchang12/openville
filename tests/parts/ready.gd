@@ -61,7 +61,7 @@ func _its_own_points(t: Node) -> void:
 		await t.frames(1)
 		waited += 1
 	t.check(loose[0] != null and waited >= 3 and waited < 60, "a crash is bent into the metal over the next pictures, and the panel comes off (%d of them)" % waited)
-	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share (at the moment of the crash it took %.2f ms)" % (blow / 1000.0))
+	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.multimesh.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share (at the moment of the crash it took %.2f ms)" % (blow / 1000.0))
 	plain.free()
 	painted.free()
 

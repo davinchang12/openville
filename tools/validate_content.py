@@ -878,6 +878,19 @@ def check_street_paint(path: Path, city: dict) -> None:
             err(path, f"city.streets.{key} must say how often each of {sorted(known)} is there, as numbers above 0")
 
 
+def check_plates(path: Path, plates) -> None:
+    """What the number plates of a region look like (core/plates.gd): "A" is any letter, "0" any digit."""
+    if not isinstance(plates, dict):
+        err(path, "plates must be an object")
+        return
+    form = plates.get("form", "0")
+    if not (isinstance(form, str) and re.fullmatch(r"[A0*#]{1,7}", form) and "0" in form):
+        err(path, "plates.form must be up to 7 of 'A' (a letter), '0' (a digit), '*' (a sun) and '#' (a leaf)")
+    for key in ("ink", "field", "band"):
+        if key in plates and not (isinstance(plates[key], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", plates[key])):
+            err(path, f"plates.{key} must be a \"#rrggbb\" color")
+
+
 def check_houses(path: Path, houses, city: dict, items: dict) -> None:
     """Someone else's homes: one in each of these blocks of the grid, locked, some with an
     alarm, and something worth taking inside."""
@@ -1123,6 +1136,7 @@ def main() -> int:
         buildings = region.get("city", {}).get("buildings", {})
         check_building_looks(path, buildings)
         check_street_paint(path, region.get("city", {}))
+        check_plates(path, region.get("plates", {}))
         colors = list(buildings.get("wall_colors", [])) + list(buildings.get("trim_colors", [])) + region.get("npc_colors", []) + region.get("npc_skins", [])
         colors += [c for c in buildings.get("awning_colors", []) if c != "stripe"]
         for pair in buildings.get("sign_colors", []):

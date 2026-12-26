@@ -13,6 +13,7 @@
 	},
 	"driving_side": "right",
 	"traffic_light_compliance": 0.95,
+	"plates": {"form": "AA*0000", "ink": "#1c4f5c", "field": "#fbf5e6", "band": "#e8765a"},
 	"start_money": 50,
 	"npc_count": 24,
 	"npc_colors": [

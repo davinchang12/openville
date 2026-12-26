@@ -17,7 +17,7 @@ const PER_METRE := 512.0 / 12.0
 const LIDS: Array[Vector2] = [Vector2(3.1, 6.2), Vector2(9.0, 18.6)]
 const LID := 0.38
 
-const TAR := Color(0.14, 0.95, 0.44)
+const TAR := Color(0.07, 0.95, 0.44)
 const CRACK := Color(0.16, 0.8, 0.42)
 
 var _sheet: Image
@@ -119,9 +119,9 @@ func _seams() -> void:
 ## Long ones that wander, sealed with a band of tar that has worn thin in places, and nets of fine
 ## ones where nobody came: each begins and ends in nothing.
 func _cracks() -> void:
-	for k in 12:
+	for k in 14:
 		var heading := (0.0 if k % 3 == 0 else PI * 0.5) + _dice.randf_range(-0.5, 0.5)
-		_wander(_anywhere(), heading, _dice.randf_range(1.5, 6.0), 3, TAR, 0.16, 0.55)
+		_wander(_anywhere(), heading, _dice.randf_range(1.8, 6.5), 3, TAR, 0.16, 0.8)
 	for k in 6:
 		var middle := _anywhere()
 		for n in 16:

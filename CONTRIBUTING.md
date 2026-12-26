@@ -255,6 +255,8 @@ The radio's songs are `content/radio/*.mp3`, made by `tools/make_radio.py` (it n
 
 `traffic` sets the cars on the streets: `count` (the most the streets hold; where a road leads into the city, cars change places with the road's one for one), `vehicles` (vehicle ids), `variants` (for one of those ids, a list of vehicles it may turn out to be, which one by where it sets out from: more kinds of car without moving the dice) and `speed` (`[min, max]` m/s). Cars keep to the region's `driving_side`, and `traffic_light_compliance` (0 to 1) is the share of drivers who stop on red.
 
+`plates` (optional) is what the number plates look like: `form`, up to seven signs (`A` a letter, `0` a digit, `*` a sun, `#` a leaf: `"AA*0000"`), and the `"#rrggbb"` colors `ink`, `field` and `band` (along the lower edge). Every vehicle has a number of its own, by what it is; a respray gives it another.
+
 A bigger city has a `city.plan` in place of `blocks_x` and `blocks_z`. It is built block by block as the player comes near. Bayport's is the example; `core/city_plan.gd` and `core/city_lots.gd` say what each part means:
 
 - `plan`: `first` (the lowest block, `[x, z]`), `columns` and `rows` (`blocks`: how wide each is in meters; `streets`: how wide the street before each and after the last is, 0 for none), `bend` (how far each line is moved, so streets need not be straight), `map` (a letter for every block) with its `legend` (`district`, and `shore`: `beach`, `quay`, `marina` or `verge` for a block at the edge), `merge` (`[x, z, across, down]`: several blocks made one) `gates` (where roads leave) and `title_at` (optional: which z the title looks at from the sea).

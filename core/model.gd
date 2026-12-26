@@ -6,6 +6,7 @@ extends Node3D
 const Body := preload("res://core/vehicle_body.gd")
 const Humanoid := preload("res://core/humanoid.gd")
 const Recipe := preload("res://core/recipe.gd")
+const Plates := preload("res://core/plates.gd")
 
 ## Its wheels at rest: {"center": Vector3, "radius": float}, in the order of the parts,
 ## the left one of a pair first.
@@ -19,6 +20,13 @@ var body := Body.new()
 ## Where people sit in it, their hips: [x, y, z], the driver first. (x is for a car that
 ## keeps to the right; `sit` swaps the sides where they keep to the left.)
 var seats: Array = []
+## What is on its number plates (core/plates.gd).
+var plate := "":
+	set(value):
+		plate = value
+		if _skin:
+			_skin.multimesh.set_instance_custom_data(0, Plates.packed(plate))
+var _skin: MultiMeshInstance3D
 var _roles: Dictionary = {}
 var _people: Dictionary = {}  # seat -> who is drawn there
 var _flat := {}  # the wheels whose tyre is flat
@@ -59,8 +67,13 @@ func setup(recipe: Dictionary) -> void:
 	_roles = recipe["roles"]
 	seats = recipe.get("seats", [])
 	for drawn in recipe["drawn"]:
-		var instance := MeshInstance3D.new()
-		instance.mesh = drawn["mesh"]
+		var instance: GeometryInstance3D
+		if drawn["what"] == "skin":
+			_skin = Plates.instance(drawn["mesh"])
+			instance = _skin
+		else:
+			instance = MeshInstance3D.new()
+			instance.mesh = drawn["mesh"]
 		instance.material_override = drawn["material"]
 		instance.visibility_range_begin = drawn["from"]
 		instance.visibility_range_end = drawn["to"]
@@ -75,7 +88,7 @@ func setup(recipe: Dictionary) -> void:
 				glass = instance
 				glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			"skin":
-				body.setup(instance, recipe["panels"])
+				body.setup(_skin, recipe["panels"])
 	for kind in recipe["wheels"]:
 		var several := MultiMesh.new()
 		several.transform_format = MultiMesh.TRANSFORM_3D
