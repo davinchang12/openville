@@ -214,7 +214,7 @@ func _all_kinds() -> void:
 			else:
 				one.health = 0.1
 				one.struck(Vector3(9.0, 0.0, 2.0 * k - 4.0), null)
-			var fell := one.body.falls()
+			var fell: bool = one.body.falls()
 			var took := _until_still(one)
 			for i in 0 if fell else 60:  # (one that only goes slack)
 				one.step(STEP, true)
@@ -422,7 +422,7 @@ func _gets_up() -> void:
 	var one := _one("base.dog", 1)
 	one.health = 500.0
 	one.struck(Vector3(8, 0, 0), null)
-	var fell := one.body.falls()
+	var fell: bool = one.body.falls()
 	var lowest := INF
 	var stood := 0.0
 	var highest_step := 0.0
@@ -448,7 +448,7 @@ func _asleep() -> void:
 		body.gives_way = true
 	var one := _one("bayport.cougar", 3)
 	one.put_to_sleep()
-	var fell := one.body.falls()
+	var fell: bool = one.body.falls()
 	_until_still(one)
 	var lies := one.body.place(0, one.body.shape.at[0]) - one.global_position
 	# Picked up, on a stretcher: the body goes along as it lies.
@@ -471,12 +471,12 @@ func _far_off() -> void:
 	camera.global_position = HERE + Vector3(0, 3, 90)
 	var one := _one("base.deer", 1)
 	_shoot(one)
-	var plain := one.body.falls()
+	var plain: bool = one.body.falls()
 	one.free()
 	camera.fov = 14.0
 	one = _one("base.deer", 1)
 	_shoot(one)
-	var close := one.body.falls()
+	var close: bool = one.body.falls()
 	one.free()
 	camera.fov = 75.0
 	camera.global_position = stood
