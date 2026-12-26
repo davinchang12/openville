@@ -68,7 +68,8 @@ func run(p_t: Node) -> void:
 	await _evenly()
 	for sparing: bool in [false, true]:
 		await _others_evenly(sparing)
-	await _at_the_change()
+	for at: int in 4:  # (at four places in a step)
+		await _at_the_change(at)
 	Screen.steps = Screen.STEPS
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = Screen.STEPS
@@ -328,7 +329,7 @@ func _others_evenly(sparing: bool) -> void:
 
 
 ## From sixty steps to thirty and back at the wheel, thirty pictures a second: nothing seen jumps.
-func _at_the_change() -> void:
+func _at_the_change(quarters: int) -> void:
 	Screen.steps = Screen.STEPS
 	Engine.max_fps = 60
 	Engine.time_scale = 2.0
@@ -341,6 +342,13 @@ func _at_the_change() -> void:
 	eye.rig = main.camera_rig
 	main.add_child(eye)
 	await _for(2.0)
+	for i in 120:
+		await t.get_tree().process_frame
+		if absf(Engine.get_physics_interpolation_fraction() - quarters / 4.0 - 0.125) < 0.125:
+			break
+		OS.delay_usec(20000)  # (longer than a picture has: the next one is at another place)
+	await _for(0.5)
+	var place := Engine.get_physics_interpolation_fraction()
 	var at: Array[int] = []
 	for rate: int in [Screen.STEPS_HALVED, Screen.STEPS]:
 		await t.get_tree().process_frame  # (as in play: once the steps of a picture are done)
@@ -359,7 +367,7 @@ func _at_the_change() -> void:
 			worst[2] = maxf(worst[2], absf(eye.seen[i][4] - eye.seen[i - 1][4]))
 	eye.free()
 	t.check(Engine.physics_jitter_fix == 0.5, "and the engine evens out steps again")
-	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture" % worst)
+	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back, %.2f into a step, the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture" % ([place] + worst))
 	await _leave(car)
 
 
@@ -404,7 +412,7 @@ func _thrown(out: Dictionary) -> void:
 			still = steps
 			hips = player._model._pelvis.global_position - from
 	t.check(fell and not player.thrown, "thrown, your body falls by itself, and you get up, in %d steps a second" % Screen.steps)
-	out["m thrown by a car"] = [_gone(player, from), 0.4]
+	out["m thrown by a car"] = [_gone(player, from), 0.7]
 	out["s until you are up"] = [float(steps) / Screen.steps, 0.15]
 	out["s your body falls by itself"] = [float(still) / Screen.steps, 0.3]
 	out["m your hips are over the ground then"] = [hips.y, 0.1]

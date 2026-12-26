@@ -7,13 +7,17 @@ extends RefCounted
 ## next step all of it is back in its place.
 ##
 ## (Only as far as that differs from what it was of late: where pictures come evenly nothing is
-## moved at all. Not in the air nor on the water, where a vehicle's look has its own way to lean.)
+## moved at all. Not in the air nor on the water, where a vehicle's look has its own way to lean.
+## With sixty steps nothing is moved either, but it is known how far it would be: so the change to
+## thirty shows in no picture, and after the one back it gives way little by little.)
 
 const Screen := preload("res://core/screen.gd")
 ## Further than this in one step (m): put there, not gone there.
 const PUT := 5.0
 ## How much of the difference is forgotten in each picture.
 const FORGETS := 0.08
+## So many pictures after a change back to sixty steps nothing is moved on any more.
+const GIVES_WAY := 60.0
 
 ## Who is moved on in this picture, and how far (m, in the world).
 static var who: Node3D
@@ -25,8 +29,9 @@ static var ahead := 0.0
 var _rig: Node3D
 var _from := Vector3.ZERO  # where they stood before the last step
 var _stepped := false
-var _went := Vector3.ZERO  # in that step
-var _usual := 0.0
+var _goes := Vector3.ZERO  # m/s, in that step
+var _usual := 0.0  # s from the last step to a picture, of late
+var _share := 0.0  # of what is missing that they are moved on by
 var _looks := {}  # what of them is moved on now -> where it rests
 
 
@@ -53,25 +58,25 @@ func _on_step() -> void:
 
 ## (After the steps, and before anyone has done anything for the picture.)
 func _on_picture() -> void:
+	var since := Engine.get_physics_interpolation_fraction() / Screen.steps
+	_usual = lerpf(_usual, since, FORGETS)
+	_share = 1.0 if Screen.steps == Screen.STEPS_HALVED else maxf(0.0, _share - 1.0 / GIVES_WAY)
 	var target := _whom()
-	var over := Engine.get_physics_interpolation_fraction()
 	if target != who:
 		_put_back()
 		who = target
 		_stepped = false
-		_went = Vector3.ZERO
-		_usual = over
+		_goes = Vector3.ZERO
+	ahead = (since - _usual) * _share if who else 0.0
 	if who == null:
-		ahead = 0.0
 		return
 	if _stepped:
 		_stepped = false
-		_went = (who.global_position - _from) * Vector3(1, 0, 1)
-		if _went.length() > PUT:
-			_went = Vector3.ZERO
-	_usual = lerpf(_usual, over, FORGETS)
-	by = _went * (over - _usual)
-	ahead = (over - _usual) / Screen.STEPS_HALVED
+		var went := (who.global_position - _from) * Vector3(1, 0, 1)
+		_goes = went * Screen.steps if went.length() < PUT else Vector3.ZERO
+	by = _goes * ahead
+	if _share == 0.0:
+		return
 	# (Who sits in it is put there in the step, not carried by it.)
 	for one: Variant in [who, who.get("driver")]:
 		if not is_instance_valid(one) or not one.get("_model"):
@@ -84,11 +89,11 @@ func _on_picture() -> void:
 		look.position.z = _looks[look].z + on.z
 
 
-## Whoever the camera follows, if they go by steps and with one of them to a picture: you on your own
+## Whoever the camera follows, if they go by steps: you on your own
 ## feet, or what you drive on wheels. (Not what carries you: that has its own way of going, and you
 ## would shake in your seat.)
 func _whom() -> Node3D:
-	if Screen.steps != Screen.STEPS_HALVED or not is_instance_valid(_rig):
+	if not is_instance_valid(_rig):
 		return null
 	var target: Variant = _rig.target
 	if not is_instance_valid(target):
