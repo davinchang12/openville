@@ -32,6 +32,9 @@ class Land extends Node:
 	func may_call(_path: String, _at: Vector3) -> bool:
 		return false
 
+	func on_road(_at: Vector3) -> bool:
+		return false
+
 	func openness(_at: Vector3, _from: float, _swims: bool) -> float:
 		return 0.0
 
@@ -55,6 +58,7 @@ func run(look: Node) -> void:
 	var was: Node = Animal.land
 	_land = Land.new()
 	_land.height = func(x: float, z: float) -> float: return _ground(Vector3(x, _at.y + 1.0, z))
+	_land.world = look._main  # (the dogs of the town ask it too)
 	look._main.add_child(_land)
 	Animal.land = _land
 	_floor([[-12.0, 24.0, 0.0]])

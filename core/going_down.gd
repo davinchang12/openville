@@ -34,6 +34,9 @@ const OFF := 6.2
 const HIGH := 0.86
 const ROUND := 0.4
 const FOV := 46.0
+## Of somebody at the wheel nothing is to be seen from over the roof: from the side, and low.
+const ROUND_A_CAR := 2.0
+const HIGH_BY_A_CAR := 0.3
 const NEAREST := 1.5
 ## So much room is as good as any (m); and where there is less, it looks for it at these other places.
 const ROOM := 4.5
@@ -42,6 +45,7 @@ const TRIES_HIGH: Array[float] = [1.0, 0.65, 0.4]
 ## What is solid keeps this far from it (m), and it goes no faster than that back out again (m/s).
 const MARGIN := 0.3
 const COMES_BACK := 3.0
+const VEHICLES := 4  # (their collision layer: one that comes to a stop there is in the way too)
 ## The body in the air, along the ground and in the water.
 const GRAVITY := 20.0
 const DRAG := 11.0
@@ -308,9 +312,13 @@ func _look_for_room() -> void:
 		wants = maxf(OFF, float(_player.vehicle.def.get("camera", OFF)) * 1.2)
 	var most := -1.0
 	var lift := HIGH if how == &"down" else HIGH * 0.42
+	var turn := ROUND
+	if _player.vehicle and _player.vehicle.sitting() == "drive":
+		lift = HIGH_BY_A_CAR
+		turn = ROUND_A_CAR
 	for round_by in TRIES_ROUND:
 		for high in TRIES_HIGH:
-			var yaw := _yaw.x + ROUND + round_by
+			var yaw := _yaw.x + turn + round_by
 			var room := _room(_focus, _way(yaw, lift * high), wants)
 			if room > most + 0.4:
 				most = room
@@ -331,8 +339,11 @@ func _room(from: Vector3, way: Vector3, far: float) -> float:
 	var space := _player.get_world_3d().direct_space_state
 	var side := way.cross(Vector3.UP).normalized() * MARGIN * 0.7
 	var least := far
+	var yours: Array[RID] = [_player.get_rid()]
+	if _player.vehicle:
+		yours.append(_player.vehicle.get_rid())
 	for off: Vector3 in [Vector3.ZERO, side, -side]:
-		var ray := PhysicsRayQueryParameters3D.create(from, from + off + way * (far + MARGIN), 1 | Trunks.LAYER)
+		var ray := PhysicsRayQueryParameters3D.create(from, from + off + way * (far + MARGIN), 1 | VEHICLES | Trunks.LAYER, yours)
 		var hit := space.intersect_ray(ray)
 		if not hit.is_empty():
 			least = minf(least, from.distance_to(hit["position"]) - MARGIN)

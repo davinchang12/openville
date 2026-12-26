@@ -88,6 +88,7 @@ func _until(seconds: float, there: Callable) -> bool:
 
 ## The moment is so far on (s of a clock), or over.
 func _on_to(seconds: float) -> void:
+	await _t.frames(3)  # (it begins at the end of the step you were hit in)
 	await _until(12.0, func() -> bool: return not _moment.on or _moment.time >= seconds)
 
 
@@ -225,6 +226,7 @@ func _at_the_wheel() -> void:
 	Input.action_release("move_forward")
 	_moment.skip()
 	await _woke_up("killed at the wheel", 1000, hour)
+	await _afresh()
 	car.free()
 
 
@@ -241,6 +243,7 @@ func _off_a_bike() -> void:
 	_t.check(_moment.on and _player.vehicle == null and _player.body().is_limp() and _player.body()._pelvis.global_position.y - _street.y < 0.6, "off two wheels you go, onto the road (%.1f m from it)" % from_it)
 	_moment.skip()
 	await _woke_up("shot off a motorbike", 1000, hour)
+	await _afresh()
 	bike.free()
 
 
@@ -465,6 +468,7 @@ func _left_in_the_middle() -> void:
 	_moment._exit_tree()
 	_t.check(slow < 0.7 and Engine.time_scale == 1.0 and AudioServer.get_bus_effect_count(0) == _effects, "left in the middle, the clock and the sound are as they were")
 	_moment._muffle = AudioEffectLowPassFilter.new()
-	_moment._put_back()
+	if _moment.on:
+		_moment._put_back()
 	_main._wake_up()
 	await _until(6.0, func() -> bool: return not _player.away)

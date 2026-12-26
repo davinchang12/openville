@@ -73,6 +73,7 @@ func _put(at: Vector3, yaw: float, hour := 15.5) -> void:
 	_player.get_up()
 	_main.day_night.set_time(hour)
 	GameState.health = GameState.MAX_HEALTH
+	GameState.money = 1200
 	_player.global_position = at + Vector3.UP * 0.1
 	_player.velocity = Vector3.ZERO
 	_player.set_facing(yaw)
@@ -165,13 +166,17 @@ func _by_a_wall() -> void:
 		return
 	var space := _player.get_world_3d().direct_space_state
 	await _put(_street, _yaw())
-	var side := _along.cross(Vector3.UP)
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(_street + Vector3.UP * 1.2, _street + Vector3.UP * 1.2 + side * 40.0, 1))
+	var hit := {}
+	for side: Vector3 in [_along.cross(Vector3.UP), -_along.cross(Vector3.UP)]:
+		for on in range(-30, 31, 6):
+			var from := _street + _along * on + Vector3.UP * 1.4
+			if hit.is_empty():
+				hit = space.intersect_ray(PhysicsRayQueryParameters3D.create(from + side * 9.0, from + side * 45.0, 1))
 	if hit.is_empty():
 		_look._not_drawn("going_wall", "no house there")
 		return
 	var normal: Vector3 = hit["normal"]
-	var at: Vector3 = hit["position"] + normal * 0.6 - Vector3.UP * 1.0
+	var at: Vector3 = hit["position"] + normal * 0.6 - Vector3.UP * 1.2
 	await _put(at, atan2(-normal.x, -normal.z))
 	await _strip("wall", DOWN, func() -> void: GameState.hurt(500.0))
 
