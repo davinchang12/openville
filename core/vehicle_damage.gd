@@ -215,6 +215,7 @@ func explode() -> void:
 	if player:
 		if player.vehicle == vehicle:
 			player.exit_vehicle()
+			player.velocity = vehicle.global_basis.x * 4.0 + Vector3.UP * 3.0
 			GameState.hurt(GameState.MAX_HEALTH)
 		else:
 			var d := player.global_position.distance_to(where)

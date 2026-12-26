@@ -118,7 +118,7 @@ func _hold(delta: float) -> void:
 	_caught_for = _caught_for + delta if caught else 0.0
 	if _caught_for >= HOLDS:
 		_caught_for = 0.0
-		world.busted()
+		world.busted(self)
 
 
 ## The chase is over, or it has long lost it: it can go once nobody sees that.

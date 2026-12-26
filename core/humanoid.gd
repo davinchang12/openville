@@ -117,7 +117,7 @@ var headless := false:
 
 ## The height of the hips in a pose that is not standing (m), and how far the body is
 ## tipped over (degrees: 90 on the back, -90 on the face).
-const LOW := {"sit": 0.47, "aboard": 0.47, "sip": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
+const LOW := {"slumped": 0.47, "slumped_up": 0.47, "hands_up_sitting": 0.47, "sit": 0.47, "aboard": 0.47, "sip": 0.47, "drive": 0.47, "ride": 0.86, "down": 0.14, "prone": 0.14, "sunbathe": 0.14}
 const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 ## Whoever nothing holds up any more is in one of these, whichever way they really lie (`fall`), and
 ## gets up off the ground in one of those (`rise`): from the back or from the front.

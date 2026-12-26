@@ -100,6 +100,8 @@ func frames(count: int) -> void:
 const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "aftermath", "gangs", "sea_traffic", "leads", "street_talk"]
 
 func hush(world: Node, quiet := true) -> void:
+	# (You go down, or are taken, in no time: tests/parts/going_down.gd looks at how.)
+	world.systems["going_down"].at_once = true
 	for system: String in STREET_LIFE + ["wildlife"]:
 		world.systems[system].process_mode = PROCESS_MODE_DISABLED if quiet else PROCESS_MODE_INHERIT
 

@@ -83,15 +83,19 @@ func take(p_car: Node3D, p_course: RefCounted, rival: Dictionary, dice: int, p_a
 	car.crewed = true
 	car.remove_from_group("interactable")
 	_paces = paces_of(car, course, nerve, lerpf(0.8, 1.0, nerve))
-	var look: Dictionary = rival.get("look", {})
-	if not car._model.seats.is_empty():
-		car._model.sit(0, look, car.get_tree().get_first_node_in_group("world_root")._driving_side())
+	sit(car, rival.get("look", {}))
+
+
+## Somebody in the driver's seat of it, who looks like that. (Whoever drives.)
+static func sit(what: Node3D, look: Dictionary) -> void:
+	if not what._model.seats.is_empty():
+		what._model.sit(0, look, what.get_tree().get_first_node_in_group("world_root")._driving_side())
 		return
 	var rider := Humanoid.new()
 	rider.configure(String(look.get("shirt", "navy")), String(look.get("pants", "denim")), String(look.get("skin", "skin_tan")))
-	rider.drive(car)
-	rider.position = Content.vec3(car.def.get("seat", [0, 0, 0]))
-	car._model.add_child(rider)
+	rider.drive(what)
+	rider.position = Content.vec3(what.def.get("seat", [0, 0, 0]))
+	what._model.add_child(rider)
 
 
 ## How fast each point of a course can be taken in a vehicle by somebody with so much nerve,

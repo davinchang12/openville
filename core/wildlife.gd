@@ -175,10 +175,11 @@ func _move(delta: float) -> void:
 		var one := animals[i]
 		one.waited += delta
 		var off := eye.distance_to(one.get_position())
-		var every := 1 if off < CLOSE else 2 if off < HERE else 4 if off < YONDER else SELDOM
+		var falls := one.body.falls()
+		var every := 1 if off < CLOSE or falls else 2 if off < HERE else 4 if off < YONDER else SELDOM
 		if (_frame + i) % every != 0:
 			continue
-		if off > 9.0 and (_frame + i) % SELDOM != 0 and camera and not camera.is_position_in_frustum(one.get_position() + Vector3.UP * 0.5):
+		if off > 9.0 and not falls and (_frame + i) % SELDOM != 0 and camera and not camera.is_position_in_frustum(one.get_position() + Vector3.UP * 0.5):
 			continue
 		one.step(minf(one.waited, 0.3), off < CLOSE)
 		one.waited = 0.0

@@ -92,7 +92,7 @@ func can_interact(player: Node) -> bool:
 
 func _hands() -> Vector3:
 	var hands := super()
-	if driver and not wrecked and not sunk:
+	if driver and not driver.get("away") and not wrecked and not sunk:
 		hands.z = Input.get_axis("rise", "sink")
 	return hands
 

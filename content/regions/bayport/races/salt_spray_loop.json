@@ -1,0 +1,37 @@
+{
+	"id": "bayport.salt_spray_loop",
+	"name": {"en": "Salt Spray Loop", "id": "Lingkar Buih Laut"},
+	"about": {"en": "Seaplanes: over the pier, down the length of the beach, round the lab and home by the open sea. Twice.", "id": "Pesawat apung: melewati dermaga, menyusuri pantai, memutari lab, lalu pulang lewat laut lepas. Dua kali."},
+	"order": 13,
+	"hours": [7, 19],
+	"fee": 250,
+	"prize": 1800,
+	"only": true,
+	"lends": "base.dabchick",
+	"laps": 2,
+	"start": {"pier": "end", "offset": [-1.2, 0, -24]},
+	"legs": [
+		{"by": "plane", "way": "air", "through": [
+			{"pier": "end", "offset": [111, 18, 10]},
+			{"pier": "end", "offset": [-189, 16, -26]},
+			{"landmark": "sea_lab", "offset": [214, 18, 70]},
+			{"landmark": "sea_lab", "offset": [-1, 42, 75]},
+			{"landmark": "sea_lab", "offset": [-124, 70, -13]},
+			{"landmark": "sea_lab", "offset": [-34, 72, -107]},
+			{"landmark": "sea_lab", "offset": [96, 60, -49]},
+			{"landmark": "sea_lab", "offset": [145, 52, 153]},
+			{"pier": "end", "offset": [-334, 50, 182]},
+			{"pier": "end", "offset": [-84, 34, 200]},
+			{"pier": "end", "offset": [136, 26, 194]},
+			{"pier": "end", "offset": [231, 20, 102]}
+		]}
+	],
+	"rivals": [
+		{"name": "Hesper", "nerve": 0.93, "paint": "orange", "look": {"shirt": "brick", "pants": "dark", "skin": "skin_medium"}},
+		{"name": "Isandro", "nerve": 0.89, "paint": "teal_dark", "look": {"shirt": "teal_dark", "pants": "dark", "skin": "skin_tan"}},
+		{"name": "Corin", "nerve": 0.84, "paint": "sign_yellow", "look": {"shirt": "navy", "pants": "denim", "skin": "skin_light"}},
+		{"name": "Maren", "nerve": 0.76, "paint": "orange", "look": {"shirt": "wall_sky", "pants": "denim", "skin": "skin_light"}}
+	],
+	"license": "CC-BY-4.0",
+	"author": "openville-contributors"
+}
