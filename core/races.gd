@@ -372,17 +372,18 @@ func _aloft() -> bool:
 	return course != null and String(course.legs[0]["way"]) == "air"
 
 
-## They keep apart as well as they can, from you as well. Where two of them cannot, neither knocks the
-## other out of the sky.
+## They keep apart as well as they can, and make room for you. Where there is none, at a ring, nobody
+## knocks anybody out of the sky: that would be the end of the race for you, and not of your doing.
 func _know_each_other() -> void:
 	var all_: Array[Node3D] = rivals.duplicate()
 	if world.player.vehicle:
 		all_.append(world.player.vehicle)
 	for one in rivals:
 		one.hand.others = all_
-		for other in rivals:
+		for other in all_:
 			if other != one:
 				one.add_collision_exception_with(other)
+				other.add_collision_exception_with(one)
 
 
 ## Where on the grid the k-th of so many stands: metres along, and to the side.

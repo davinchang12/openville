@@ -386,7 +386,7 @@ func _slackens() -> void:
 			var y := one.body.place(b, shape.at[b]).y - HERE.y
 			low = minf(low, y)
 			high = maxf(high, y)
-		long = minf(long, one.body.mouth().distance_to(one.body.place(shape.spine[-1], shape.at[shape.spine[-1]])))
+		long = minf(long, one.body.mouth().distance_to(one.body.place(0, shape.at[0])))
 	_t.check(low > 0.0 and high < shape.girth * one.size * 3.0 and long > shape.length * one.size * 0.35, "a snake goes slack along the ground, all of it (%.3f to %.3f m up, at least %.2f m from end to end)" % [low, high, long])
 	one.free()
 

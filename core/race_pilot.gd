@@ -29,7 +29,7 @@ const DRIFTS := 14.0  # m/s, over to where they want to be
 ## Going wide: how far (m), for how long (s), and how often (Hand.SLIPS).
 const WIDE := {"plane": Vector2(11.0, 25.0), "helicopter": Vector2(8.0, 16.0)}
 const WIDE_FOR := Vector2(1.0, 2.0)
-## This near to someone beside them they give way (m).
+## This near to someone beside them they give way (m): each half of it, and all of it for you.
 const BESIDE := 14.0
 const ALONGSIDE := 24.0
 ## Well ahead of you they ease off: from so far on, all of it at so far (m).
@@ -210,8 +210,9 @@ func _room_to_give() -> float:
 			continue
 		var side := right.dot(to)
 		if absf(side) < BESIDE:
-			out -= (signf(side) if side != 0.0 else 1.0) * (BESIDE - absf(side)) * 0.5
-	return clampf(out, -8.0, 8.0)
+			var yours: bool = other.driver != null
+			out -= (signf(side) if side != 0.0 else 1.0) * (BESIDE - absf(side)) * (1.0 if yours else 0.5)
+	return clampf(out, -BESIDE, BESIDE)
 
 
 ## After it has moved.

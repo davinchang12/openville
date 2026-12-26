@@ -154,7 +154,7 @@ func _won() -> void:
 	var record: Dictionary = _races.records.get("bayport.unfinished_business", {})
 	_t.check(int(record.get("place", 0)) == 1 and absf(float(record.get("best", 0.0)) - out["time"]) < 0.1, "and the time and the place are kept")
 	_t.check(GameState.money == before - fee + int(Content.kinds("races")["bayport.unfinished_business"]["prize"]), "and the prize is yours")
-	_t.check(out["others"] >= 1 and out["flew"], "the others fly it too, off the ground all the way (%d home before it was over)" % out["others"])
+	_t.check(out["others"] >= 14 and out["flew"], "the others fly it too, off the ground all the way (each past %d of 20 rings by then)" % out["others"])
 
 
 ## The same robot goes round the second ring: five seconds more on its clock than when it was there.
@@ -177,6 +177,9 @@ func _fly(id: String, nerve: float, past: int) -> Dictionary:
 	var came := [-1]
 	var over := func(_id: String, place: int) -> void: came[0] = place
 	_races.ended.connect(over)
+	var how := [""]
+	var gone := func(why: String) -> void: how[0] = "%s at %d m, health %d" % [why, _races.along, GameState.health]
+	GameState.taken_out.connect(gone)
 	_t.quickly()
 	var course: RefCounted = _races.course
 	var paces: PackedFloat32Array = Pilot.paces_of(player.vehicle, course, nerve)
@@ -200,14 +203,15 @@ func _fly(id: String, nerve: float, past: int) -> Dictionary:
 		await _t.frames(1)
 	_t.quickly(false)
 	_races.ended.disconnect(over)
+	GameState.taken_out.disconnect(gone)
 	for key in KEYS:
 		Input.action_release(key)
 	out["place"] = maxi(came[0], 0)
 	out["time"] = _races.time
 	if out["there"] == 0.0:
 		out["there"] = _races.time
-	out["others"] = _races.rivals.filter(func(one: Node3D) -> bool: return one.time >= 0.0).size()
-	print("        %s: %.1f s, place %d, %s; the others %s" % [id, _races.time, came[0], _races._went_wrong, " ".join(_races.rivals.map(func(one: Node3D) -> String: return "%.1f (%d rings, owes %d)" % [one.time, one.hand.passed, one.hand.owes]))])
+	out["others"] = _races.rivals.map(func(one: Node3D) -> int: return one.hand.passed).min()
+	print("        %s: %.1f s, place %d, %s %s; the others %s" % [id, _races.time, came[0], _races._went_wrong, how[0], " ".join(_races.rivals.map(func(one: Node3D) -> String: return "%.1f (%d rings, owes %d)" % [one.time, one.hand.passed, one.hand.owes]))])
 	var card: Control = _main.systems["missions"].card
 	for wait in 900:
 		if _races.state == Races.IDLE:
