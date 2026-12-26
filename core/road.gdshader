@@ -225,8 +225,8 @@ void fragment() {
 		vec2 on = traffic(UV.x, lanes.x) * ((code.w & 12) == 12 ? 1.0 : 0.3) + traffic(UV.y, lanes.y) * ((code.w & 3) == 3 ? 1.0 : 0.3);
 		float corner = length(in_from);
 		vec2 turns = traffic(corner, UV2.x - lanes.x) + traffic(corner, UV2.x + lanes.x);
-		use = min(on, 1.0) * 0.8;
-		color *= 1.0 - min(turns.x, 1.0) * 0.2 - turns.y * 0.06;
+		use = min(on, 1.0) * 0.55;
+		color *= 1.0 - min(turns.x, 1.0) * (0.06 + fine * 0.3) - turns.y * 0.03;
 		float edge = min(in_from.x, in_from.y);
 		if (code.y == SLABS) {
 			// Slabs of concrete, each a shade of its own, with tar between them.
@@ -270,8 +270,9 @@ void fragment() {
 		use = traffic(UV.x, lane);
 	}
 #endif
-	use *= wear * (0.35 + past.r * 0.9);
-	color *= 1.0 + use.x * 0.2 - use.y * 0.24;
+	// (Polished in the two tracks of the wheels, oily between them, and more so here than there.)
+	use *= wear * clamp(0.8 + wide * 0.3 + fine * 0.6, 0.3, 1.0);
+	color *= 1.0 + use.x * (0.26 - fine * 0.3) - use.y * 0.26;
 #ifdef STREET
 	// (Paint goes where the tyres go, and where the asphalt under it has gone.)
 	color = mix(color, paint * (1.0 + fine * 0.35), laid * clamp(1.3 - takes * (past.g * 0.75 + use.x * 0.4 + max(fine, 0.0) * 0.9), 0.06, 0.96));
@@ -281,7 +282,8 @@ void fragment() {
 
 	// (Tyres dry the lanes they run in first. What stands in the low places goes last, from
 	// its edges in.)
-	float wet = wet_at(clamp(wide * 1.6 + 0.5 + use.x * 0.25, 0.0, 1.0));
+	// (Its edge follows the grit: not a cloud, but damp in the pores of the stone.)
+	float wet = wet_at(clamp(wide * 0.35 + 0.5 + use.x * 0.35 - low * 1.5 + fine * 0.7 * clamp(0.03 / blur, 0.0, 1.0), 0.0, 1.0));
 	float shore = mix(0.4, 0.07, smoothstep(0.1, 0.9, city_wet));
 	float puddle = smoothstep(shore, shore + mix(0.17, 0.32, air_now.x), -wide + low + use.x * 0.04) * smoothstep(0.02, 0.15, city_wet);
 	float flood = 0.0;

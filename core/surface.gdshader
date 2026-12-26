@@ -8,12 +8,14 @@ render_mode cull_disabled, diffuse_lambert_wrap;  // (a frond of a street's tree
 // weather and dirt that gathers toward the ground. Textures lie flat on whichever side of
 // the thing a face looks to, so a map takes one read and not triplanar mapping's three:
 // two reads by day, a third for the lamps' light at night, and on HIGH one more for relief.
-// Leaves stir in the wind, the more the higher up they are.
+// Leaves stir in the wind, the more the higher up they are; the sprays of a crown
+// (core/leaves.gd) are drawn out here, and take one read.
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/lamps.gdshaderinc"
 #ifdef LEAVES
 #include "res://core/wind.gdshaderinc"
+#include "res://core/leaves.gdshaderinc"
 #else
 #include "res://core/mirrored.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
@@ -37,6 +39,9 @@ uniform float slab = 0.0;  // paving: how big its slabs are (m), 0 for none
 uniform float rough = 0.9;
 #ifdef LEAVES
 uniform float see_through = 0.5;  // how much light comes through from behind
+uniform sampler2D strewn : filter_linear_mipmap, repeat_enable;  // r blades of grass, g leaves
+varying float spray;  // 1 on a spray of leaves (core/leaves.gd)
+varying float cut;
 #endif
 
 varying vec3 place;  // on the thing itself (m), so nothing slides over what moves
@@ -64,6 +69,13 @@ void vertex() {
 		float tip = clamp((0.6 - COLOR.a) * 2.0, 0.0, 1.0);
 		push += swayed(world) + vec3(wind_now.x, -0.45 * hard, wind_now.y) * hard * gust_at(world.xz) * tip * tip * 0.9;
 	}
+	float steps = floor(UV.y);
+	spray = min(steps, 1.0);
+	cut = cut_at(distance(world, CAMERA_POSITION_WORLD));
+	if (steps > 0.0) {
+		UV.y -= steps;
+		push += drawn_out(UV, steps * 0.0625, fract(dot(world, vec3(0.731, 0.417, 0.379))), world, normalize(mat3(MODEL_MATRIX) * NORMAL), CAMERA_POSITION_WORLD);
+	}
 	VERTEX += push * mat3(MODEL_MATRIX) / dot(MODEL_MATRIX[0].xyz, MODEL_MATRIX[0].xyz);
 #endif
 	// The palette's colors, as they are written in the mesh.
@@ -86,14 +98,28 @@ void fragment() {
 	bool flat_face = side.y > max(side.x, side.z);
 	bool by_x = side.x > side.z;
 	vec2 at = flat_face ? place.xz : (by_x ? place.zy : place.xy);
+	vec3 color = to_light(tint.rgb) * COLOR.rgb;
+#ifdef LEAVES
+	float wide = 0.0;
+	if (spray > 0.5) {
+		vec2 leaf = texture(leaves, UV).rg;
+		if (leaf.g < cut) {
+			discard;
+		}
+		color *= leaf_light(leaf.r);
+	} else {
+		// A lawn is blades of grass, a hedge is leaves; neither is ever one green: drier here,
+		// lusher there.
+		vec2 made = texture(strewn, at * 0.6).rg - vec2(0.42, 0.46);
+		wide = texture(grain, at * 0.06).g - 0.5;
+		color *= 1.0 + (flat_face ? made.x : made.y) * fine_amount + wide * wide_amount;
+		color *= mix(vec3(1.0), vec3(1.3, 1.08, 0.62), clamp(wide * 2.0 + 0.2, 0.0, 0.7));
+	}
+#else
 	float fine = texture(grain, at * fine_scale).r - 0.5;
 	// On walls the wide marks are drawn out downward, the way rain leaves them.
 	float wide = texture(grain, at * (flat_face ? vec2(0.06) : vec2(0.13, 0.03))).g - 0.5;
-	vec3 color = to_light(tint.rgb) * COLOR.rgb;
 	color *= 1.0 + fine * fine_amount + wide * wide_amount;
-#ifdef LEAVES
-	// Grass and leaves are never one green: drier here, lusher there.
-	color *= mix(vec3(1.0), vec3(1.3, 1.08, 0.62), clamp(wide * 2.0 + 0.2, 0.0, 0.7));
 #endif
 	if (slab > 0.0 && flat_face) {
 		vec2 stone = at / slab;
@@ -135,7 +161,7 @@ void fragment() {
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 	SPECULAR = 0.1;
 	BACKLIGHT *= 0.4;
-	ALBEDO *= FRONT_FACING ? 0.92 : 0.7;
+	ALBEDO *= FRONT_FACING || spray > 0.5 ? 0.92 : 0.7;
 #endif
 #endif
 #ifdef HIGH

@@ -113,25 +113,60 @@ func scatter_glass() -> void:
 	var world := get_tree().get_first_node_in_group("world_root")
 	if world == null:
 		return
-	var side: float = world._driving_side()
-	var shards := Node3D.new()
+	var at: Transform3D = _vehicle.global_transform.orthonormalized()
+	var shards := MeshInstance3D.new()
+	shards.mesh = _crumbs()
+	shards.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shards.visibility_range_end = 60.0
+	shards.add_to_group("broken_glass")
 	world.add_child(shards)  # (not among the things that are saved, under `dynamic_root`)
-	var at: Transform3D = _vehicle.global_transform
-	shards.global_position = at.origin - at.basis.x * side * 1.15 + Vector3.UP * 0.02
-	var glass := StandardMaterial3D.new()  # (pale and shiny: glass catching the light)
-	glass.albedo_color = Color(0.78, 0.88, 0.92)
+	# (Out from the driver's door.)
+	var out: Vector3 = -at.basis.x * world._driving_side()
+	shards.global_transform = Transform3D(Basis(out, Vector3.UP, out.cross(Vector3.UP)), at.origin + out * 1.0 + Vector3.UP * 0.012)
+	get_tree().create_timer(SHARDS_SECONDS).timeout.connect(shards.queue_free)
+
+
+static var _broken: ArrayMesh
+
+## A car's window as it breaks: into crumbs, no two alike, most of them in a heap under the door. `x`
+## goes out from that.
+static func _crumbs() -> ArrayMesh:
+	if _broken:
+		return _broken
+	const MANY := 150
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 53
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tints := PackedColorArray()
+	for k in MANY:
+		var far := absf(dice.randfn(0.0, 0.3))
+		var middle := Vector3(0.05 + far, 0.004, dice.randfn(0.0, 0.3 + far * 0.4))
+		var reach := dice.randf_range(0.007, 0.019) * (1.7 if k % 9 == 0 else 1.0)
+		var lean := Vector3(dice.randfn(0.0, 0.3), 1.0, dice.randfn(0.0, 0.3)).normalized()
+		var tint := Color("a9cdc9").lerp(Color("f2fbfb"), dice.randf())
+		var corners: Array[Vector3] = []
+		var sides := dice.randi_range(3, 5)
+		for n in sides:
+			var turn := (n + dice.randf_range(-0.3, 0.3)) * TAU / sides
+			var off := Vector3(cos(turn), 0.0, sin(turn)) * reach * dice.randf_range(0.65, 1.2)
+			corners.append(middle + off - Vector3.UP * (off.dot(lean) / lean.y) + Vector3.UP * reach * 0.4)
+		for n in range(1, sides - 1):
+			for corner: Vector3 in [corners[0], corners[n], corners[n + 1]]:
+				points.append(corner)
+				normals.append(lean)
+				tints.append(tint)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = tints
+	var glass := StandardMaterial3D.new()  # (pale and shiny: it catches the light)
+	glass.vertex_color_use_as_albedo = true
 	glass.metallic_specular = 1.0
 	glass.roughness = 0.1
-	for i in 14:
-		var shard := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.07 + 0.04 * (i % 3), 0.012, 0.06 + 0.03 * (i % 4))
-		shard.mesh = mesh
-		shard.material_override = glass
-		# (A spray along the door and out from it: the same each time, no dice.)
-		var along := (float(i) / 13.0 - 0.5) * 1.2
-		var out := 0.1 + 0.45 * fposmod(float(i) * 0.618, 1.0)
-		shard.position = at.basis.z * along - at.basis.x * side * out
-		shard.rotation.y = float(i) * 1.3
-		shards.add_child(shard)
-	get_tree().create_timer(SHARDS_SECONDS).timeout.connect(shards.queue_free)
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_broken = ArrayMesh.new()
+	_broken.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_broken.surface_set_material(0, glass)
+	return _broken
