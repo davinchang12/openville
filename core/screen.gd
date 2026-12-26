@@ -12,10 +12,74 @@ static var between := 1.0 / 60.0
 
 ## How many steps the game takes in a second: a picture shows no more than the last of those
 ## since the one before it, so where there are half as many pictures half as many steps will do.
-## (tests/parts/steps.gd: what is driven and who walks and jumps end up where they did.)
+## (tests/parts/steps.gd: what is driven and who walks and jumps end up where they did.) But a
+## picture that comes half a step late shows it, so that is only for a device that cannot keep
+## up with sixty: StepJudge.
 const STEPS := 60
 const STEPS_HALVED := 30
 static var steps := STEPS
+static var _step_judge := StepJudge.new()
+
+
+## Whether this device takes half as many steps, by nothing but how long pictures took while
+## somebody played, so it can be checked without any. Everybody starts with all of them. Soon
+## down, seldom back: the second time down is for good, until the game is started again.
+class StepJudge:
+	## Down when so great a share of the pictures there should be in the last SPELL seconds of play
+	## came late (LATE)...
+	const TOO_MANY := 0.2
+	const SPELL := 10.0
+	## ...and back after so long (s) with next to none. (Not by the line it went down at: with half
+	## the steps fewer are late because of that.)
+	const FEW := 0.01
+	const PROVES := 90.0
+	## So often down, and it stays there.
+	const MOST_FALLS := 2
+	## When play begins, or goes on, much is made at once: so long (s) does not count.
+	const SETTLE := 5.0
+	## Longer than this and it was no picture: the tab was in the background.
+	const AWAY := 1.0
+
+	var halved := false
+	var _falls := 0
+	var _skip := SETTLE
+	var _played := 0.0  # s that counted
+	var _late: Array[float] = []  # when in those each late one was, of the last SPELL
+	var _well_from := 0.0
+	var _well_late := 0
+
+	## Something else than play came in between.
+	func broken_off() -> void:
+		_skip = SETTLE
+
+	## One picture of play that took this long, and how long it should have (s). `quiet`: nothing is
+	## going on that a change could spoil. True when `halved` has changed.
+	func picture(took: float, should: float, quiet: bool) -> bool:
+		if took > AWAY:
+			broken_off()
+		if _skip > 0.0:
+			_skip -= took
+			return false
+		_played += took
+		if took > should * LATE:
+			_late.append(_played)
+			_well_late += 1
+		while not _late.is_empty() and _late[0] < _played - SPELL:
+			_late.pop_front()
+		if halved:
+			if _well_late > FEW * PROVES / should:
+				_well_from = _played
+				_well_late = 0
+			if _falls >= MOST_FALLS or _played - _well_from < PROVES or not quiet:
+				return false
+		elif _late.size() <= TOO_MANY * SPELL / should or not quiet:
+			return false
+		halved = not halved
+		_falls += 1 if halved else 0
+		_late.clear()
+		_well_from = _played
+		_well_late = 0
+		return true
 
 ## Whether whoever is too far off for anyone to tell does less often what they do (cars
 ## between two pictures, people in every other one): on the steps of core/quality.gd for
@@ -97,7 +161,9 @@ const LATE := 1.25
 
 static var _begun := 0  # µs: when this picture was
 static var _begun_in := -1
+static var _took := 0  # µs: from the one before it to this one
 static var _is_late := false
+static var _played_in := -1  # the last picture somebody played in
 static var _behind := 1.0  # how many times as long pictures take as they should, on average
 static var _built := 0  # µs: when the last of those who build was done with this picture, or was told there is nothing left
 static var _drawing := 0  # µs: when that began to be drawn
@@ -131,8 +197,9 @@ static func _on_begun() -> void:
 	if picture == _begun_in:
 		return
 	var now := Time.get_ticks_usec()
-	_is_late = now - _begun > between * 1e6 * LATE
-	_behind = lerpf(_behind, minf((now - _begun) / (between * 1e6), 2.0), 0.1)
+	_took = now - _begun
+	_is_late = _took > between * 1e6 * LATE
+	_behind = lerpf(_behind, minf(_took / (between * 1e6), 2.0), 0.1)
 	_begun = now
 	_begun_in = picture
 
@@ -268,9 +335,22 @@ static func pace(most: int) -> float:
 	return between
 
 
-## As many steps as go with pictures so far apart.
+## Somebody plays in this picture (no menu, nothing dark). `quiet`: StepJudge.picture.
+static func played(quiet: bool) -> void:
+	var picture := Engine.get_process_frames()
+	var goes_on := _played_in == picture - 1
+	_played_in = picture
+	if between * STEPS < 1.5:
+		return
+	if not goes_on:
+		_step_judge.broken_off()
+	elif _step_judge.picture(_took / 1e6, between, quiet):
+		step_by_the_picture()
+
+
+## Half as many steps where there are half as many pictures, and even so too many of them late.
 static func step_by_the_picture() -> void:
-	steps = STEPS if between * STEPS < 1.5 else STEPS_HALVED
+	steps = STEPS_HALVED if between * STEPS >= 1.5 and _step_judge.halved else STEPS
 	Engine.physics_ticks_per_second = steps
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		# With fewer than 20 pictures a second (15 where 30 are the most) the game goes slower. Were

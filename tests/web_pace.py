@@ -375,9 +375,9 @@ def figures(got: dict, limits: dict) -> tuple:
         turns = turns_of(got, one)
         if not one["frames"]:
             continue
-        # (As many steps as belong in a picture: a build may take thirty a second where pictures are thirty.)
+        # (As many steps as belong in a picture: a build may take thirty a second, from somewhere in the stretch on.)
         apart = got["marks"][index * 2 + 1]["pace"][1]
-        usual = max(1, round(one.get("steps_a_second", 60) * apart / 1000))
+        usual = max(1, round(one.get("steps_a_second", 60) * apart / 1000, 1))
         for name, frames, work in spells(one, turns, limits):
             each = [sum(frame[2:5]) / 1000 for frame in frames]
             in_steps = statistics.mean(sum(frame[2:4]) / 1000 for frame in frames)

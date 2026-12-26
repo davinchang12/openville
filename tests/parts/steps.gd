@@ -15,10 +15,22 @@ const CARS: Array[String] = ["base.sedan", "base.supercar", "base.bus", "base.sc
 class Eye extends Node:
 	var car: Node3D
 	var rig: Node3D
-	var seen: Array[Array] = []  # [s since the last, where the car stands, is drawn, the camera]
+	var seen: Array[Array] = []  # [s since the last, where the car stands, is drawn, the camera, its speed]
 
 	func _process(delta: float) -> void:
-		seen.append([delta, car.global_position, car._model.global_position, rig.global_position])
+		seen.append([delta, car.global_position, car._model.global_position, rig.global_position, car.speed])
+
+	## How far what is seen went off its speed in this picture, by the five about it (a share).
+	func off(what: int, i: int) -> float:
+		var way := 0.0
+		var time := 0.0
+		for k in range(i - 2, i + 3):
+			way += _went(what, k)
+			time += seen[k][0]
+		return _went(what, i) / seen[i][0] / (way / time) - 1.0
+
+	func _went(what: int, k: int) -> float:
+		return Vector2(seen[k][what].x - seen[k - 1][what].x, seen[k][what].z - seen[k - 1][what].z).length()
 
 
 var t: Node
@@ -28,9 +40,12 @@ var player: CharacterBody3D
 
 func run(p_t: Node) -> void:
 	t = p_t
+	_who_goes_down()
+	_who_comes_back()
 	_which_it_takes()
 	main = await t.world()
 	player = main.player
+	await _only_play_counts()
 	_slab(Vector3(0, -0.5, 0), Vector3(900, 1, 900))
 	var wall := _slab(Vector3(300, 3, -100), Vector3(40, 6, 0.3))
 	var ends := {}
@@ -40,6 +55,7 @@ func run(p_t: Node) -> void:
 		Engine.physics_ticks_per_second = rate * FASTER
 		ends[rate] = await _all_of_it(rate)
 	await _evenly()
+	await _at_the_change()
 	Screen.steps = Screen.STEPS
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = Screen.STEPS
@@ -53,16 +69,84 @@ func run(p_t: Node) -> void:
 		t.check(off <= one[1], "%s: %.2f in sixty steps a second, %.2f in thirty (no more than %.2f apart)" % [what, one[0], other[0], one[1]])
 
 
+## So long (s) of pictures that should come thirty a second, so great a share of them half as long again.
+## How many s went by until the judge changed its mind, or -1.
+func _pictures(judge: Screen.StepJudge, seconds: float, late: float, quiet := true) -> float:
+	var gone := 0.0
+	var owed := 0.0
+	while gone < seconds:
+		owed += late
+		var took := 0.05 if owed >= 1.0 else 1.0 / 30.0
+		owed = fmod(owed, 1.0)
+		gone += took
+		if judge.picture(took, 1.0 / 30.0, quiet):
+			return gone
+	return -1.0
+
+
+func _who_goes_down() -> void:
+	var soon := _pictures(Screen.StepJudge.new(), 60.0, 0.35)
+	t.check(soon > 0.0 and soon < 15.0, "a device with a third of its pictures late takes thirty steps after %.0f s of play" % soon)
+	var fast := Screen.StepJudge.new()
+	t.check(_pictures(fast, 5.0, 0.4) < 0.0 and _pictures(fast, 20.0, 0.15) < 0.0 and _pictures(fast, 1800.0, 0.06) < 0.0, "one that is late here and there keeps its sixty, in half an hour")
+	var busy := Screen.StepJudge.new()
+	t.check(_pictures(busy, 60.0, 0.35, false) < 0.0 and _pictures(busy, 1.0, 0.35) > 0.0, "never in the middle of something, but as soon as that is over")
+	var broken := Screen.StepJudge.new()
+	var changed := false
+	for i in 100:
+		changed = changed or _pictures(broken, 4.0, 0.9) > 0.0 or broken.picture(5.0, 1.0 / 30.0, true)
+	t.check(not changed, "what comes while the city is put up, and a tab in the background, do not count")
+
+
+func _who_comes_back() -> void:
+	var judge := Screen.StepJudge.new()
+	_pictures(judge, 60.0, 0.35)
+	t.check(judge.halved and _pictures(judge, 1800.0, 0.03) < 0.0, "thirty steps are kept where pictures still come late with them")
+	var back := _pictures(judge, 600.0, 0.0)
+	t.check(back >= 60.0 and not judge.halved, "and given up after %.0f s without" % back)
+	# One that is slow with sixty and quick with thirty would go to and fro for ever.
+	var changes := 0
+	for i in 20:
+		changes += 1 if _pictures(judge, 600.0, 0.0 if judge.halved else 0.35) > 0.0 else 0
+	t.check(changes == 1 and judge.halved, "down a second time it stays there (%d more changes in three hours)" % changes)
+
+
 func _which_it_takes() -> void:
 	var was := Screen.between
+	var judge := Screen._step_judge
 	var took := []
-	for apart: float in [1.0 / 120.0, 1.0 / 60.0, 1.0 / 45.0, 1.0 / 36.0, 1.0 / 30.0, 1.0 / 28.8]:
-		Screen.between = apart
-		Screen.step_by_the_picture()
-		took.append(Engine.physics_ticks_per_second)
+	Screen._step_judge = Screen.StepJudge.new()
+	for halved: bool in [false, true]:
+		Screen._step_judge.halved = halved
+		for apart: float in [1.0 / 120.0, 1.0 / 60.0, 1.0 / 45.0, 1.0 / 30.0, 1.0 / 28.8]:
+			Screen.between = apart
+			Screen.step_by_the_picture()
+			took.append(Engine.physics_ticks_per_second)
 	Screen.between = was
+	Screen._step_judge = judge
 	Screen.step_by_the_picture()
-	t.check(took == [60, 60, 60, 30, 30, 30], "sixty steps a second, and thirty where there are no more pictures than that (%s)" % [took])
+	t.check(took == [60, 60, 60, 60, 60, 60, 60, 60, 30, 30], "sixty steps a second, and thirty for who cannot keep up where there are no more pictures than that (%s)" % [took])
+
+
+## Under a menu the judge hears of no pictures.
+func _only_play_counts() -> void:
+	var was := Screen.between
+	var judge := Screen._step_judge
+	Screen._step_judge = Screen.StepJudge.new()
+	Screen.between = 1.0 / 30.0
+	var menu: CanvasLayer = main.systems["menu"]
+	await t.frames(5)
+	Screen._step_judge._skip = 0.0
+	await t.frames(30)
+	var in_play: float = Screen._step_judge._played
+	menu.pause()
+	for i in 30:
+		await t.get_tree().process_frame
+	var in_menu: float = Screen._step_judge._played - in_play
+	menu.resume()
+	Screen.between = was
+	Screen._step_judge = judge
+	t.check(in_play > 0.1 and in_menu < 0.05, "%.2f s of play count, and %.2f s of the menu" % [in_play, in_menu])
 
 
 ## name -> [what came of it, how far apart the two may be].
@@ -181,19 +265,47 @@ func _evenly() -> void:
 		var sum := 0.0
 		var many := 0
 		for i in range(pictures / 3, pictures - 2):
-			var went := func(k: int) -> float: return Vector2(eye.seen[k][what].x - eye.seen[k - 1][what].x, eye.seen[k][what].z - eye.seen[k - 1][what].z).length()
-			var way := 0.0
-			var time := 0.0
-			for k in range(i - 2, i + 3):
-				way += went.call(k)
-				time += eye.seen[k][0]
-			sum += pow(went.call(i) / eye.seen[i][0] / (way / time) - 1.0, 2.0)
+			sum += pow(eye.off(what, i), 2.0)
 			many += 1
 		off.append(sqrt(sum / maxi(many, 1)))
 	eye.free()
 	t.check(off[0] > 0.2 and off[1] < 0.1 and off[2] < 0.1, "with three steps to two pictures the car goes %.2f off its speed from one to the next, what is seen of it %.2f and the camera %.2f (rms)" % off)
 	await _leave(car)
 	t.check(main.player._model.position.x == 0.0 and main.player._model.position.z == 0.0, "and out of it you are drawn where you stand")
+
+
+## From sixty steps to thirty and back at the wheel, thirty pictures a second: nothing seen jumps.
+func _at_the_change() -> void:
+	Screen.steps = Screen.STEPS
+	Engine.max_fps = 60
+	Engine.time_scale = 2.0
+	Engine.physics_ticks_per_second = Screen.steps * 2
+	var car := await _take("base.sedan", Vector3(0, 0.1, 200), 15.0)
+	Input.action_press("move_forward")
+	var eye := Eye.new()
+	eye.process_priority = 1000
+	eye.car = car
+	eye.rig = main.camera_rig
+	main.add_child(eye)
+	await _for(2.0)
+	var at: Array[int] = []
+	for rate: int in [Screen.STEPS_HALVED, Screen.STEPS]:
+		at.append(eye.seen.size())
+		Screen.steps = rate
+		Engine.physics_ticks_per_second = rate * 2
+		await _for(1.0)
+	Engine.time_scale = FASTER
+	Engine.physics_ticks_per_second = Screen.steps * FASTER
+	Engine.max_fps = 0
+	var worst: Array[float] = [0.0, 0.0, 0.0]
+	for change in at:
+		for i in range(change - 3, change + 8):
+			worst[0] = maxf(worst[0], absf(eye.off(2, i)))
+			worst[1] = maxf(worst[1], absf(eye.off(3, i)))
+			worst[2] = maxf(worst[2], absf(eye.seen[i][4] - eye.seen[i - 1][4]))
+	eye.free()
+	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture" % worst)
+	await _leave(car)
 
 
 ## Faster than any car goes, at a wall as thin as they come.

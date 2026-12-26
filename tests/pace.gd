@@ -261,25 +261,35 @@ func _play(stretch: String, seconds: float) -> void:
 		one.took.clear()
 	var from := Time.get_ticks_msec()
 	var way := 0.0
-	var still := 0  # steps
+	var still := 0.0
 	var stood := []  # after how many ms the city round you was there, and after how many frames
 	var light := []  # the same of the picture coming back, where it went dark
 	var was := _player.global_position
-	var a_second := Engine.physics_ticks_per_second  # (steps: core/screen.gd)
-	var steps := int(seconds * a_second)
-	for i in steps:
+	# (By the game's own time: how many steps there are in a second may change on the way, core/screen.gd.)
+	var gone := 0.0
+	var steps := 0
+	var rate := Engine.physics_ticks_per_second
+	var changes := []  # of that: [s into the stretch, how many from there on]
+	while gone < seconds:
 		await get_tree().physics_frame
+		var step := 1.0 / Engine.physics_ticks_per_second
+		var i := steps
+		steps += 1
+		gone += step
+		if Engine.physics_ticks_per_second != rate:
+			rate = Engine.physics_ticks_per_second
+			changes.append([(Time.get_ticks_msec() - from) / 1000.0, rate])
 		if stretch == "arrested" and stood.is_empty() and i > 6 and _is_built():
 			stood = [Time.get_ticks_msec() - from, _frames.size()]
 		if stretch == "arrested" and light.is_empty() and i > 6 and int(_main.systems["menu"].get("_dark")) == 0:
 			light = [Time.get_ticks_msec() - from, _frames.size()]
 		if stood and Time.get_ticks_msec() - from > stood[0] + STOOD_FOR * 1000.0:
 			break
-		if stretch == "changing" and i in [a_second / 2, steps / 2]:
+		if stretch == "changing" and (_is_now(0.5, gone, step) or _is_now(seconds / 2.0, gone, step)):
 			_change_over()
 		var went := minf(was.distance_to(_player.global_position), 3.0)
 		way += went
-		still += 1 if went < 0.01 else 0
+		still += step if went < 0.01 else 0.0
 		was = _player.global_position
 		if Time.get_ticks_msec() - from > seconds * PATIENCE * 1000.0:
 			break
@@ -290,13 +300,18 @@ func _play(stretch: String, seconds: float) -> void:
 		Input.action_release(action)
 	print("PACE " + JSON.stringify({
 		"stretch": stretch, "page": [page_from, _page_clock()], "yardstick": (yard + _yardstick()) / 2.0,
-		"stood": stood, "light": light, "blocks": _blocks(), "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(float(still) / a_second), "steps_a_second": a_second, "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
+		"stood": stood, "light": light, "blocks": _blocks(), "metres": roundi(way if _on_foot or _targets.is_empty() else _came), "still": roundi(still), "steps_a_second": steps / gone, "changes": changes, "rescues": _rescues, "taken": _cars, "stars": _main.wanted.stars, "people": get_tree().get_node_count_in_group(&"npc"),
 		"cars": get_tree().get_node_count_in_group(&"traffic") + get_tree().get_node_count_in_group(&"highway_traffic"), "nodes": get_tree().get_node_count(),
 		"draw_calls": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
 		"frames": _frames, "hitches": _hitches}))
 	print("CENSUS %s %s" % [stretch, JSON.stringify(_census())])
 	for one in _each:
 		one.say(stretch, maxi(_frames.size(), 1))
+
+
+## Is this the step that comes to `when`?
+static func _is_now(when: float, gone: float, step: float) -> bool:
+	return gone >= when and gone - step < when
 
 
 ## How many blocks of the city stand in full, and how many of those wanted do not yet.
