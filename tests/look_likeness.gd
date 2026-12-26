@@ -197,7 +197,7 @@ func _pavement() -> void:
 			body.animate([1.4, 1.2, 0.0, 1.3][i % 4] if walks else 0.0, 1.0 / 60.0)
 		made.append(body)
 	await _look._wait(30)
-	var from := at + Vector3(0.9, 1.75, -11.2)
+	var from := at + Vector3(-0.3, 1.70, -10.6)
 	for hour: float in [14.0, 20.5]:
 		_main.day_night.set_time(hour)
 		_look._camera.fov = 50

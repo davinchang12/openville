@@ -728,7 +728,7 @@ static func _feet(sandals: bool, near: bool) -> Loft:
 					over.append(line)
 				out.sheet(over, DARK, 0.9, Loft.hold(LEG[i], 3.0), true)
 		else:
-			out.tube(Loft.finer(SHOE_ROWS) if near else SHOE_ROWS, 14 if near else 8, SKIN if sandals else SHOE, LEG[i], limb.merged({"high": "round"}))
+			out.tube(Loft.finer(SHOE_ROWS) if near else Loft.fewer(SHOE_ROWS), 14 if near else 8, SKIN if sandals else SHOE, LEG[i], limb.merged({"high": "round"}))
 		# A foot is widest at the ball, narrow at the heel, and its toes come up a little.
 		for n in range(first, out.points.size()):
 			var p := out.points[n]
@@ -1038,7 +1038,7 @@ static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
 	var out := _begun(near)
 	var bag: Dictionary = BAGS[which]
 	var rows: Array = bag["rows"]
-	out.tube(Loft.finer(rows) if near else rows, 16 if near else 8, SHOE, TRUNK, {"low": "round", "high": "round", "power": 0.62, "least": 6})
+	out.tube(Loft.finer(rows) if near else Loft.fewer(rows), 16 if near else 8, SHOE, TRUNK, {"low": "round", "high": "round", "power": 0.62, "least": 6})
 	if near:
 		# (A pocket on it.)
 		var front: Array = rows[0]
@@ -1066,7 +1066,7 @@ static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
 			for edge: float in [-1.0, 1.0]:
 				var x: float = float(p[0]) * side + across.x * edge
 				var y: float = float(p[1]) + across.y * edge
-				line.append(Vector3(x, float(p[1]) - 0.10 * absf(edge * across.x), 0.004) if p[2] == 0 else _on_top(on, x, y, p[2] == 1, (0.010 if near else 0.013) + (_chest(woman, x, y) if p[2] == 1 else 0.0)))
+				line.append(Vector3(x, float(p[1]) - 0.10 * absf(edge * across.x), 0.004) if p[2] == 0 else _on_top(on, x, y, p[2] == 1, (0.010 if near else 0.021) + (_chest(woman, x, y) if p[2] == 1 else 0.0)))
 			lines.append(line)
 		var first := out.sets[0].size()
 		out.sheet(lines, SHOE, 0.95, held)
