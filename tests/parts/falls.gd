@@ -286,7 +286,7 @@ func _down_steps() -> void:
 			var p := at - HERE
 			var under := 0.0
 			for j in 8:
-				if p.x > 0.15 + 0.3 * j:
+				if p.x > 0.15 + 0.3 * j - 0.06:  # (by the riser of a step it is as good as past it)
 					under = -0.17 * (j + 1)
 			sunk = minf(sunk, p.y - under)
 			over = maxf(over, p.y - under)

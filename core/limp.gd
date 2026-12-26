@@ -87,6 +87,8 @@ const FLOPS := 6.0
 const FLOPS_OVER := 0.22
 
 const STEP := 1.0 / 60.0
+## Once they are down no limb goes further in a step than this (m), but for what all of them does.
+const SNAPS := 0.15
 ## Steps in one picture at the most. (Slower than that, it falls slower.)
 const CATCHES_UP := 4
 ## Times over that everything is put right in a step.
@@ -436,6 +438,8 @@ func _step(going: Vector3) -> void:
 					p[i] += _wall[i] * inside
 	_let_no_more_out(p, q, had)
 	_grip(p, q)
+	if down_for > 0.0:
+		_no_snap(p)
 	_come_to_rest(p)
 	_mend(p, q, _mended)
 	_mend(p, q, _mended + 2)
@@ -551,10 +555,13 @@ func _bend_as_joints_do(p: PackedVector3Array) -> void:
 		if x < THIGH_BACK:
 			off = ahead * (THIGH_BACK - x)
 		x = way.dot(hips.x) * out
-		if x > THIGH_OUT:
-			off += hips.x * out * (THIGH_OUT - x)
-		elif x < THIGH_IN:
-			off += hips.x * out * (THIGH_IN - x)
+		x = clampf(x, THIGH_IN, THIGH_OUT) - x
+		if x != 0.0:
+			off += hips.x * out * x
+			# (A leg they lie on does not come: the hips turn after it.)
+			var turns := way * (out * x * 0.092 * _size)
+			p[HIP_R] += turns
+			p[HIP_L] -= turns
 		x = way.dot(hips.y)
 		if x > THIGH_UP:
 			off += hips.y * (THIGH_UP - x)
@@ -645,6 +652,15 @@ func _grip(p: PackedVector3Array, q: PackedVector3Array) -> void:
 			var out := (p[i] - q[i]).dot(_wall[i])
 			if out > 0.0:
 				q[i] += _wall[i] * out
+
+
+## A limb that comes free from under them does so over a few steps.
+func _no_snap(p: PackedVector3Array) -> void:
+	var all := _middle(p) - _middle(_was)
+	for i in range(KNEE_L, POINTS):
+		var went := p[i] - _was[i] - all
+		if went.length_squared() > SNAPS * SNAPS:
+			p[i] = _was[i] + all + went.limit_length(SNAPS)
 
 
 func _come_to_rest(p: PackedVector3Array) -> void:
@@ -842,7 +858,9 @@ func bend(bones: Skeleton3D) -> void:
 ## (seen from the trunk) goes on from where it was, for an arm over the head may be turned any way.
 func _limb_turn(k: int, trunk: Basis, top: Vector3, joint: Vector3, end: Vector3, most: float) -> Quaternion:
 	var way := _reach(k, trunk * (joint - top))
-	var turn := _twisted(k, way, (trunk * (end - joint)).normalized())
+	var goes := (trunk * (end - joint)).normalized()
+	var turn := _twisted(k, way, goes)
+	most /= maxf(0.15, goes.cross(way).length())  # (nearly straight, nobody sees it turn)
 	var swung := _swung(k, way)
 	var front := swung * Vector3.FORWARD
 	front = (front - way * front.dot(way)).normalized()
