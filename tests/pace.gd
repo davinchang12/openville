@@ -61,6 +61,7 @@ var _frames: Array[Array] = []
 var _hitches: Array[Array] = []
 var _drawn := []  # of the picture that is over: _what_is_seen
 var _other: Node3D
+var _walkers: Array[Node3D] = [null, null]  # somebody on foot, an animal
 var _look_to := NAN
 
 
@@ -420,8 +421,8 @@ func _on_drawn() -> void:
 
 
 ## When this picture was begun (us), and where in it are (m): the camera, you or what you
-## drive, and a car of the traffic that is seen (one behind the camera is moved only every so
-## often). By these tests/web_pace.py tells how evenly things move.
+## drive, a car of the traffic that is seen (one behind the camera is moved only every so
+## often), somebody on foot and an animal. By these tests/web_pace.py tells how evenly things move.
 func _what_is_seen() -> Array:
 	var you: Node3D = _player.vehicle if _player.vehicle else _player
 	var camera: Camera3D = _main.camera_rig._camera
@@ -439,7 +440,28 @@ func _what_is_seen() -> Array:
 		if one != null and one != camera and one.get("_model"):  # (what is drawn of it: core/onward.gd)
 			at += (one._model.global_position - at) * Vector3(1, 0, 1)
 		out.append_array([snappedf(at.x, 0.0001), snappedf(at.y, 0.0001), snappedf(at.z, 0.0001)])
-	return out + [_number(you), _number(_other)]
+	out.append_array([_number(you), _number(_other)])
+	for k in 2:
+		if not is_instance_valid(_walkers[k]) or not _walkers[k].is_inside_tree() or not camera.is_position_in_frustum(_walkers[k].global_position) or Engine.get_process_frames() % 60 == 0:
+			_walkers[k] = _nearest([&"npc", &"animal"][k], camera)
+		var one: Node3D = _walkers[k]
+		var at := one.global_position if one else Vector3.ZERO
+		out.append_array([snappedf(at.x, 0.0001), snappedf(at.y, 0.0001), snappedf(at.z, 0.0001), _number(one)])
+	return out
+
+
+## The nearest of these that is seen, no further off than 30 m. (Not looked for in every picture.)
+func _nearest(group: StringName, camera: Camera3D) -> Node3D:
+	if Engine.get_process_frames() % 10 != 0:
+		return null
+	var out: Node3D = null
+	var near := 30.0
+	for one: Node3D in get_tree().get_nodes_in_group(group):
+		var off := one.global_position.distance_to(camera.global_position)
+		if off < near and one.visible and camera.is_position_in_frustum(one.global_position):
+			near = off
+			out = one
+	return out
 
 
 static func _number(one: Node3D) -> int:

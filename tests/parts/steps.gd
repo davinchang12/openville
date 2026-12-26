@@ -4,6 +4,7 @@ extends RefCounted
 ## the same run, taken both ways, end in the same place.
 
 const Screen := preload("res://core/screen.gd")
+const Injury := preload("res://core/injury.gd")
 const TrafficCar := preload("res://core/traffic_car.gd")
 const PAD := Vector3(0, 400, -2600)
 const FASTER := 4
@@ -173,6 +174,7 @@ func _all_of_it(rate: int) -> Dictionary:
 	await _into_the_wall(out)
 	await _off_a_ledge(out)
 	await _on_foot(out)
+	await _thrown(out)
 	for key in KEYS:
 		Input.action_release(key)
 	print("STEPS %d %s" % [rate, out])
@@ -381,6 +383,33 @@ func _off_a_ledge(out: Dictionary) -> void:
 	out["m the springs give after a fall"] = [lowest, 0.05]
 	out["m over the road after it"] = [car.global_position.y - PAD.y, 0.03]
 	await _leave(car)
+
+
+## Hit by a car: through the air, down, and up again. (Your body falls by itself, core/limp.gd, but
+## goes where the steps take you. Whoever else falls does so by the picture: core/person.gd.)
+func _thrown(out: Dictionary) -> void:
+	player.global_position = PAD + Vector3(-50, 0.05, 200)
+	player.velocity = Vector3.ZERO
+	await _for(0.5)
+	var from := player.global_position
+	player.throw(Injury.toss(Vector3(0, 0, -12)))
+	var fell: bool = player._model.is_limp()
+	var steps := 0
+	var still := 0
+	var hips := Vector3.ZERO
+	while player.thrown and steps < 10 * Screen.steps:
+		await t.frames(1)
+		steps += 1
+		if player._model.is_limp():
+			still = steps
+			hips = player._model._pelvis.global_position - from
+	t.check(fell and not player.thrown, "thrown, your body falls by itself, and you get up, in %d steps a second" % Screen.steps)
+	out["m thrown by a car"] = [_gone(player, from), 0.4]
+	out["s until you are up"] = [float(steps) / Screen.steps, 0.15]
+	out["s your body falls by itself"] = [float(still) / Screen.steps, 0.3]
+	out["m your hips are over the ground then"] = [hips.y, 0.1]
+	out["m they are from where you stood"] = [Vector2(hips.x, hips.z).length(), 0.5]
+	GameState.heal(GameState.MAX_HEALTH)
 
 
 func _on_foot(out: Dictionary) -> void:

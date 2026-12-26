@@ -276,7 +276,7 @@ def turns_of(got: dict, stretch: dict) -> list:
 # is seen the page cannot know: only the browser's own trace says, and it is not what one would
 # work out from when the picture was done.)
 OFF, WINDOW, MOVES, PUT = 0.25, 5, 1.0, 5.0  # share, pictures, m/s, m (further in one picture: put there)
-SEEN = {"camera": (9, None), "you": (12, 18), "a car": (15, 19)}  # where in a frame its place is, and who it is
+SEEN = {"camera": (9, None), "you": (12, 18), "a car": (15, 19), "a person": (20, 23), "an animal": (24, 27)}  # where in a frame its place is, and who it is
 
 
 def evenness(stretch: dict) -> dict:
@@ -287,6 +287,8 @@ def evenness(stretch: dict) -> dict:
         off = []
         for k in range(half + 1, len(frames) - half):
             about = frames[k - half - 1:k + half + 1]
+            if len(frames[k]) < at + 3 or who is not None and len(frames[k]) <= who:
+                continue  # (an older route says nothing of it)
             if who is not None and len({frame[who] for frame in about}) > 1 or not any(frames[k][at:at + 3]):
                 continue
             gone = [math.dist(one[at:at + 3], next_[at:at + 3]) for one, next_ in zip(about, about[1:])]
