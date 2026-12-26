@@ -314,7 +314,7 @@ func _garden(door: float, bushes: float) -> void:
 	while x < width * 0.5 - 0.2:
 		if absf(x - door) > 1.6:
 			var tall := own.randf_range(0.45, 0.75)
-			kit.put(kit.unit("bush"), kit.sized(Vector3(1.3, tall, 0.75), Vector3(x, tall * 0.4, bushes)), Color("4c8a3d").lerp(Color("6da545"), own.randf()), "foliage")
+			kit.put(kit.unit("shrub"), kit.sized(Vector3(1.3, tall, 0.75), Vector3(x, tall * 0.4, bushes)), Color("4c8a3d").lerp(Color("6da545"), own.randf()), "foliage")
 			for k in 3:
 				_blossom(Transform3D.IDENTITY, Vector3.ONE * 0.13, Vector3(x + (k - 1) * 0.36, tall * (0.7 + 0.12 * (k % 2)), bushes - 0.25 + 0.12 * (k % 2)), bloom)
 		x += own.randf_range(1.05, 1.35)

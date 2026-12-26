@@ -162,6 +162,8 @@ static func _unit(what: String) -> Array:
 				return CityShapes.tube(up, PackedFloat32Array(line.map(func(p: Vector2) -> float: return p.x)), 6))
 		"rod":
 			return CityShapes.keep(["rod"], func() -> Array: return MeshBatcher.one_wide(CityShapes.tube(PackedVector3Array([Vector3(0, -0.5, 0), Vector3(0, 0.5, 0)]), PackedFloat32Array([0.5]), 4)))
+		"shrub":
+			return CityShapes.keep(["shrub alone"], func() -> Array: return CityShapes.bush())
 		"bush":
 			return CityShapes.keep(["bush"], func() -> Array: return CityShapes.ball(8, 5))
 		"bead":  # a ball no bigger than a fist or a head

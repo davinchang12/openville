@@ -19,6 +19,7 @@ extends RefCounted
 ##   close           it is not worth drawing from afar
 
 const CityShapes := preload("res://core/city_shapes.gd")
+const Leaves := preload("res://core/leaves.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Shophouse := preload("res://core/shophouse.gd")
 const StreetKit := preload("res://core/street_kit.gd")
@@ -429,13 +430,20 @@ static func _shrub(which: int) -> Array:
 		var own := _dice(which * 71 + 9)
 		var parts := []
 		var petal: Color = PETALS[which % PETALS.size()]
+		var lobes := []
 		for k in 3:
 			var at := Vector3(cos(k * 2.2 + which) * 0.34, 0.26 + 0.1 * (k % 2), sin(k * 2.2 + which) * 0.26)
-			parts.append(_part("bloom", Vector3(0.75, 0.62, 0.7) * own.randf_range(0.85, 1.15), at, LEAF.lerp(Color("6da545"), own.randf())))
-		for k in 4:
-			var turn := own.randf() * TAU
-			parts.append(_part("box", Vector3.ONE * own.randf_range(0.13, 0.2), Vector3(cos(turn) * 0.46, own.randf_range(0.3, 0.62), sin(turn) * 0.38), petal.lerp(WHITE, own.randf() * 0.3)))
-		return StreetKit.joined(parts))
+			var size := Vector3(0.75, 0.62, 0.7) * own.randf_range(0.85, 1.15)
+			parts.append(_part("bloom", size * 0.8, at, LEAF.darkened(0.25)))
+			lobes.append([at, size.x * 0.5, size.y * 0.5])
+		var out: Array = StreetKit.joined(parts) + [PackedVector2Array()]
+		out[3].resize(out[0].size())
+		var sprays := Leaves.round_about(lobes, 20)
+		for k in sprays.size():
+			var light := LEAF.lerp(Color("6da545"), clampf(float(sprays[k][2]) + own.randf_range(-0.2, 0.2), 0.0, 1.0))
+			var blooms: bool = k % 4 == 1 and sprays[k][0].y > 0.2
+			Leaves.put(out, sprays[k][0], sprays[k][1], petal.lerp(WHITE, own.randf() * 0.3) if blooms else light, Leaves.SMALL, 0.13 if blooms else 0.25)
+		return out)
 
 
 ## What cools a room, on the wall outside.

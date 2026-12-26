@@ -172,7 +172,7 @@ static func _bed(kit: RefCounted, at: Transform3D) -> void:
 	kit.solid(Vector3(2.8, 0.42, 2.8), Vector3(0, 0.21, 0))
 	for k in 7:
 		var out := Vector3(cos(k * TAU / 7.0), 0, sin(k * TAU / 7.0)) * 1.05
-		kit.put(kit.unit("bush"), Transform3D(Basis.from_scale(Vector3(1.1, 0.9, 1.1)), out + Vector3(0, 0.55, 0)), [Color("4c8a3d"), Color("e0567a"), Color("5a9a45")][k % 3], "foliage")
+		kit.put(kit.unit("shrub"), Transform3D(Basis.from_scale(Vector3(1.1, 0.9, 1.1)), out + Vector3(0, 0.55, 0)), [Color("4c8a3d"), Color("e0567a"), Color("5a9a45")][k % 3], "foliage")
 	kit.pop()
 
 

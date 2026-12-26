@@ -7,8 +7,6 @@ extends "res://core/city_parts.gd"
 ## and what is seen from afar, build() hangs the rest on them. The main house and the wing
 ## beside it stand where they stand whatever kind it is.
 
-const Leaves := preload("res://core/leaves.gd")
-
 ## walls: what they are made of. roof: a hip, a gable or a slope, or none; pitch: how steep;
 ## panes: a kind of window (_frame). fence: which of FENCES, one of these.
 const KINDS := {

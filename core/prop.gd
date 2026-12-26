@@ -84,7 +84,7 @@ static func mesh_of(what: String) -> Mesh:
 			"planter":
 				put.call(CityShapes.extrude(CityShapes.plan(1.5, 0.6, [0.28, 0.28, 0.28, 0.28], 4), 0.0, 0.48), Transform3D.IDENTITY, "e9e2d2", "paint")
 				for k in 5:
-					put.call(StreetKit.unit("bush"), StreetKit.sized(Vector3(0.52, 0.46 + 0.16 * (k % 2), 0.5), Vector3(-0.52 + k * 0.26, 0.58, 0.03 * (k % 3 - 1))), ["4c8a3d", "e0567a", "5a9a45", "f2b23c", "4c8a3d"][k], "foliage")
+					put.call(StreetKit.unit("shrub"), StreetKit.sized(Vector3(0.52, 0.46 + 0.16 * (k % 2), 0.5), Vector3(-0.52 + k * 0.26, 0.58, 0.03 * (k % 3 - 1))), ["4c8a3d", "e0567a", "5a9a45", "f2b23c", "4c8a3d"][k], "foliage")
 			"bench":
 				# Seat and back in one bent sheet of slats, on two hoops.
 				var curve := PackedVector2Array([Vector2(-0.26, 0.36), Vector2(-0.24, 0.43), Vector2(0.1, 0.41), Vector2(0.17, 0.46), Vector2(0.27, 0.82), Vector2(0.3, 0.81), Vector2(0.21, 0.42), Vector2(0.12, 0.37), Vector2(-0.22, 0.39)])

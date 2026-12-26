@@ -483,6 +483,20 @@ static func crown(seed_value: int, dark: Color, light: Color, wide: float, far :
 
 const SPRAYS := 78
 
+
+## A bush 1 across and 1 high, of whatever color it is put in: a small core, and twigs all round.
+static func bush() -> Array:
+	var core := ball(6, 3)
+	var out := [PackedVector3Array(), core[1], PackedColorArray(), PackedVector2Array()]
+	for p: Vector3 in core[0]:
+		out[0].append(p * 0.8)
+	out[3].resize(out[0].size())
+	for k in 18:
+		var up := 0.95 - 1.3 * (k + 0.5) / 18.0
+		var way := Vector3(cos(k * 2.4) * sqrt(1.0 - up * up), up, sin(k * 2.4) * sqrt(1.0 - up * up))
+		Leaves.put(out, way * 0.4, way, Color.WHITE, Leaves.SMALL, 0.22 + 0.05 * sin(k * 2.9))
+	return [out[0], out[1], null, out[3]]
+
 ## Leaves climbing a wall behind them (at z = 0), one wide and one high from the ground up:
 ## a few stems that wander and part, with single leaves over a ragged darker mat. Stretched
 ## to about 5 by 8 meters on a wall, a leaf is a hand or two across.
