@@ -29,7 +29,7 @@ Instead of hand-writing each activity, items carry **tags** (properties) and the
 ### 5. Light enough for any device
 - Low-poly primitives and a single shared palette (also solves visual consistency across contributors).
 - Forward+ renderer on desktop ("High": SSAO, SSIL, glow, fog); GL Compatibility on phones and the web ("Low": no normal maps or screen-space effects).
-- Device profile: 30 FPS cap on mobile and web.
+- Device profile: 30 pictures a second at most on what is held in the hand, 60 elsewhere (`core/screen.gd`). Where there are 30, the game also takes 30 physics steps a second instead of 60: one a picture. So write what moves by `delta`, never by the step.
 - Static geometry is merged per city block (`core/mesh_batcher.gd`): thousands of parts become one mesh and a few dozen draw calls.
 - Cheap NPCs (no physics bodies, sleep when far away), MultiMesh for repeated details, one collider body for the whole city, parked vehicles skip physics.
 - Performance target: smooth on a MacBook Air M1 (8 GB) and a mid-range phone.
