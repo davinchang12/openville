@@ -200,11 +200,31 @@ $GODOT_HEAD_INCLUDE
 			return true;
 		}
 	});`;
+	// The same for what the engine mixes itself (the radio, and silence without it): it is told
+	// for every 128 samples that they were played, and sends as many new ones, each time with a
+	// copy of all there is room for. For every 1024 will do: there is room for four times that
+	// (project.godot: audio/driver/output_latency.web).
+	const PLAYED = `if (globalThis.MessagePort) {
+		const tell = MessagePort.prototype.postMessage, held = new WeakMap();
+		MessagePort.prototype.postMessage = function (what, ...more) {
+			if (what && what.cmd === 'read') {
+				what.data += held.get(this) || 0;
+				held.set(this, what.data < 2048 ? what.data : 0);
+				if (what.data < 2048) {
+					return;
+				}
+			}
+			tell.call(this, what, ...more);
+		};
+	}`;
 	if (window.AudioWorklet) {
 		const add = AudioWorklet.prototype.addModule;
+		const written = (text) => URL.createObjectURL(new Blob([text], { type: 'text/javascript' }));
 		AudioWorklet.prototype.addModule = function (path, ...more) {
-			const ours = String(path).endsWith('.audio.position.worklet.js');
-			return add.call(this, ours ? URL.createObjectURL(new Blob([POSITION], { type: 'text/javascript' })) : path, ...more);
+			if (String(path).endsWith('.audio.position.worklet.js')) {
+				return add.call(this, written(POSITION), ...more);
+			}
+			return add.call(this, written(PLAYED), ...more).then(() => add.call(this, path, ...more));
 		};
 	}
 

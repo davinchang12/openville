@@ -223,6 +223,8 @@ var _waits := false
 var _shown_at := 0
 ## This near you (m) it drives in every step: you may run into it.
 const CLOSE := 22.0
+const MEET := 60.0  # m/s
+const FAR_FOR := 0.3  # s
 ## One that is not looks only so often (s) whether it can go on, once it stands; otherwise it
 ## drives at least so much at a time (s), every second picture or so, and less often still
 ## behind the camera. In the pictures between, one that is seen rolls on as it was going.
@@ -231,6 +233,7 @@ const TOGETHER := 0.06
 const UNSEEN := 0.1
 var _rolling := Vector3.ZERO  # m/s, over what it drove last
 var _rolled := Vector3.ZERO  # how far it is on from where it drove to
+var _far_for := 0.0  # s it cannot be CLOSE before
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -488,7 +491,7 @@ func _leave_standing(world: Node) -> Node3D:
 
 ## How it moves along the ground, and how it turns (see core/vehicle_contact.gd).
 func moving() -> Vector3:
-	var forward := -global_basis.z
+	var forward := -get_global_basis().z
 	return Vector3(forward.x, 0.0, forward.z) * speed + _slide
 
 
@@ -1056,7 +1059,7 @@ func _physics_process(delta: float) -> void:
 	_go_on(_owed)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var step := Engine.get_physics_frames()
 	var since := 0.0
 	if _waits:
@@ -1064,7 +1067,7 @@ func _process(_delta: float) -> void:
 		since = mini(step - _shown_at, Engine.max_physics_steps_per_frame) * get_physics_process_delta_time()
 		_owed += since
 	_shown_at = step
-	var waits := Screen.sparing and not _is_close()
+	var waits := Screen.sparing and not _is_close(delta)
 	if waits != _waits:
 		_waits = waits
 		set_physics_process(not waits)
@@ -1073,8 +1076,7 @@ func _process(_delta: float) -> void:
 	if not _waits:
 		_go_on(_owed)
 		return
-	var camera := get_viewport().get_camera_3d()
-	var unseen := camera != null and camera.is_position_behind(global_position - camera.global_basis.z * 6.0)
+	var unseen := Screen.misses(self)
 	if _owed >= _patience(unseen):
 		_go_on(_owed)
 	elif not unseen and _rolling != Vector3.ZERO:
@@ -1091,12 +1093,20 @@ func _patience(unseen: bool) -> float:
 	return UNSEEN if unseen else TOGETHER
 
 
-## Near you, or with a place round you to keep.
-func _is_close() -> bool:
+## Near you, or with a place round you to keep. (Not asked again before the two of you, coming
+## at each other at MEET, could be near.)
+func _is_close(delta: float) -> bool:
 	if _pursuit and _pursuit.place >= 0:
 		return true
+	_far_for -= delta
+	if _far_for > 0.0:
+		return false
 	var player := get_tree().get_first_node_in_group("player") as Node3D
-	return player != null and not player.away and player.global_position.distance_squared_to(global_position) < CLOSE * CLOSE
+	if player == null or player.away:
+		return false
+	var off := player.get_global_position().distance_to(get_global_position())
+	_far_for = minf((off - CLOSE) / MEET, FAR_FOR)
+	return off < CLOSE
 
 
 func _go_on(delta: float) -> void:
@@ -1104,7 +1114,7 @@ func _go_on(delta: float) -> void:
 	if _rolled != Vector3.ZERO:
 		global_position -= _rolled
 		_rolled = Vector3.ZERO
-	var from := global_position
+	var from := get_global_position()
 	if _slide != Vector3.ZERO or _spin != 0.0:
 		_slip_back(delta)
 	_drive(delta)
@@ -1112,11 +1122,15 @@ func _go_on(delta: float) -> void:
 		return  # (it has left the traffic)
 	if _on_road:
 		_keep_to_the_road()
-	_rolling = (global_position - from) / delta if speed != 0.0 else Vector3.ZERO
+	_rolling = (get_global_position() - from) / delta if speed != 0.0 else Vector3.ZERO
 	if is_instance_valid(mind.shoulders):
 		_shoulder(mind.shoulders, delta)
 	elif is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
 		_keep_off(delta)
+	if Screen.sparing:
+		lights.nap()  # (its lamps are looked at when it has driven, and in every picture only while they blink)
+	elif not lights.is_processing():
+		lights.set_process(lights.visible)
 	if not crew.people.is_empty():
 		crew.step(delta, _crew_foe())
 	if _engine:
@@ -1140,7 +1154,7 @@ func _be_heard(delta: float) -> void:
 		return
 	_listen_in = 0.25
 	var ear := get_viewport().get_camera_3d()
-	var near := ear == null or ear.global_position.distance_to(global_position) < AUDIBLE + 12.0
+	var near := ear == null or ear.get_global_position().distance_to(get_global_position()) < AUDIBLE + 12.0
 	if near and not _engine.playing:
 		_engine.play(randf() * 0.5)
 	elif not near and _engine.playing:
@@ -1201,7 +1215,7 @@ func _show_driver() -> void:
 	if _model.seats.is_empty() or driver.get("out", false):
 		return
 	var camera := get_viewport().get_camera_3d()
-	var far := camera.global_position.distance_to(global_position) if camera else INF
+	var far := camera.get_global_position().distance_to(get_global_position()) if camera else INF
 	if far < DRIVER_SEEN and _model.who_sits(0) == null:
 		_model.sit(0, driver["look"], lanes._side)
 		crew.show(true)
@@ -1212,10 +1226,10 @@ func _show_driver() -> void:
 
 ## On a road between towns: up and down with its surface, nose tilted with the slope.
 func _keep_to_the_road() -> void:
-	var forward := -global_transform.basis.z
+	var forward := -get_global_transform().basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
-	var p := global_position
+	var p := get_global_position()
 	var ahead: float = traffic.ground(p.x + forward.x * 1.8, p.z + forward.z * 1.8)
 	var behind: float = traffic.ground(p.x - forward.x * 1.8, p.z - forward.z * 1.8)
 	global_position.y = (ahead + behind) * 0.5
@@ -1254,7 +1268,7 @@ func _along(delta: float) -> void:
 		_now_on(_lane_of[0])
 	# (Where it would be in its lane: how far it is out of that is put on again below.)
 	var target := _waypoints[0]
-	var to_target := target - (global_position - _out)
+	var to_target := target - (get_global_position() - _out)
 	to_target.y = 0.0
 	if to_target.length() < 0.6:
 		_waypoints.pop_front()
@@ -1305,7 +1319,7 @@ func _along(delta: float) -> void:
 		if absf(note - _engine.pitch_scale) > 0.005:
 			_engine.pitch_scale = note
 	var dir := to_target.normalized()
-	var was_at := global_transform
+	var was_at := get_global_transform()
 	if mind.backing() and _stunned <= 0.0:  # (not with someone at their door)
 		step = -BACKS * delta
 	var heading := atan2(-dir.x, -dir.z)
@@ -1333,11 +1347,11 @@ func _along(delta: float) -> void:
 		if step != 0.0 or out != _out:
 			global_position += dir * step - _out + out
 			_out = out
-	var turned := rotation.y
+	var turned := get_rotation().y
 	if absf(angle_difference(turned, heading)) > 0.0002:
 		rotation.y = lerp_angle(turned, heading, minf(1.0, 8.0 * delta))
 	if _on_two:
-		_model.rotation.z = clampf(atan2(speed * wrapf(rotation.y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
+		_model.rotation.z = clampf(atan2(speed * wrapf(get_rotation().y - turned, -PI, PI) / delta, 9.8), -0.7, 0.7)
 	if not _waits:
 		_run_into(was_at, delta)
 	# (Several steps at once may go past the point it drives to: on it goes from there.)
@@ -1354,11 +1368,11 @@ func _run_into(was_at: Transform3D, delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null or player.in_a_seat():
 		return
-	var at := player.global_position
-	if Vector2(at.x - global_position.x, at.z - global_position.z).length_squared() > _reach_radius * _reach_radius:
+	var at := player.get_global_position()
+	if Vector2(at.x - get_global_position().x, at.z - get_global_position().z).length_squared() > _reach_radius * _reach_radius:
 		return
 	people_examined += 1
-	var to_now := global_transform.affine_inverse()
+	var to_now := get_global_transform().affine_inverse()
 	if not VehicleStrike.moved_onto(_reach, was_at.affine_inverse(), to_now, at):
 		return
 	var blow := VehicleStrike.velocity_at(was_at, to_now, at, delta)
@@ -1376,7 +1390,7 @@ func _upcoming_turn() -> int:
 		if _turning[k]:
 			first = k
 			break
-	if first < 0 or _waypoints[first].distance_to(global_position) > 25.0:
+	if first < 0 or _waypoints[first].distance_to(get_global_position()) > 25.0:
 		return 0
 	var after := first
 	while after < _turning.size() - 1 and _turning[after]:
@@ -1384,7 +1398,7 @@ func _upcoming_turn() -> int:
 	if after == 0:
 		return 0
 	var out := _waypoints[after] - _waypoints[after - 1]
-	var heading := -global_transform.basis.z
+	var heading := -get_global_transform().basis.z
 	var cross := heading.x * out.z - heading.z * out.x
 	if absf(cross) < 0.3 * out.length():
 		return 0
@@ -1412,7 +1426,7 @@ func _red_light_ahead(distance_to_end: float) -> bool:
 		return false  # Over the line already: on, and out of the way.
 	# The light that counts is the one for the way we are driving now. (_lane is already
 	# the lane after this junction.)
-	var to_line := _waypoints[0] - global_position
+	var to_line := _waypoints[0] - get_global_position()
 	var axis := "x" if absf(to_line.x) > absf(to_line.z) else "z"
 	var state: String = traffic.signal_for(axis)
 	if state == "green":
@@ -1436,9 +1450,9 @@ func _react_to_player(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	if player == null or (player.vehicle == null and player.in_a_seat()):
 		return
-	var forward := -global_transform.basis.z
-	var p: Vector3 = player.vehicle.global_position if player.vehicle else player.global_position
-	if _ahead(global_position, forward, p, 7.0):
+	var forward := -get_global_transform().basis.z
+	var p: Vector3 = player.vehicle.global_position if player.vehicle else player.get_global_position()
+	if _ahead(get_global_position(), forward, p, 7.0):
 		_blocked_by_player += delta
 	else:
 		_blocked_by_player = 0.0
@@ -1447,7 +1461,7 @@ func _react_to_player(delta: float) -> void:
 		GameState.say(Content.t("driver"), Content.t("driver_move"))
 		_complain_cooldown = 5.0
 	if player.vehicle and _complain_cooldown == 0.0:
-		var gap := Vector2(p.x - global_position.x, p.z - global_position.z).length()
+		var gap := Vector2(p.x - get_global_position().x, p.z - get_global_position().z).length()
 		if gap < 3.4 and absf(player.vehicle.speed) > 4.0:
 			honk()
 			GameState.say(Content.t("driver"), Content.t("driver_watch"))

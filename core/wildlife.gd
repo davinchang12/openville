@@ -170,15 +170,15 @@ func _process(delta: float) -> void:
 
 func _move(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	var eye := camera.global_position if camera else your_place
+	var eye := camera.get_global_position() if camera else your_place
 	for i in range(animals.size() - 1, -1, -1):  # (one may be eaten on the way)
 		var one := animals[i]
 		one.waited += delta
-		var off := eye.distance_to(one.position)
+		var off := eye.distance_to(one.get_position())
 		var every := 1 if off < CLOSE else 2 if off < HERE else 4 if off < YONDER else SELDOM
 		if (_frame + i) % every != 0:
 			continue
-		if off > 9.0 and (_frame + i) % SELDOM != 0 and camera and not camera.is_position_in_frustum(one.position + Vector3.UP * 0.5):
+		if off > 9.0 and (_frame + i) % SELDOM != 0 and camera and not camera.is_position_in_frustum(one.get_position() + Vector3.UP * 0.5):
 			continue
 		one.step(minf(one.waited, 0.3), off < CLOSE)
 		one.waited = 0.0

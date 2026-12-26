@@ -364,13 +364,13 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	if _blocks:
-		_shade_on(camera.global_position)
+		_shade_on(camera.get_global_position())
 	if not _shown:
 		return
 	_look_in -= delta
-	if _look_in <= 0.0 or camera.global_position.distance_to(_looked_from) > JUMP:
+	if _look_in <= 0.0 or camera.get_global_position().distance_to(_looked_from) > JUMP:
 		_look_in = LOOK
-		_looked_from = camera.global_position
+		_looked_from = camera.get_global_position()
 		if _blocks:
 			_lay_blocks(_looked_from)
 		_look()
@@ -431,11 +431,15 @@ func lay() -> void:
 			continue
 		var thing: Variant = _close[i]
 		var here := HIDDEN
-		if is_instance_valid(thing) and thing.is_visible_in_tree():
-			here = thing.global_transform
+		if is_instance_valid(thing):
+			var body: Node3D = thing
+			if body.is_visible_in_tree():
+				here = body.get_global_transform()
 		_stood[i] = int(here == _at[i])
 		if _stood[i]:
 			continue
+		if i > 0 and here != HIDDEN and Screen.misses(thing):
+			continue  # (out of the picture: laid when it comes into it)
 		_at[i] = here
 		moved = true
 		_under(i, here)

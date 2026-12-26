@@ -181,6 +181,7 @@ const AFAR := 45.0
 var _afar := false
 var _afar_in := 0.0
 var _sat_out := 0.0  # s
+const UNSEEN := 0.12  # s, out of the picture
 var _body: Node3D
 ## The role's "may", and whether a chase is among what it allows: asked every frame.
 var _may: Dictionary = {}
@@ -647,14 +648,14 @@ const WIDE := 0.3
 ## A step towards a point, round the trunks on the way. True: there. Where there is nothing to
 ## stand on ahead (deep water) this is as far as they get.
 func _step_to(point: Vector3, pace: float, delta: float) -> bool:
-	var to := Vector3(point.x - position.x, 0.0, point.z - position.z)
+	var to := Vector3(point.x - get_position().x, 0.0, point.z - get_position().z)
 	var gap := to.length()
 	var step := pace * delta
 	_body.animate(pace, delta)
 	if gap <= maxf(step, 0.03) or (gap < Trunks.LOOKS and Trunks.taken(point, WIDE)):
 		return true  # (or as near as a trunk that stands there lets them)
-	to = Trunks.past(position, to / gap * step, WIDE, gap, get_instance_id())
-	var next := position + to
+	to = Trunks.past(get_position(), to / gap * step, WIDE, gap, get_instance_id())
+	var next := get_position() + to
 	var ground := _footing(next)
 	if is_nan(ground):
 		return true
@@ -670,12 +671,12 @@ func _go_after(who: Node3D, delta: float) -> void:
 	var at := who.global_position
 	if _trail.is_empty() or _flat(_trail[-1], at) > 1.0:
 		_trail.append(at)
-	if _flat(position, at) <= float(job.get("near", 1.5)):
+	if _flat(get_position(), at) <= float(job.get("near", 1.5)):
 		_trail.clear()
 		if not _arrived:
 			_arrived = true
 			_body.set_pose(pose_of(job.get("pose", "stand")))
-		_face(Vector3(1, 0, 1) * (at - global_position))
+		_face(Vector3(1, 0, 1) * (at - get_global_position()))
 		_body.animate(0.0, delta)
 		return
 	if _arrived:
@@ -1253,10 +1254,10 @@ func _process(delta: float) -> void:
 	if _check_timer <= 0.0:
 		_check_timer = 0.5
 		var camera := get_viewport().get_camera_3d()
-		visible = camera == null or camera.global_position.distance_to(global_position) < SLEEP_DISTANCE or is_crossing() or needed or (state != "walk" and state != "busy")
+		visible = camera == null or camera.get_global_position().distance_to(get_global_position()) < SLEEP_DISTANCE or is_crossing() or needed or (state != "walk" and state != "busy")
 		if not visible and (backup or _abroad):
 			_out_of_sight(camera)
-		elif not visible and state == "walk" and position.y < 0.1 and _own_round.is_empty():
+		elif not visible and state == "walk" and get_position().y < 0.1 and _own_round.is_empty():
 			_off_the_street()
 	if not visible:
 		return
@@ -1272,7 +1273,7 @@ func _process(delta: float) -> void:
 	if is_crossing():
 		target = _path[0]
 		# At the curb: wait for the cars on this road to get a red light.
-		if _wait_axis != "" and position.distance_to(target) < 0.15:
+		if _wait_axis != "" and get_position().distance_to(target) < 0.15:
 			var world := get_tree().get_first_node_in_group("world_root")
 			var traffic: Node = world.traffic if world else null
 			if traffic and traffic.signal_for(_wait_axis) != "red":
@@ -1284,14 +1285,15 @@ func _process(delta: float) -> void:
 	else:
 		target = _ring[_index]
 
-	var was := position
+	var was := get_position()
+	var here := was
 	var pace := speed * (3.2 if state == "flee" else 1.0)
 	_body.animate(pace, delta)
-	var to_target := target - position
+	var to_target := target - was
 	to_target.y = 0.0
 	var step := pace * delta
 	if to_target.length() <= step:
-		position = Vector3(target.x, position.y, target.z)
+		position = Vector3(target.x, was.y, target.z)
 		if is_crossing():
 			if _wait_axis == "":
 				_path.pop_front()
@@ -1316,17 +1318,19 @@ func _process(delta: float) -> void:
 				var options := _crossings_at(corner)
 				if not options.is_empty() and randf() < cross_chance:
 					plan_crossing(options[randi() % options.size()])
+		here = get_position()
 	else:
-		to_target = to_target.normalized() * step if not _abroad else Trunks.past(position, to_target.normalized() * step, WIDE, to_target.length(), get_instance_id())
-		position += to_target
+		to_target = to_target.normalized() * step if not _abroad else Trunks.past(was, to_target.normalized() * step, WIDE, to_target.length(), get_instance_id())
+		here += to_target
 		if to_target != Vector3.ZERO:
 			rotation.y = atan2(-to_target.x, -to_target.z)
-	position.y = _ground_y(position)
+	here.y = _ground_y(here)
+	position = here
 	# (Left out of town, by a chase or a fight or a throw or a car, the way home is over
 	# the ground that is there, not at the height of the city's streets; and where it is
 	# over water, or off the side of a bridge, it ends at the edge.)
 	if _abroad:
-		var ground := _footing(position) if state != "walk" or _own_round.is_empty() else _own_round[0].y
+		var ground := _footing(get_position()) if state != "walk" or _own_round.is_empty() else _own_round[0].y
 		if is_nan(ground):
 			position = was
 			_path.clear()  # (a way off the round over the water ends at its edge: on from there)
@@ -1335,16 +1339,22 @@ func _process(delta: float) -> void:
 		_abroad = _out_of_town()
 
 
-## Far off, one picture in two goes by without them (never while they fly).
+## Far off, one picture in two goes by without them (never while they fly). Out of the picture
+## they go about their round a few times a second.
 func _sits_out(delta: float) -> bool:
 	_afar_in -= delta
 	if _afar_in <= 0.0:
 		_afar_in = 0.3
 		var camera := get_viewport().get_camera_3d()
-		_afar = camera != null and camera.global_position.distance_squared_to(global_position) > AFAR * AFAR
-	if not _afar or _sat_out > 0.0 or state == "thrown":
+		_afar = camera != null and camera.get_global_position().distance_squared_to(get_global_position()) > AFAR * AFAR
+	var most := 0.0
+	if (state == "walk" or state == "busy") and Screen.misses(self):
+		most = UNSEEN
+	elif _afar and state != "thrown":
+		most = delta
+	if _sat_out + delta > most:
 		return false
-	_sat_out = delta
+	_sat_out += delta
 	return true
 
 
@@ -1382,12 +1392,12 @@ func _out_of_town() -> bool:
 		var gen: RefCounted = _world_node.get("world_gen") if _world_node else null
 		_has_country = gen != null
 		_country = gen
-	return _has_country and not _country.in_city(position.x, position.z)
+	return _has_country and not _country.in_city(get_position().x, get_position().z)
 
 
 func _chase(delta: float) -> void:
 	var player: Node3D = _wanted.world.player
-	var to_player: Vector3 = _wanted.player_position() - global_position
+	var to_player: Vector3 = _wanted.player_position() - get_global_position()
 	var within_reach := absf(to_player.y) < 3.0  # (not from under a helicopter)
 	to_player.y = 0.0
 	var close: bool = within_reach and to_player.length() < (2.6 if player.vehicle else GRAB_RANGE)
@@ -1427,7 +1437,7 @@ func _chase(delta: float) -> void:
 	if _route.is_empty():
 		_body.animate(0.0, delta)  # no plan yet: their turn to make one comes
 		return
-	var to_next := _route[0] - global_position
+	var to_next := _route[0] - get_global_position()
 	to_next.y = 0.0
 	if to_next.length() < 0.5:
 		if _route.size() > 1:
@@ -1441,8 +1451,8 @@ func _chase(delta: float) -> void:
 			_body.animate(0.0, delta)
 		return
 	var step := minf(CHASE_SPEED * delta, to_next.length())
-	to_next = Trunks.past(position, to_next.normalized() * step, WIDE, to_next.length(), get_instance_id())
-	var next := position + to_next
+	to_next = Trunks.past(get_position(), to_next.normalized() * step, WIDE, to_next.length(), get_instance_id())
+	var next := get_position() + to_next
 	var y := _footing(next)
 	if to_next != Vector3.ZERO:
 		_face(to_next.normalized())
@@ -1614,4 +1624,4 @@ func _face(dir: Vector3) -> void:
 
 func _near_camera(distance: float) -> bool:
 	var camera := get_viewport().get_camera_3d()
-	return camera != null and camera.global_position.distance_to(global_position) < distance
+	return camera != null and camera.get_global_position().distance_to(get_global_position()) < distance

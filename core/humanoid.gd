@@ -9,6 +9,7 @@ extends Node3D
 
 const Body := preload("res://core/body_mesh.gd")
 const Motion := preload("res://core/body_motion.gd")
+const Screen := preload("res://core/screen.gd")
 
 var shirt := "blue"
 var pants := "denim"
@@ -196,6 +197,7 @@ var _way := Motion.LOOSE
 var _every := 1
 var _frame := 0
 var _since := 0.0
+var _posed_in := -1  # picture
 var _look := 0.0
 ## Going from one pose to another: how far (1: there), out of what, into what.
 var _blend := 1.0
@@ -416,6 +418,9 @@ func _ready() -> void:
 	_choose_stand()
 
 	_pelvis = Skeleton3D.new()
+	# (Its bones are put here. Left to itself it goes through all of them again in every picture,
+	# whether one has moved or not, for modifiers nobody has.)
+	_pelvis.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	var joints := Body.joints(woman)
 	var bones := Body.ALL if _skirt else Body.BARE
 	for bone in bones:
@@ -893,15 +898,16 @@ func animate(speed: float, delta: float) -> void:
 		return
 	_since += delta
 	_frame += 1
-	if _frame % _every != 0:
+	if _frame % _every != 0 or (Screen.sparing and _may_wait()):
 		return
+	_posed_in = Engine.get_process_frames()
 	delta = _since
 	_since = 0.0
 	_look -= delta
 	if _look <= 0.0:
 		_look = 0.5
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-		var far := camera.global_position.distance_to(global_position) if camera else 0.0
+		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
 	_pace = move_toward(_pace, speed, pick_up * delta)
 	if (_pace > RUNS) != _runs:
@@ -991,6 +997,13 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## Posed for this picture already (you take several steps in one), or out of it: the time goes
+## by all the same, and the first pose after it is the one there would be. Not with something
+## in the hands: a gun is fired from where the hand is.
+func _may_wait() -> bool:
+	return _posed_in == Engine.get_process_frames() or (not carrying and not Motion.UPPER.has(pose) and Screen.misses(self))
 
 
 ## Tips the body over about its feet by `lean`. (Not while it is still getting up.)

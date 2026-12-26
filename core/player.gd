@@ -143,6 +143,7 @@ var braced := 0.0
 const BRACED_TAKES := 0.3
 ## How fast the body really came down in the last step (m/s), whatever `velocity` says.
 var _descent := 0.0
+var _moved_in := -1  # the picture of the last step
 ## How fast the last landing was (m/s), whether it hurt or not.
 var last_landing := 0.0
 ## From how far (m) the camera follows, where it is not as on foot (0: as on foot).
@@ -261,14 +262,14 @@ func _physics_process(delta: float) -> void:
 		if running:
 			GameState.drain_energy(RUN_ENERGY_PER_SECOND * run_cost * delta)
 
-	var was := Vector2(velocity.x, velocity.z)
-	var goes := Trunks.along(global_position, direction, 0.45) if moving and is_on_floor() else direction
+	var was := Vector2(get_velocity().x, get_velocity().z)
+	var goes := Trunks.along(get_global_position(), direction, 0.45) if moving and is_on_floor() else direction
 	_gather(Vector2(goes.x, goes.z), move_speed, delta)
 	if swimming:
 		# Afloat: no gravity and no jumping. The body is drawn to where it floats, fast
 		# enough to come up from the bottom and soft enough to bob after a plunge.
 		var rise := clampf((deep - FLOAT_DEPTH) * 3.0, -1.5, 3.0)
-		velocity.y = lerpf(velocity.y, rise, minf(1.0, 8.0 * delta))
+		velocity.y = lerpf(get_velocity().y, rise, minf(1.0, 8.0 * delta))
 	elif wants_to_jump() and (is_on_floor() or (_off_ground < JUMP_GRACE and not _sprang)) and (not crouching or stand_up()):
 		jumped()
 		_sprang = true
@@ -278,7 +279,7 @@ func _physics_process(delta: float) -> void:
 	if _dodging > 0.0:
 		velocity.x = _aside.x
 		velocity.z = _aside.z
-	var asked := velocity
+	var asked := get_velocity()
 	_move(delta)
 	if rolling > 0.0 or thrown:
 		return  # (came down in this step)
@@ -286,7 +287,7 @@ func _physics_process(delta: float) -> void:
 	if facing_view:
 		var faces := yaw
 		if is_instance_valid(rival) and not aiming:
-			var to := rival.global_position - global_position
+			var to := rival.global_position - get_global_position()
 			faces = atan2(-to.x, -to.z)
 		_model.rotation.y = lerp_angle(_model.rotation.y, faces, minf(1.0, 24.0 * delta))
 	var ahead := atan2(-direction.x, -direction.z) if moving else facing()
@@ -294,13 +295,13 @@ func _physics_process(delta: float) -> void:
 	var before := facing()
 	if not facing_view and moving and _dodging <= 0.0:
 		_model.rotation.y = lerp_angle(before, ahead, 12.0 * delta)
-	var ground_speed := Vector2(velocity.x, velocity.z).length()
+	var ground_speed := Vector2(get_velocity().x, get_velocity().z).length()
 	_off_ground = 0.0 if is_on_floor() or swimming else _off_ground + delta
 	if is_on_floor() or swimming:
 		_sprang = false
 	if swimming:
 		_model.swim(ground_speed, delta, FLOAT_DEPTH)
-		_model.position.y = _sea.swell(global_position.x, global_position.z).y  # (what is seen of you rides the swell)
+		_model.position.y = _sea.swell(get_global_position().x, get_global_position().z).y  # (what is seen of you rides the swell)
 	else:
 		_weigh((Vector2(asked.x, asked.z) - was) / delta, 0.0 if facing_view else wrapf(ahead - before, -PI, PI), ground_speed, delta)
 		if not _leap():
@@ -359,7 +360,7 @@ func hand_back(p_velocity: Vector3) -> void:
 ## A step nearer the speed that is asked for: along the way they want to go it is gathered,
 ## first quickly and past a walk less so, and whatever goes another way is braked.
 func _gather(way: Vector2, speed: float, delta: float) -> void:
-	var now := Vector2(velocity.x, velocity.z)
+	var now := Vector2(get_velocity().x, get_velocity().z)
 	var braked := BRAKE
 	var push := PUSH
 	if swimming:
@@ -521,19 +522,21 @@ func _end_tuck() -> void:
 ## One step of the body, and what the ground does to it: coming down on it from the air
 ## hurts by how fast (nothing when afloat: the water takes it).
 func _move(delta: float) -> void:
+	if _stands():
+		return
 	# The speed halfway through this step: the ground is met somewhere inside it. (At
 	# the end of the step it reads up to a third of a m/s too fast, which made a 3 m
 	# drop land at exactly the 11 m/s that is still free, or a hair over.)
-	var falling := -velocity.y - GRAVITY * delta * 0.5
+	var falling := -get_velocity().y - GRAVITY * delta * 0.5
 	# Down a slope too steep to stand on, that speed keeps gathering gravity while the
 	# slope turns the motion aside: a 3 m bank at 50° read 14.2 m/s where a sheer 3 m
 	# drop lands at 10.8. So no faster than the body was really coming down a step ago,
 	# plus what one step of free fall adds.
 	falling = minf(falling, _descent + GRAVITY * delta)
 	var in_air := not is_on_floor()
-	var height := global_position.y
+	var height := get_global_position().y
 	move_and_slide()
-	_descent = (height - global_position.y) / delta
+	_descent = (height - get_global_position().y) / delta
 	# (Water deep enough to float in takes the fall, even if you touch the bottom.)
 	if in_air and is_on_floor() and water_depth() < SWIM_DEPTH:
 		last_landing = falling
@@ -543,12 +546,21 @@ func _move(delta: float) -> void:
 			rolling = ROLL_SECONDS
 			_go_low("roll")
 			_fit_collider()
-			Audio.play_at("sounds/thud.wav", global_position, -14.0, 1.3)
+			Audio.play_at("sounds/thud.wav", get_global_position(), -14.0, 1.3)
 		if harm > 0.0:
 			_jolt(harm)
 			GameState.hurt(harm)
 			if GameState.health <= 0.0 and thrown:
 				_end_tumble()  # (the hospital has you: you don't wake up there still tumbling)
+
+
+## Standing still on what stands still, where the device has little to spare: whether anything
+## has come up against you is looked at once a picture, however many steps it takes.
+func _stands() -> bool:
+	var picture := Engine.get_process_frames()
+	var stands := Screen.sparing and picture == _moved_in and get_velocity() == Vector3.ZERO and is_on_floor() and get_platform_velocity() == Vector3.ZERO
+	_moved_in = picture
+	return stands
 
 
 ## Coming down while going somewhere, and with the hands free for it.
@@ -567,7 +579,7 @@ func _jolt(harm: float) -> void:
 
 ## How far the feet are under the water (m), 0 when dry. Free above the surface.
 func water_depth() -> float:
-	return sea_depth(global_position)
+	return sea_depth(get_global_position())
 
 
 func sea_depth(at: Vector3) -> float:
@@ -600,7 +612,7 @@ func _footsteps(ground_speed: float, delta: float) -> void:
 	_step_timer -= delta
 	if _step_timer <= 0.0:
 		_step_timer = 0.3 if ground_speed > WALK_SPEED + 0.5 else 0.7 if crouching else 0.48
-		Audio.play_at("sounds/footstep_%d.wav" % randi_range(1, 3), global_position, -24.0 if crouching else -10.0, randf_range(0.9, 1.1))
+		Audio.play_at("sounds/footstep_%d.wav" % randi_range(1, 3), get_global_position(), -24.0 if crouching else -10.0, randf_range(0.9, 1.1))
 
 
 ## Finds the closest usable thing within reach and makes it glow softly.
@@ -613,13 +625,13 @@ func update_focus() -> void:
 	for node: Variant in _to_use():
 		if not is_instance_valid(node) or node.is_queued_for_deletion() or not node.is_in_group(USED):
 			continue
-		var offset: Vector3 = node.global_position - global_position
+		var offset: Vector3 = node.global_position - get_global_position()
 		if absf(offset.y) > 3.0:
 			continue  # on another floor (or fallen out of the world)
 		offset.y = 0.0
 		var distance := offset.length()
 		if distance > INTERACT_RANGE and distance < ALONGSIDE and node is Boat:
-			distance = node.off_the_rail(global_position)  # (long and wide: any part of it will do)
+			distance = node.off_the_rail(get_global_position())  # (long and wide: any part of it will do)
 		if distance < best_distance and node.can_interact(self):
 			best = node
 			best_distance = distance
@@ -636,10 +648,10 @@ func _to_use() -> Array:
 		return get_tree().get_nodes_in_group(USED)
 	var count := get_tree().get_node_count_in_group(USED)
 	var step := Engine.get_physics_frames()
-	if count != _use_count or step >= _use_until or global_position.distance_squared_to(_use_from) > 9.0:
+	if count != _use_count or step >= _use_until or get_global_position().distance_squared_to(_use_from) > 9.0:
 		_use_count = count
 		_use_until = step + Engine.physics_ticks_per_second / 5
-		_use_from = global_position
+		_use_from = get_global_position()
 		_use_near = get_tree().get_nodes_in_group(USED).filter(func(node: Node3D) -> bool:
 			return node.global_position.distance_squared_to(_use_from) < WITHIN * WITHIN)
 	return _use_near

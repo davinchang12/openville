@@ -99,6 +99,9 @@ var _picture: Texture2D
 ## The window on the canvas it is cut to: what lies in no part of it is not drawn.
 var _window := Rect2(-1e5, -1e5, 2e5, 2e5)
 var _rect := Rect2()
+## What the shaders were told last.
+var _zoom := 1.0
+var _light := 1.0
 
 
 static func material_of(code: String) -> ShaderMaterial:
@@ -146,7 +149,9 @@ func lay_drawn(pieces: Array[ArrayMesh]) -> void:
 ## to the metre, turned by `yaw`.
 func aim(middle: Vector2, spot: Vector2, zoom: float, yaw := 0.0) -> void:
 	transform = Transform2D(yaw, Vector2.ONE * zoom, 0.0, spot - (middle * zoom).rotated(yaw))
-	_drawn.material.set_shader_parameter("zoom", zoom)
+	if zoom != _zoom:
+		_zoom = zoom
+		_drawn.material.set_shader_parameter("zoom", zoom)
 	_show_in_window()
 
 
@@ -171,6 +176,9 @@ static func cut(material_: ShaderMaterial, window: Rect2, corner: float) -> void
 
 ## 1 by day; less at night, so the map does not glare.
 func light(amount: float) -> void:
+	if amount == _light:
+		return
+	_light = amount
 	for item: Node2D in [_land, _drawn]:
 		item.material.set_shader_parameter("light", amount)
 

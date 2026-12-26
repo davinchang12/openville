@@ -57,6 +57,10 @@ func setup(p_world: Node) -> void:
 	_camera = Camera3D.new()
 	_camera.name = "FlightCamera"
 	add_child(_camera)
+
+
+## (Told any sooner, it would run on all the same: being ready sets it going.)
+func _ready() -> void:
 	set_process(false)
 
 

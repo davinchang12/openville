@@ -13,6 +13,10 @@ boot_splash/bg_color=Color(0.055, 0.09, 0.15, 1)
 boot_splash/show_image=false
 config/icon="res://web/icon.svg"
 
+[audio]
+
+driver/output_latency.web=85
+
 [autoload]
 
 Materials="*res://core/materials.gd"
@@ -36,6 +40,7 @@ common/physics_ticks_per_second=60
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/msaa_3d.mobile=0
 anti_aliasing/quality/msaa_3d.web=0
+driver/depth_prepass/enable.web=false
 occlusion_culling/use_occlusion_culling=true
 occlusion_culling/use_occlusion_culling.web=false
 

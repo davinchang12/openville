@@ -300,6 +300,7 @@ func _what_is_near() -> void:
 	var missed: Array[String] = []
 	var took := PackedInt32Array()
 	var there := 0
+	var behind: Array[Dictionary] = []
 	for kind: String in ["coffee", "office_lobby", "clothes_beach"]:
 		await _to(kind)
 		await _t.frames(3)
@@ -315,12 +316,22 @@ func _what_is_near() -> void:
 			await _t.frames(1)
 		for one: Dictionary in _rooms.places:
 			if at.distance_to(one["facade"].origin) < _rooms.NEAR:
+				if _rooms.named(one["id"]) == null and _rooms.round_the_back(one, at):
+					behind.append(one)
+					continue
 				there += 1
 				if _rooms.named(one["id"]) == null:
 					missed.append(one["id"])
 	took.sort()
 	print("COST looking which of %d rooms are near: %d us in the middle, %d at most" % [_rooms.places.size(), took[took.size() / 2], took[-1]])
 	_t.check(missed.is_empty() and there > 3, "every room near you is there (%d at three places, not %s)" % [there, missed])
+	var late: Array[String] = []
+	for one: Dictionary in behind:
+		var front: Transform3D = one["facade"]
+		_rooms._look(front * Vector3(0, 1.6, _rooms.BACK - 1.0), _player.camera_rig._camera)
+		if _rooms.named(one["id"]) == null and not _rooms._coming.any(func(n: int) -> bool: return _rooms.places[n]["id"] == one["id"]):
+			late.append(one["id"])
+	_t.check(not behind.is_empty() and late.is_empty(), "but for those round the back of which you are, until you come round (%d, too late %s)" % [behind.size(), late])
 
 
 ## Everyone in a room: where they are and what they have on.

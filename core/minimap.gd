@@ -215,7 +215,7 @@ func _search() -> Node:
 
 func _origin() -> Vector3:
 	var player: Node3D = world.player
-	return player.vehicle.global_position if player.vehicle else player.global_position
+	return player.vehicle.global_position if player.vehicle else player.get_global_position()
 
 
 func _heading() -> float:

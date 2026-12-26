@@ -15,6 +15,7 @@ extends CanvasLayer
 ## There are no "press E to ..." prompts: usable things glow softly in the world instead.
 
 const Style := preload("res://core/ui_style.gd")
+const Screen := preload("res://core/screen.gd")
 ## A screen whose short side is less than this is a phone's: everything smaller and closer.
 const SMALL := 560.0
 ## The least a phone's short side is worth in the HUD's pixels.
@@ -37,6 +38,8 @@ const GAP := 8.0
 const SETTLES_EVERY := 4
 ## And beside it for the speed, three figures of it.
 const SPEED_WIDE := 150.0
+## The speed is said anew so often (s) where the device has little to spare.
+const SPEED_EVERY := 0.1
 ## The widest a notice gets before it goes on underneath.
 const NOTICE := 460.0
 
@@ -60,6 +63,7 @@ var _health: ProgressBar
 var _armour: ProgressBar
 ## Speedometer, beside the minimap, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
 var _speed: Label
+var _speed_in := 0.0
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
 var _stars: Control
 var _stars_at := Vector2.ZERO
@@ -552,7 +556,9 @@ func _process(delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	var car: Node = player.vehicle if player else null
 	_speed.visible = car != null
-	if car:
+	_speed_in -= delta
+	if car and (_speed_in <= 0.0 or not Screen.sparing):
+		_speed_in = SPEED_EVERY
 		var now := speed_text(car.speed, String(GameState.region().get("speed_unit", "km/h")))
 		if _speed.text != now:
 			_speed.text = now

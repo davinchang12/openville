@@ -40,6 +40,7 @@ func setup(def: Dictionary, male: bool, coat: int, seen_to: float) -> void:
 	var body: Dictionary = def["body"]
 	shape = Shape.of(def["id"], body, male)
 	motion = Motion.of(def["id"], body, shape)
+	modifier_callback_mode_process = MODIFIER_CALLBACK_MODE_PROCESS_MANUAL  # (as core/humanoid.gd's)
 	for b in shape.names.size():
 		add_bone(shape.names[b])
 		var parent := shape.parents[b]
