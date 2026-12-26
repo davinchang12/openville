@@ -12,8 +12,10 @@ class Shapes extends EditorExportPlugin:
 
 	func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
 		var made := ProjectSettings.globalize_path("res://.godot/shapes.bin")
+		DirAccess.remove_absolute(made)  # (of an export that was broken off)
 		var said := []
-		var went := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "res://tools/make_shapes.tscn", "--", "--out=" + made], said, true)
+		# (All of it is done in the first picture: with a script that does not even load, it still ends.)
+		var went := OS.execute(OS.get_executable_path(), ["--headless", "--quit-after", "10", "--path", ProjectSettings.globalize_path("res://"), "res://tools/make_shapes.tscn", "--", "--out=" + made], said, true)
 		if went != 0 or not FileAccess.file_exists(made):
 			push_error("The shapes were not made, so the game works them out as it is played:\n" + "\n".join(said))
 			return
