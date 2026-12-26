@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """python tests/scout_ab.py <out> <minutes> name=build name=build ...: builds played by turns as a phone,
 as many rounds as fit, and what each takes against the first."""
-import json, math, pathlib, statistics, sys, time
+import json, math, pathlib, re, statistics, sys, time
 import web_pace
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 until = time.time() + float(sys.argv[2]) * 60
@@ -11,6 +11,7 @@ quality, slow = options.get("quality", "phone"), float(options.get("slow", 4))
 size = tuple(int(n) for n in options.get("size", "422x195").split("x"))
 hollow = options.get("hollow", "1") == "1"
 rounds, longest = [], 0
+table = {}
 
 
 def avenue(stretch: dict) -> dict:
@@ -31,10 +32,14 @@ while time.time() + longest * 1.05 < until:
     if len(rounds) // len(arms) % 2:
         order.reverse()
     for name, build in order:
-        got = web_pace.measure(build, out, f"{name}{len(rounds)}", slow, quality, size, hollow, False, 0, 1.0, False)
+        got = web_pace.measure(build, out, f"{name}{len(rounds)}", slow, quality, size, hollow, False, 0, 1.0, options.get("each") == "1")
         if got["errors"] or not got["done"]:
             print(name, "went wrong", got["errors"][:3], "\n".join(got["said"][-15:]))
             sys.exit(1)
+        for line in got["said"]:
+            m = re.match(r"EACH (\S+) (steps|frame) (\S+)\s+([\d.]+) ms a frame,\s+([\d.]+) calls", line.strip())
+            if m:
+                table.setdefault((m[1], m[2], m[3]), {}).setdefault(name, {})[len(rounds)] = (float(m[4]), float(m[5]))
         said = {}
         for index, stretch in enumerate(got["stretches"]):
             work = [took for _, took in web_pace.turns_of(got, stretch)]
@@ -70,3 +75,18 @@ for name, _ in arms[1:]:
             error = statistics.stdev(off) / math.sqrt(len(off)) if len(off) > 1 else 0
             cells.append(f"{what} {statistics.mean(was):.2f}{statistics.mean(off):+.2f}±{error:.2f}" + (f" ({100 * statistics.mean(off) / statistics.mean(was):+.0f}%)" if statistics.mean(was) else ""))
         print(f"{stretch}: " + "; ".join(cells))
+
+for name, _ in arms[1:]:
+    for stretch in dict.fromkeys(k[0] for k in table):
+        rows = []
+        for (where, kind, who), by in table.items():
+            if where != stretch:
+                continue
+            get = lambda arm, i: [by.get(arm, {}).get(n, (0, 0))[i] for n in range(len(rounds))]
+            off = [b - a for a, b in zip(get(base, 0), get(name, 0))]
+            error = statistics.stdev(off) / math.sqrt(len(off)) if len(off) > 1 else 0
+            rows.append((statistics.mean(off), error, statistics.mean(get(base, 0)), statistics.mean(get(base, 1)), statistics.mean(get(name, 1)), kind, who))
+        for kind in ("steps", "frame"):
+            print(f"SUM {name} {stretch} {kind}: {sum(r[2] for r in rows if r[5] == kind):.2f} {sum(r[0] for r in rows if r[5] == kind):+.2f} ms")
+        for off, error, was, calls, now, kind, who in sorted(rows, key=lambda r: -abs(r[0]))[:14]:
+            print(f"WHO {name} {stretch} {kind} {who}: {was:.2f} {off:+.2f}+-{error:.2f} ms, calls {calls:.1f} -> {now:.1f}")

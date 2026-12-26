@@ -211,7 +211,11 @@ func _run() -> void:
 	var menu: CanvasLayer = _main.systems["menu"]
 	var hour: float = _main.day_night.time_of_day
 	menu.open_title()
-	await get_tree().create_timer(ON_TITLE).timeout
+	# (By the clock, as whoever reads it: a timer of the game's counts less for a long picture, and
+	# how much less goes by how many steps there may be in one.)
+	var until := Time.get_ticks_msec() + int(ON_TITLE * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await get_tree().process_frame
 	await menu._play(_main.day_night.set_time.bind(hour))
 	for stretch: String in ROUTE:
 		await _play(stretch, float(ROUTE[stretch]) * _share)
