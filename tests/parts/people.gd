@@ -211,6 +211,7 @@ func _walked(speed: float, pose := "stand", manner := -1) -> Dictionary:
 	var body := _made()
 	if manner >= 0:
 		body._manner = manner
+	body.be_close(true)  # (as you see them)
 	body.set_pose(pose)
 	body.settle()
 	for i in 90:

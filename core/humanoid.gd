@@ -114,6 +114,7 @@ const TIPPED := {"down": 90.0, "prone": -90.0, "sunbathe": 90.0}
 const CHANGE := 0.22
 const GET_UP := 0.5
 const PICK_UP := 16.0
+const STEPPING := [Body.HIPS, Body.THIGH_L, Body.THIGH_R, Body.SHIN_L, Body.SHIN_R, Body.FOOT_L, Body.FOOT_R]
 const RUN_IN := ["shorts", "leggings", "slim"]
 const SETTLES := 26.0
 ## Coming round (rad/s): at the most, and the last little of it. On the spot the feet step
@@ -1014,6 +1015,8 @@ func animate(speed: float, delta: float) -> void:
 			for bone in Body.BONES:
 				_pelvis.set_bone_pose_rotation(bone, turns[row + bone])
 			_pelvis.set_bone_pose_position(Body.HIPS, _gait.hips[step])
+			if _close:
+				_plant(_gait)
 			return
 		one = _gait
 		two = _gait
@@ -1055,6 +1058,11 @@ func animate(speed: float, delta: float) -> void:
 	var faster := two.turns
 	for bone in Body.BONES:
 		_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
+	if _close and at == step and share > 0.0:
+		var next := (step + 1) % Motion.KEPT * Body.BONES
+		var part := _phase * Motion.KEPT - step
+		for bone: int in STEPPING:
+			_to[bone] = _to[bone].slerp(slower[next + bone].slerp(faster[next + bone], share), part)
 	if _aside != 0.0:
 		# The hips go most of the way round to it, the back brings the shoulders home.
 		var turn := Quaternion(Vector3.UP, _aside * 0.8)
@@ -1067,6 +1075,17 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## Between two rows of its table a foot on the ground goes back and forth by up to a centimetre or
+## three: up close the legs are as they are just now.
+func _plant(gait: Motion.Gait) -> void:
+	var turns := gait.turns
+	var at := _phase * Motion.KEPT
+	var row := int(at) * Body.BONES
+	var next := (int(at) + 1) % Motion.KEPT * Body.BONES
+	for bone: int in STEPPING:
+		_pelvis.set_bone_pose_rotation(bone, turns[row + bone].slerp(turns[next + bone], at - int(at)))
 
 
 ## After whoever has this body, which way they look now. Aiming and falling do not wait.
