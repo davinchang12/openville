@@ -92,7 +92,8 @@ const SNAPS := 0.15
 ## Steps in one picture at the most. (Slower than that, it falls slower.)
 const CATCHES_UP := 4
 ## Times over that everything is put right in a step.
-const ROUNDS := 4
+const ROUNDS := 3
+const ROUNDS_SPARING := 2
 const GRAVITY := 20.0  # as core/person.gd and core/player.gd have it
 const GRIP := 0.5
 const SHOES := 0.12  # (and a heel slides out from under a knee)
@@ -114,14 +115,15 @@ const EBBS := 0.5
 const KNEE_UP := 0.3
 const KNEE_FOR := 1.6
 const DONE_AFTER := 3.0
+const DONE_AFTER_SPARING := 2.0
 ## Ground is what is no steeper than this (the up of its normal).
 const GROUND := 0.6
 const WALL := 0.3
 const NOWHERE := -1e9
 ## Points that feel for what is round them, in each step, by turns.
 const FEELS := 5
-const FEELS_SPARING := 4
-const AHEAD := 3.0  # steps, until it is a point's turn again
+const FEELS_SPARING := 3
+const AHEAD := 4.0  # steps, until it is a point's turn again
 ## What a body meets: walls, the ground, what stands on the pavement, trunks. (Vehicles are felt
 ## for by their shape, core/hit_volumes.gd: their bodies are boxes.)
 const SOLID := 1 | 8 | Trunks.LAYER
@@ -414,7 +416,12 @@ func _step(going: Vector3) -> void:
 	var shares := _shares
 	var long := _long
 	var bones := long.size()
-	for turn in ROUNDS:
+	var up := _up
+	var level := _level
+	var thick := _thick
+	var walled := _walled
+	var rounds := ROUNDS_SPARING if Screen.sparing else ROUNDS
+	for turn in rounds:
 		for k in bones:
 			var a := ends[k * 2]
 			var b := ends[k * 2 + 1]
@@ -425,15 +432,16 @@ func _step(going: Vector3) -> void:
 			p[b] -= way * shares[k * 2 + 1]
 		if turn % 2 == 0:
 			_keep_room(p, eased)
-		else:
+		# (Not the last time: lengths and ground have the last word.)
+		if turn < rounds - 1:
 			_bend_as_joints_do(p)
 		for i in POINTS:
-			var inside := _thick[i] - p[i].dot(_up[i]) + _level[i]
+			var inside := thick[i] - p[i].dot(up[i]) + level[i]
 			if inside > 0.0:
-				p[i] += _up[i] * inside
+				p[i] += up[i] * inside
 				_pressed[i] += inside
-			if _walled[i] > 0:
-				inside = _thick[i] - p[i].dot(_wall[i]) + _wall_at[i]
+			if walled[i] > 0:
+				inside = thick[i] - p[i].dot(_wall[i]) + _wall_at[i]
 				if inside > 0.0:
 					p[i] += _wall[i] * inside
 	_let_no_more_out(p, q, had)
@@ -686,7 +694,7 @@ func _come_to_rest(p: PackedVector3Array) -> void:
 		for i in POINTS:
 			p[i] = _was[i].lerp(p[i], goes)
 	_quiet = _quiet + STEP if maxf(trunk, limbs) * goes < STILL else 0.0
-	if _quiet > STILL_FOR or goes < 0.1 or down_for > DONE_AFTER:
+	if _quiet > STILL_FOR or goes < 0.1 or down_for > (DONE_AFTER_SPARING if Screen.sparing else DONE_AFTER):
 		rests = true
 		if is_instance_valid(_under):
 			on_car = _under

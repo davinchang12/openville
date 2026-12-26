@@ -1364,8 +1364,8 @@ func _as_posed() -> Transform3D:
 ## front on hands and knees, then a foot under them. They end up facing the way that brings them.
 ## Whatever pose comes after it goes on from there.
 func rise(seconds: float) -> void:
-	if _pelvis == null or pose in RISING:
-		return
+	if _pelvis == null or pose in RISING or (Screen.sparing and not _loose):
+		return  # (one that fell in one piece on a weak device gets up in one, once they stand)
 	_limp = null
 	var lies := _pelvis.global_transform.basis.orthonormalized()
 	var on_back := lies.z.y < 0.0
