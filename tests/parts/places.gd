@@ -82,6 +82,7 @@ func _paint_shop() -> void:
 	var out: Vector3 = -shop["front"].global_basis.z
 	await _clear()
 	var car: Node3D = main.spawn_taken_vehicle("base.hatchback", bay + out * 9.0 + Vector3.UP * 0.3, atan2(out.x, out.z), "red")
+	var had: String = car.plate
 	player.enter_vehicle(car)
 	main.camera_rig.snap_to_target()
 	await t.frames(30)
@@ -118,6 +119,7 @@ func _paint_shop() -> void:
 	var fresh: Node3D = player.vehicle
 	var look: RefCounted = load("res://core/description.gd").of(player)
 	t.check(shut and fresh != null and fresh.paint != "red" and fresh.vehicle_id == "base.hatchback" and GameState.money == 800, "with nobody looking it comes down, and up again on another colour (%s) for $200" % ["no car" if fresh == null else fresh.paint])
+	t.check(fresh != null and had != "" and fresh.plate != had and fresh._model.plate == fresh.plate and fresh.has_meta(&"plated"), "and with another number on its plates (%s, it was %s)" % ["" if fresh == null else fresh.plate, had])
 	t.check(knew == 1.0 and wanted.description.fits(look, 200.0) == 0.0, "which is not the car they are after")
 	var seconds := 0.0
 	while wanted.stars == 3 and seconds < 12.0:

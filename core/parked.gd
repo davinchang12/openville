@@ -1,46 +1,70 @@
 extends Node3D
-## The cars people have parked in the bays of the wide streets (core/street_mesh.gd paints
-## those): near you they are vehicles like any other, to get into, to break into, to run into.
-## Further off, where a vehicle is drawn by its stand-in anyway, only that is there, all of a
-## kind in one draw. A few vehicles do for all of it: one you have left behind is put where the
-## next is wanted.
+## The cars people have parked along the streets, in the bays core/street_mesh.gd paints: near
+## you they are vehicles like any other, to get into, to break into, to run into. Further off,
+## where a vehicle is drawn by its stand-in anyway, only that is there, all of a kind in one
+## draw. A few vehicles do for all of it: one you have left behind is put where the next is
+## wanted.
 ##
-## Which bays are taken, and by what, goes by the bay and not by the dice. Who else wants to
-## stand at the kerb there (a bus, somebody of a mission's) finds it free.
+## How many of the bays are taken is the district's business and the hour's (region
+## "city.districts.<id>.parked", or else "city.streets.parked": twelve numbers, one for each two
+## hours from midnight, so many bays of a hundred): a street of houses is full by night, one of
+## offices by day. Which of them, and by what, goes by the bay and not by the dice, so whoever
+## leaves in the morning is back in the evening. Nobody comes or goes while you can see them.
+##
+## Nobody parks before a drive, a garage, a hydrant or a bus stop, and none of the bays is near
+## a corner or a crossing. Who else wants to stand at the kerb there (somebody of a mission's)
+## finds it free.
 
 const StreetMesh := preload("res://core/street_mesh.gd")
 const Screen := preload("res://core/screen.gd")
+const CityLots := preload("res://core/city_lots.gd")
+const Plates := preload("res://core/plates.gd")
+const Population := preload("res://core/population.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 
 const LOOKS_EVERY := 0.2
 ## Drawn as far off as this (m), and looked up again after so many of your way.
 const SEEN := 150.0
+const SEEN_SMALL := 95.0  # (on a small device)
 const MOVED := 6.0
+const CELL := 48.0
 ## A vehicle this much before its own model would be seen (m), and at most so many of them.
 const SOONER := 4.0
 const MOST := 14
-## How many bays of a hundred are taken.
-const TAKEN := 58
+## Only this near has one of them all there is to it (m). A street has more of them than anything
+## else on wheels, and nobody looks at the far ones. (On a phone core/up_close.gd sees to that.)
+const CLOSE := 9.0
+## How many bays of a hundred are taken, where a region does not say.
+const TAKEN := [58]
 const KINDS: Array[String] = ["base.hatchback", "base.sedan", "base.hatchback", "base.suv", "base.sedan", "base.pickup", "base.coupe"]
-## Of each kind so many paints: more are more draws.
-const PAINTS := 2
+## Of each kind a few paints, for each is a draw: such that one car in four is white, silver or grey.
+const PAINTS := {
+	"base.hatchback": ["red", "silver", "awning_blue"], "base.sedan": ["navy", "wall_grey", "brick"], "base.suv": ["teal_dark", "white"],
+	"base.pickup": ["brick", "dark"], "base.coupe": ["yellow", "dark"],
+}
 ## Kept clear: around where buses stop, doors that cars come out of, and what a region puts
 ## somewhere (m).
-const OFF_STOPS := 17.0
+const OFF_STOPS := 20.0
 const OFF_DOORS := 10.0
 const OFF_OFFICES := 24.0
 ## One that was run into stays until you are this far off (m).
 const FORGOTTEN := 90.0
 
 var world: Node
-## Every bay with a car in it: {at: Transform3D, id, paint, key, gone}.
+## Every bay somebody may leave a car in: {at: Transform3D, id, paint, key, luck: it is taken
+## where so many of a hundred are}.
 var _bays: Array[Dictionary] = []
+var _cells := {}  # Vector2i of CELL metres -> the numbers of the bays in it
+## The number of a bay that is in sight -> is there a car in it; and those whose car is gone.
+var _in_sight := {}
+var _gone := {}
 var _drawn := {}  # [id, paint] -> MultiMesh
 var _real := {}  # the number of a bay -> the vehicle that stands in it
 var _near := PackedInt32Array()
 var _at := Vector3.INF
 var _look_in := 0.0
 var _laid := false
+var _plain := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
 
 func setup(p_world: Node) -> void:
@@ -50,31 +74,79 @@ func setup(p_world: Node) -> void:
 ## Which bays there are and what stands in them: once all the rest of the world is there.
 func _lay() -> void:
 	_laid = true
-	var keep_off: Array = []  # [where, how far]
-	var buses: Node = world.systems.get("buses")
-	for line: RefCounted in buses.lines if buses else []:
-		for stop: Dictionary in line.stops:
-			keep_off.append([(stop["at"] as Transform3D).origin, OFF_STOPS])
-	for house: Node3D in world.houses + ([world.home] if world.home else []):
-		keep_off.append([house.global_position, OFF_DOORS])
-	for one: Dictionary in world.landmarks:
-		keep_off.append([one["pos"], OFF_OFFICES])
-	for spot: Vector3 in world._spawn_points():
-		keep_off.append([spot, OFF_DOORS])
+	var keep_off := {}  # Vector2i of CELL metres -> [[where, how far]]
+	for one: Array in _kept_clear():
+		var at := Vector2(one[0].x, one[0].z)
+		var from := Vector2i(((at - Vector2.ONE * one[1]) / CELL).floor())
+		var to := Vector2i(((at + Vector2.ONE * one[1]) / CELL).floor())
+		for x in range(from.x, to.x + 1):
+			for z in range(from.y, to.y + 1):
+				keep_off.get_or_add(Vector2i(x, z), []).append([at, one[1]])
 	for bay: Transform3D in StreetMesh.bays(world._plan(), world.city_cfg, world._driving_side()):
-		var key := "bay:%d,%d" % [roundi(bay.origin.x), roundi(bay.origin.z)]
-		var luck := absi(hash(key))
-		if luck % 100 >= TAKEN or keep_off.any(func(one: Array) -> bool: return bay.origin.distance_to(one[0]) < one[1]):
+		var at := Vector2(bay.origin.x, bay.origin.z)
+		if (keep_off.get(Vector2i((at / CELL).floor()), []) as Array).any(func(one: Array) -> bool: return at.distance_to(one[0]) < one[1]):
 			continue
+		var key := "bay:%d,%d" % [roundi(bay.origin.x), roundi(bay.origin.z)]
+		var luck := int(rand_from_seed(hash(key))[0])  # (a hash alone gives neighbours the same car)
 		var id := KINDS[(luck / 100) % KINDS.size()]
 		if not Content.vehicles.has(id):
 			continue
-		var paints: Array = Content.vehicles[id].get("paints", [])
-		var paint := "" if paints.is_empty() else String(paints[(luck / 1000) % mini(PAINTS, paints.size())])
+		var paint := String(PAINTS[id][(luck / 1000) % PAINTS[id].size()])
 		# (Nobody parks to the centimetre.)
 		var sloppy := Transform3D(Basis(Vector3.UP, ((luck / 7) % 100 - 50) * 0.0006), Vector3(((luck / 11) % 100 - 50) * 0.0014, 0.0, ((luck / 13) % 100 - 50) * 0.009))
-		_bays.append({"at": bay * sloppy, "id": id, "paint": paint, "key": key, "gone": false})
+		add_bay(bay * sloppy, id, paint, key, luck % 100)
 	set_physics_process(not _bays.is_empty())
+
+
+func add_bay(at: Transform3D, id: String, paint: String, key: String, luck := 0) -> void:
+	var cell := _cell(at.origin)
+	if not _cells.has(cell):
+		_cells[cell] = PackedInt32Array()
+	_cells[cell].append(_bays.size())
+	_bays.append({"at": at, "id": id, "paint": paint, "key": key, "luck": luck})
+
+
+func forget_bays() -> void:
+	_bays.clear()
+	_cells.clear()
+	_in_sight.clear()
+	_gone.clear()
+	_near.clear()
+
+
+static func _cell(at: Vector3) -> Vector2i:
+	return Vector2i(floori(at.x / CELL), floori(at.z / CELL))
+
+
+## [where, how far round it no car is left].
+func _kept_clear() -> Array:
+	var out: Array = []
+	var buses: Node = world.systems.get("buses")
+	for line: RefCounted in buses.lines if buses else []:
+		for stop: Dictionary in line.stops:
+			out.append([(stop["at"] as Transform3D).origin, OFF_STOPS])
+	for house: Node3D in world.houses + ([world.home] if world.home else []):
+		out.append([house.global_position, OFF_DOORS])
+	for one: Dictionary in world.landmarks:
+		out.append([one["pos"], OFF_OFFICES])
+	for spot: Vector3 in world._spawn_points():
+		out.append([spot, OFF_DOORS])
+	if "lots" in world.city:
+		out.append_array(world.city.lots.kept_clear())
+	for prop: Dictionary in world.city.get_meta("props", []):
+		if CityLots.OFF_THINGS.has(prop["kind"]):
+			out.append([prop["pos"], CityLots.OFF_THINGS[prop["kind"]]])
+	return out
+
+
+## Is there a car in it at this hour?
+func _is_taken(number: int) -> bool:
+	var at: Vector3 = (_bays[number]["at"] as Transform3D).origin
+	var plan: RefCounted = world._plan()
+	var table: Array = world.city_cfg.get("streets", {}).get("parked", TAKEN)
+	if world.city_cfg.has("districts"):
+		table = world.city_cfg["districts"].get(plan.district(plan.nearest_block(Vector2(at.x, at.z))), {}).get("parked", table)
+	return _bays[number]["luck"] < Population.at_hour(table, world.day_night.time_of_day)
 
 
 func _physics_process(delta: float) -> void:
@@ -100,22 +172,43 @@ func _look(from: Vector3, at_once: bool) -> void:
 	_given_way()
 	if _at.distance_to(from) > MOVED:
 		_at = from
-		_near.clear()
-		for i in _bays.size():
-			if (_bays[i]["at"] as Transform3D).origin.distance_to(from) < SEEN:
-				_near.append(i)
-			elif _bays[i]["gone"] and (_bays[i]["at"] as Transform3D).origin.distance_to(from) > SEEN * 1.6:
-				_bays[i]["gone"] = false  # (somebody else has parked there since)
+		_who_is_there(from)
 		_draw()
 	var wanted := -1
 	var least := Content.vehicle_detail() + SOONER
 	for i in _near:
 		var far := (_bays[i]["at"] as Transform3D).origin.distance_to(from)
-		if far < least and not _bays[i]["gone"] and not _real.has(i):
+		if far < least and not _gone.has(i) and not _real.has(i):
 			least = far
 			wanted = i
 	if wanted >= 0 and (at_once or Screen.my_turn()):
 		_stand(wanted, from)
+	if not _plain:
+		for number: int in _real:
+			var car: CharacterBody3D = _real[number]
+			car._model.be_close(car.global_position.distance_to(from) < CLOSE)
+
+
+## The bays in sight that are taken. (Whether one is, is settled when it comes into sight.)
+func _who_is_there(from: Vector3) -> void:
+	var seen := SEEN if Materials.high_quality else SEEN_SMALL
+	var before := _in_sight
+	_in_sight = {}
+	_near.clear()
+	var low := _cell(from - Vector3(seen, 0, seen))
+	var high := _cell(from + Vector3(seen, 0, seen))
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			for i: int in _cells.get(Vector2i(x, z), PackedInt32Array()):
+				if (_bays[i]["at"] as Transform3D).origin.distance_to(from) > seen:
+					continue
+				var taken: bool = before[i] if before.has(i) else _is_taken(i)
+				_in_sight[i] = taken
+				if taken:
+					_near.append(i)
+	for i: int in _gone.keys():
+		if (_bays[i]["at"] as Transform3D).origin.distance_to(from) > seen * 1.6:
+			_gone.erase(i)  # (somebody else has parked there since)
 
 
 # --- Vehicles ---------------------------------------------------------------------------------
@@ -123,7 +216,7 @@ func _look(from: Vector3, at_once: bool) -> void:
 func _stand(number: int, from: Vector3) -> void:
 	var bay: Dictionary = _bays[number]
 	if not _is_free(bay["at"]):
-		bay["gone"] = true
+		_gone[number] = true
 		_draw()
 		return
 	var car := _spare(bay, from)
@@ -146,10 +239,18 @@ func _spare(bay: Dictionary, from: Vector3) -> CharacterBody3D:
 		var car: CharacterBody3D = _real[number]
 		if _bays[number]["id"] == bay["id"] and _bays[number]["paint"] == bay["paint"] and _is_left(number, from) and _as_new(car):
 			_real.erase(number)
+			_is_now(car, bay["key"])
 			car.global_transform = bay["at"]
 			car.reset_physics_interpolation()
 			return car
 	return null
+
+
+## Another car than the one it was: its own number, and its own lock.
+func _is_now(car: CharacterBody3D, key: String) -> void:
+	car.key = key
+	car.plate = Plates.of(key)
+	car.security.setup(car, car.def, key)
 
 
 func _let_go(from: Vector3) -> bool:
@@ -199,6 +300,7 @@ func _given_way() -> void:
 		var car: CharacterBody3D = _real[number]
 		if car == world.player.vehicle or car.driver != null:
 			_forget(number)
+			car._model.be_close(true)
 			world.adopt_vehicle(car)
 		elif _as_new(car):
 			for other: Node3D in Nearby.around(&"vehicle", car.global_position, 4.0):
@@ -212,7 +314,7 @@ func _given_way() -> void:
 
 func _forget(number: int) -> void:
 	_real.erase(number)
-	_bays[number]["gone"] = true
+	_gone[number] = true
 
 
 # --- Stand-ins --------------------------------------------------------------------------------
@@ -221,7 +323,7 @@ func _draw() -> void:
 	var where := {}
 	for i in _near:
 		var bay: Dictionary = _bays[i]
-		if bay["gone"] or _real.has(i):
+		if _gone.has(i) or _real.has(i):
 			continue
 		var kind := [bay["id"], bay["paint"]]
 		if not where.has(kind):

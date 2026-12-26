@@ -393,7 +393,8 @@ func _round_the_city() -> void:
 	for k in buses.lines[0].stops.size():
 		var stop: Dictionary = buses.lines[0].stops[k]
 		off = maxf(off, buses.lines[0].point_at(buses.lines[0].table.marks[k]).distance_to(stop["at"].origin))
-	t.check(off < 4.5, "each stop is at the side of its way (%.1f m)" % off)
+	# (The lanes run nearer to the middle where cars are parked: the stops are where they were.)
+	t.check(off < 4.6 + main.lanes.in_by, "each stop is at the side of its way (%.1f m)" % off)
 
 
 func _by_bus() -> void:
@@ -494,7 +495,7 @@ func _by_bus() -> void:
 	var there := await _until(func() -> bool: return buses.open_at(unit) == stop + 1, 200.0)
 	t.check(there, "it gets to the next stop by itself and opens its doors (%.0f s late)" % buses.late[unit])
 	var beside: float = (bus.car.global_position - van.global_position).dot(van.global_basis.x) * main._driving_side()
-	t.check(absf(bus.car._aside) < 1.6 and beside > -1.0 and bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position) < buses.NEARLY + 3.0,
+	t.check(absf(bus.car._aside) < 1.6 + main.lanes.in_by and beside > -1.0 and bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position) < buses.NEARLY + 3.0,
 			"behind the van that somebody left there, and at the kerb, not beside it (%.1f m from the sign, %.1f m out of its lane)" % [bus.doorways[0].global_position.distance_to(buses._posts[stop + 1].global_position), bus.car._aside])
 	van.free()
 	# (So late that on time it would be about to leave the one after: that is no reason to come

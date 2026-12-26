@@ -59,6 +59,7 @@ func setup(network: RefCounted) -> void:
 		way.append(after[0])
 		var headings := _headings(way)
 		var start := 0
+		var run := 1.0  # how far along it is (m; 0 is for what has no road of its own)
 		while start < points.size() - 1:
 			var end := mini(start + CHUNK_POINTS, points.size() - 1)
 			var surfaces := {asphalt: PackedVector3Array(), white: PackedVector3Array(), yellow: PackedVector3Array()}
@@ -92,14 +93,15 @@ func setup(network: RefCounted) -> void:
 				if corners.has([number, tip]) and (start == 0 if tip == "a" else end == points.size() - 1):
 					round_it.append_array(corners[[number, tip]][0])
 					surfaces[white].append_array(corners[[number, tip]][1])
-			_add(surfaces, asphalt, round_it, half, look, index)
+			run = _add(surfaces, asphalt, round_it, half, look, index, run)
 			index += 1
 			start = end
 
 
 ## A piece of road as a node of its own. half: how far the asphalt's edges are from the
 ## road's middle. corner: asphalt that is no road's in particular, and that no tyres have worn.
-func _add(surfaces: Dictionary, asphalt: Color, corner: PackedVector3Array, half: float, look: Material, index: int) -> void:
+## run: how far along its road it begins. Returns how far along it ends.
+func _add(surfaces: Dictionary, asphalt: Color, corner: PackedVector3Array, half: float, look: Material, index: int, run: float) -> float:
 	var verts := PackedVector3Array()
 	var across := PackedVector2Array()
 	var colors := PackedColorArray()
@@ -118,9 +120,12 @@ func _add(surfaces: Dictionary, asphalt: Color, corner: PackedVector3Array, half
 		flat.resize(theirs.size())
 		flat.fill(part[2])
 		across.append_array(flat)
-	for v in (surfaces[asphalt] as PackedVector3Array).size():
-		# (_strip's six corners: left, left, right, right, left, right)
-		across[v].x = -half if v % 6 in [0, 1, 4] else half
+	for v in range(0, (surfaces[asphalt] as PackedVector3Array).size(), 6):
+		# (_strip's six corners: left, left, right, right, left, right, the second and the last two further on)
+		var on := run + ((verts[v] + verts[v + 2]) * 0.5).distance_to((verts[v + 1] + verts[v + 5]) * 0.5)
+		for k in 6:
+			across[v + k] = Vector2(-half if k in [0, 1, 4] else half, on if k in [1, 4, 5] else run)
+		run = on
 	var normals := PackedVector3Array()
 	normals.resize(verts.size())
 	normals.fill(Vector3.UP)
@@ -139,6 +144,7 @@ func _add(surfaces: Dictionary, asphalt: Color, corner: PackedVector3Array, half
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	instance.extra_cull_margin = 3.0  # the shader lifts far road pieces
 	add_child(instance)
+	return run
 
 
 # --- Where roads meet -------------------------------------------------------------------------

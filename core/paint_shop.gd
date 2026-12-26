@@ -15,6 +15,7 @@ extends Node3D
 const Yard := preload("res://core/yard.gd")
 const Shapes := preload("res://core/shapes.gd")
 const Around := preload("res://core/around.gd")
+const Plates := preload("res://core/plates.gd")
 
 const WIDE := 5.0
 const HIGH := 3.3
@@ -188,7 +189,7 @@ func repaint(car: Node3D, paint: String) -> Node3D:
 	car.driver = null
 	car.get_parent().remove_child(car)
 	car.queue_free()
-	var fresh: Node3D = world.spawn_taken_vehicle(car.vehicle_id, spot.origin, spot.basis.get_euler().y, paint)
+	var fresh: Node3D = world.spawn_taken_vehicle(car.vehicle_id, spot.origin, spot.basis.get_euler().y, paint, Plates.instead_of(car.plate))
 	fresh.fuel = fuel
 	fresh.state_from_dict(parts)
 	if yours:

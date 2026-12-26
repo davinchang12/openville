@@ -1,8 +1,10 @@
 extends Node3D
 ## What stands beside the roads out of town: a rail where they bend sharply or the land falls
-## away, posts with reflectors, a power line down one side, fences along the fields, and
-## boards that say where the road goes. Where each stands goes by the road and the land there
-## and nothing else, so it is always the same.
+## away, posts with reflectors, a power line down one side, fences along the fields with their
+## gates, boards that say where the road goes, signs before sharp bends, and what people have
+## put there (core/roadside_things.gd): how often each comes is the region's "world.roadsides",
+## one table for near the towns and one for further out. Where each stands goes by the road and
+## the land there and nothing else, so it is always the same.
 ##
 ## Every road is cut into pieces. One is surveyed and put up as you come near it, a little in
 ## each picture that has room (core/screen.gd), and gone again well behind you. The rail and
@@ -14,6 +16,7 @@ const RoadNetwork := preload("res://core/road_network.gd")
 const Prop := preload("res://core/prop.gd")
 const Fence := preload("res://core/fence.gd")
 const Screen := preload("res://core/screen.gd")
+const Things := preload("res://core/roadside_things.gd")
 
 ## Points of the road (8 m apart) to a piece.
 const POINTS := 16
@@ -40,9 +43,9 @@ const LEAST_RAIL := 3  # points in a row
 ## A field for a fence is at least so many points long, and its far side so far off the road (m).
 const LEAST_FIELD := 5
 const FIELD_OFF := 12.0
-## Races that go round a village over its fields cross the roads into it: those are kept free as
-## far out as the furthest of their places, and so much further (m).
-const RACE_ROOM := 22.0
+## Races that go round a village over its fields cross the roads into it: those are kept free so
+## far to either side of the way from place to place (m; they go round what is in it).
+const RACE_ROOM := 40.0
 ## And about a bus stop, with its sign and its shelter.
 const STOP_ROOM := 12.0
 const POST_EVERY := 3
@@ -55,6 +58,28 @@ const FOLD := 0.3  # where the land dips or rises more under a length of fence t
 ## A knocked post or fence lies there so long (s).
 const LIES := 25.0
 
+## As near to the edge of a town as this (m) what stands there is what people of a town put up.
+const BY_TOWN := 420.0
+## What stands on it is on land that rises or falls no more than this from the road (m).
+const LEVEL := 0.75
+## And no more wooded than this, if it is deeper than that: a tree may stand two metres off a road.
+const WOODED := 0.05
+const IN_A_WOOD := 2.1
+## Water goes under a road where the land so far off its edge is so much lower, and no more, and
+## falls so much within a step or two: its bank. One piece of road in so many has a culvert at the
+## foot of that, if there is a place after so many looks (m).
+const DITCH := Vector2(0.8, 4.0)
+const DITCH_AT := 6.0
+const BANK := 0.5
+const DITCH_EVERY := 2
+const LOOKS := 3
+const GATE := 4.0  # half the gap it stands in
+## A sign says so before a bend that turns this much in 16 m (rad; 0.16 is a curve of 100 m),
+## so many points before it.
+const WINDS := 0.16
+const WARNS := 9
+const STONE_EVERY := 125  # points: a kilometre
+
 const STEEL := Color("a9b0b4")
 const POLE_WOOD := Color("6f5a45")
 const BOARD := Color("1f6b3a")
@@ -62,9 +87,10 @@ const BOARD := Color("1f6b3a")
 var _gen: RefCounted
 var _city := ""
 var _pieces: Array[Dictionary] = []  # {edge, from, middle}
-var _raced: Array[Vector3] = []  # a village's middle, and how far out
+var _raced: Array[PackedVector2Array] = []  # the places of each such race, and back to the first
 var _boards: Array[Vector2i] = []  # of each road: the points where they stand
 var _stops: Array[Vector2] = []
+var _rules := {}  # the region's "world.roadsides"
 var _up: Dictionary = {}  # number of a piece -> Node3D
 var _making: Making
 var _look := 0.0
@@ -100,11 +126,15 @@ class Making:
 	var field := PackedByteArray()  # on the side without the power line: open and level
 	var root: Node3D
 	var left: Array[Callable] = []  # what is still to be put up
+	var shares := {}  # what may still come beside it -> how often
+	var dice := RandomNumberGenerator.new()
+	var thing := {}  # {what, at: which point of it, side}, or nothing
 
 
 func setup(gen: RefCounted, region: Dictionary) -> void:
 	_gen = gen
 	_city = region["name"]["en"]
+	_rules = region["world"].get("roadsides", {})
 	for line: Dictionary in region["world"].get("buses", {}).get("lines", []):
 		for stop: Dictionary in line["stops"]:
 			_stops.append(Vector2(stop["at"][0], stop["at"][1]))
@@ -123,10 +153,14 @@ func setup(gen: RefCounted, region: Dictionary) -> void:
 
 ## A race whose places are named by the village they lie round ("round", core/town_places.gd).
 func _keep_free_for(through: Array) -> void:
-	for town: Dictionary in _gen.roads.settlements:
-		var outs: Array = through.filter(func(where: Dictionary) -> bool: return where.get("round", "") == town["name"]).map(func(where: Dictionary) -> float: return float(where["out"]))
-		if not outs.is_empty():
-			_raced.append(Vector3(town["center"].x, town["center"].y, float(town["radius"]) + float(outs.max()) + RACE_ROOM))
+	var way := PackedVector2Array()
+	for where: Dictionary in through:
+		for town: Dictionary in _gen.roads.settlements:
+			if where.get("round", "") == town["name"]:
+				way.append((town["center"] as Vector2) + Vector2.RIGHT.rotated(deg_to_rad(float(where.get("angle", 0.0)))) * (float(town["radius"]) + float(where["out"])))
+	if way.size() > 1:
+		way.append(way[0])
+		_raced.append(way)
 
 
 ## The point of a road where the board for whoever leaves the town at its beginning (way 1) or
@@ -214,9 +248,15 @@ func _get_on() -> void:
 	if _making.root == null:
 		_making.root = Node3D.new()
 		add_child(_making.root)
+		_making.shares = _shares(points[piece["from"]])
+		_making.dice.seed = hash([piece["edge"], piece["from"], "beside the road"])
 		_making.left = [_firm.bind(_making.root, points, piece["edge"], piece["from"], _last()), _posts.bind(_making.root, points, piece["from"], _last())]
-		if hash(Vector2i(piece["edge"], piece["from"])) % 3 != 0:
+		if _is_fenced(piece["edge"], piece["from"]):
 			_making.left.append(_fence.bind(_making.root, points, piece["from"], -_line_side(piece["edge"])))
+		return
+	if not _making.shares.is_empty():
+		_choose(points, piece["edge"], piece["from"])
+		return
 	(_making.left.pop_front() as Callable).call()
 	if _making.left.is_empty():
 		_up[_making.number] = _making.root
@@ -238,11 +278,7 @@ static func _right(points: PackedVector3Array, k: int) -> Vector3:
 func _survey(points: PackedVector3Array, k: int, edge: int) -> void:
 	var here := points[k]
 	var right := _right(points, k)
-	var bend := 0.0
-	if k >= 2 and k < points.size() - 2:
-		var from := (here - points[k - 2]) * Vector3(1, 0, 1)
-		var to := (points[k + 2] - here) * Vector3(1, 0, 1)
-		bend = from.signed_angle_to(to, Vector3.DOWN)  # (to the right: more than 0)
+	var bend := _bend(points, k)
 	_making.bends.append(bend)
 	var deck: PackedByteArray = _gen.roads.edges[edge]["deck"]
 	for side: float in [-1.0, 1.0]:
@@ -274,11 +310,80 @@ func is_free(at: Vector3) -> bool:
 			return false
 	if _stops.any(func(stop: Vector2) -> bool: return stop.distance_to(spot) < STOP_ROOM):
 		return false
-	if _raced.any(func(village: Vector3) -> bool: return spot.distance_to(Vector2(village.x, village.y)) < village.z):
-		return false
+	for way in _raced:
+		if spot.distance_squared_to(way[0]) < 1.0e6:
+			for k in way.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(spot, way[k], way[k + 1]).distance_squared_to(spot) < RACE_ROOM * RACE_ROOM:
+					return false
 	if _gen.rails and _gen.rails.squares.has(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0))) and _gen.rails.distance(at.x, at.z) < 11.0:
 		return false
 	return not _gen.keeps.any(func(keep: RefCounted) -> bool: return spot.distance_squared_to(keep.at) < 900.0 and keep.off(spot) < 1.5)
+
+
+static func _is_fenced(edge: int, from: int) -> bool:
+	return hash(Vector2i(edge, from)) % 3 != 0
+
+
+## What people may have put beside this piece of road: how often each comes.
+func _shares(at: Vector3) -> Dictionary:
+	var by_town: bool = _gen.roads.settlements.any(func(town: Dictionary) -> bool:
+		return (town["center"] as Vector2).distance_to(Vector2(at.x, at.z)) < float(town["radius"]) + BY_TOWN)
+	return _rules.get("by_town" if by_town else "country", {}).duplicate()
+
+
+## One of those drawn, and which of its points has room for it, on the side without the power
+## line. If none has, that is not drawn again.
+func _choose(points: PackedVector3Array, edge: int, from: int) -> void:
+	var sum := 0.0
+	for what: String in _making.shares:
+		sum += float(_making.shares[what])
+	var pick := _making.dice.randf() * sum
+	var drawn := ""
+	for what: String in _making.shares:
+		drawn = what
+		pick -= float(_making.shares[what])
+		if pick < 0.0:
+			break
+	if Things.ROOM.has(drawn):
+		_making.thing = _room_for(drawn, points, from, -_line_side(edge))
+	if _making.thing.is_empty() and Things.ROOM.has(drawn):
+		_making.shares.erase(drawn)
+	else:
+		_making.shares.clear()
+
+
+## The point nearest the middle of the piece that has room for it.
+func _room_for(what: String, points: PackedVector3Array, from: int, side: float) -> Dictionary:
+	var room: Vector2 = Things.ROOM[what]
+	var count: int = _making.field.size()
+	var reach := ceili(room.x / RoadNetwork.STEP)
+	for n in 9:
+		var i := count / 2 + (n + 1) / 2 * (1 if n % 2 == 0 else -1)
+		if i - reach < 0 or i + reach >= count:
+			continue
+		if what == "bales" and not (_making.field[i] and _making.field[i - 1] and _making.field[i + 1]):
+			continue
+		if range(i - reach, i + reach + 1).all(func(k: int) -> bool: return _making.clear[side][k] and not _making.railed[side][k]) \
+				and _is_level(points, from + i, side, room, 2.2 if what == "bales" else LEVEL):
+			return {"what": what, "at": i, "side": side}
+	return {}
+
+
+func _is_level(points: PackedVector3Array, k: int, side: float, room: Vector2, most: float) -> bool:
+	var frame := _frame(points[k], points, k, side)
+	for x: float in [-room.x, -room.x * 0.5, 0.0, room.x * 0.5, room.x]:
+		for z: float in [RAIL_OFF, room.y]:
+			var at := frame * Vector3(x, 0, z)
+			var high: float = _gen.height(at.x, at.z)
+			if absf(high - frame.origin.y) > most or (room.y > IN_A_WOOD and _gen.wood(at.x, at.z, high - _gen.sea_level) > WOODED) or not is_free(at):
+				return false
+	return true
+
+
+## A thing's own space: 0 on the road's edge there, x along the road, +z away from it.
+static func _frame(at: Vector3, points: PackedVector3Array, k: int, side: float) -> Transform3D:
+	var out := _right(points, k) * side
+	return Transform3D(Basis(out.cross(Vector3.DOWN), Vector3.UP, out), at + out * RoadNetwork.HALF_WIDTH)
 
 
 # --- What is put up -----------------------------------------------------------------------
@@ -297,10 +402,104 @@ func _firm(root: Node3D, points: PackedVector3Array, edge: int, from: int, last:
 		var k := _boards[edge].x if way > 0 else _boards[edge].y
 		if k >= from and k < from + last:
 			_board(root, batch, body, points, k, way, edge)
+	_things(root, batch, body, points, edge, from, last)
 	if not batch.is_empty():
 		_drawn(root, batch, MeshBatcher.MAIN, SEEN)
 	if batch.has_layer(MeshBatcher.FINE):
 		_drawn(root, batch, MeshBatcher.FINE, WIRES_SEEN)
+
+
+## What people have put there, the gates of the fields, culverts and the stones that count the
+## kilometres: in the same mesh. A bench and a bin give way, as they do in the city.
+func _things(root: Node3D, batch: MeshBatcher, body: StaticBody3D, points: PackedVector3Array, edge: int, from: int, last: int) -> void:
+	if _rules.is_empty():
+		return
+	var made := Things.new(_gen, batch, body)
+	var side := -_line_side(edge)
+	var there: Array[Dictionary] = []  # (for whoever looks for them)
+	root.set_meta("beside", there)
+	if not _making.thing.is_empty():
+		var k: int = from + _making.thing["at"]
+		made.frame = _frame(points[k], points, k, side)
+		made.dice.seed = hash([edge, k])
+		made.call(_making.thing["what"])
+		there.append({"what": _making.thing["what"], "at": made.frame})
+		if _making.thing["what"] == "lay_by":
+			for one: Array in [["bench", 1.0, 5.2], ["bin", 3.1, 5.0]]:
+				var foot := made.frame * Vector3(one[1], 0, one[2])
+				foot.y = _gen.height(foot.x, foot.z)
+				var prop := Prop.new()
+				prop.setup(one[0], foot, made.frame.basis.get_euler().y)
+				root.add_child(prop)
+	if _is_fenced(edge, from):
+		var boxes: Array[Transform3D] = []
+		for field in _fields():
+			var i := (field.x + field.y + 1) / 2
+			var middle := (points[from + i] + points[from + i + 1]) * 0.5
+			made.frame = _frame(middle, points, from + i, side)
+			made.dice.seed = hash([edge, from + i, "gate"])
+			if _is_level(points, from + i, side, Vector2(GATE, FENCE_OFF), 1.5):
+				made.gate(GATE, FENCE_OFF)
+				there.append({"what": "gate", "at": made.frame})
+				# Whoever lives behind it has the post brought as far as the road.
+				var foot := made.frame * Vector3(-2.7, 0, POST_OFF + 0.9)
+				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
+				boxes.append(Transform3D(made.frame.basis, foot))
+		_loose(root, "mailbox", boxes)
+	var looks := LOOKS if hash([edge, from, "ditch"]) % DITCH_EVERY == 0 else 0
+	for i in last:
+		var k := from + i
+		if k % STONE_EVERY == 0 and k > 0 and _making.clear[side][i] and not _making.railed[side][i] and not _is_taken(i, side):
+			made.frame = _frame(points[k], points, k, side)
+			made.stone(k / STONE_EVERY)
+			there.append({"what": "stone", "at": made.frame})
+		elif i > 1 and looks > 0 and _making.clear[side][i] and _making.clear[-side][i] and not _is_taken(i, side):
+			var down := [-1.0, 1.0].filter(_falls_off.bind(points, k))
+			looks -= mini(down.size(), 1)
+			for bank: float in down:
+				if k % POLE_EVERY == 0 or (bank == side and _making.field[i] and _is_fenced(edge, from)):
+					continue  # (a pole or a fence stands there)
+				made.frame = _frame(points[k], points, k, bank)
+				var out := _foot_of_the_bank(made.frame)
+				if out > 0.0:
+					looks = 0
+					made.dice.seed = hash([edge, k, bank])
+					made.culvert(out)
+					there.append({"what": "culvert", "at": made.frame, "out": out})
+	var worn := made.worn_ground()
+	if worn:
+		worn.visibility_range_end = SEEN
+		root.add_child(worn)
+
+
+func _falls_off(side: float, points: PackedVector3Array, k: int) -> bool:
+	var low := _beside(points, k, side, DITCH_AT)
+	var down: float = points[k].y - _gen.height(low.x, low.z)
+	return down > DITCH.x and down < DITCH.y
+
+
+## How far off the road's edge its bank is steepest, if it falls enough there and the land goes no
+## higher again after it, so that water runs off; 0 if not.
+func _foot_of_the_bank(frame: Transform3D) -> float:
+	var most := BANK
+	var out := 0.0
+	var high := PackedFloat32Array()
+	for n in 24:  # (every 40 cm from 1.4 m)
+		var at := frame * Vector3(0, 0, 1.4 + n * 0.4)
+		high.append(_gen.height(at.x, at.z))
+	for n in range(2, 14):
+		var falls := high[n - 2] - high[n + 2]
+		if falls > most and high[n + 9] < high[n + 2] + 0.1 and high[n + 2] > _gen.sea_level + 0.3:
+			most = falls
+			out = 1.4 + n * 0.4
+	return out
+
+
+## Is that point of the piece where a thing stands?
+func _is_taken(i: int, side: float) -> bool:
+	if _making.thing.is_empty() or side != _making.thing["side"] or _making.thing["what"] == "bales":  # (those lie in the field)
+		return false
+	return absi(i - int(_making.thing["at"])) * RoadNetwork.STEP <= (Things.ROOM[_making.thing["what"]] as Vector2).x + 1.0
 
 
 static func _drawn(root: Node3D, batch: MeshBatcher, layer: int, seen: float) -> void:
@@ -392,11 +591,37 @@ func _posts(root: Node3D, points: PackedVector3Array, from: int, last: int) -> v
 		if (from + i) % POST_EVERY != 0 or i == POINTS:
 			continue
 		for side: float in [-1.0, 1.0]:
-			if _making.clear[side][i] and not _making.railed[side][i] and not (i > 0 and _making.railed[side][i - 1]) and not (i < last and _making.railed[side][i + 1]):
+			if _making.clear[side][i] and not _making.railed[side][i] and not (i > 0 and _making.railed[side][i - 1]) and not (i < last and _making.railed[side][i + 1]) and not _is_taken(i, side):
 				var foot := _beside(points, from + i, side, POST_OFF)
 				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
 				spots.append(Transform3D(Basis.looking_at(_way(points, from + i), Vector3.UP), foot))
 	_loose(root, "marker", spots)
+	if not _rules.is_empty():
+		_warnings(root, points, from, last)
+
+
+## On the right of whoever comes up to a bend.
+func _warnings(root: Node3D, points: PackedVector3Array, from: int, last: int) -> void:
+	var spots: Array[Transform3D] = []
+	for i in last:
+		for way: int in [1, -1]:
+			var side := float(way)
+			var bend := from + i + way * WARNS
+			if bend < 3 or bend > points.size() - 4 or not _making.clear[side][i] or _making.railed[side][i] or _is_taken(i, side):
+				continue
+			# (The first point of it, for who comes that way: and none on the way to it.)
+			if absf(_bend(points, bend)) > WINDS and range(1, WARNS + 1).all(func(n: int) -> bool: return absf(_bend(points, bend - way * n)) <= WINDS):
+				var foot := _beside(points, from + i, side, BOARD_OFF)
+				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
+				spots.append(Transform3D(Basis.looking_at(_way(points, from + i) * -side, Vector3.UP), foot))
+	_loose(root, "bend_sign", spots)
+
+
+## How much a road turns in 32 m (rad; to the right more than 0).
+static func _bend(points: PackedVector3Array, k: int) -> float:
+	if k < 2 or k >= points.size() - 2:
+		return 0.0
+	return ((points[k] - points[k - 2]) * Vector3(1, 0, 1)).signed_angle_to((points[k + 2] - points[k]) * Vector3(1, 0, 1), Vector3.DOWN)
 
 
 ## Things of one kind that give way: one draw, and a body for each.
@@ -476,22 +701,29 @@ func _poles(batch: MeshBatcher, body: StaticBody3D, points: PackedVector3Array, 
 ## Along each field, its two ends going off into it, a gap wide enough for a car in the middle.
 func _fence(root: Node3D, points: PackedVector3Array, from: int, side: float) -> void:
 	var spots: Array[Transform3D] = []
+	for field in _fields():
+		for k in range(field.x, field.y):
+			if k != (field.x + field.y + 1) / 2:
+				_sections(spots, _beside(points, from + k, side, FENCE_OFF), _beside(points, from + k + 1, side, FENCE_OFF))
+		for end: int in [field.x, field.y]:
+			var corner := _beside(points, from + end, side, FENCE_OFF)
+			_sections(spots, corner, corner + _right(points, from + end) * side * SECTION * 2.0)
+	_loose(root, "rail_fence", spots)
+
+
+## The first and the last point of each field along the piece.
+func _fields() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
 	var field: PackedByteArray = _making.field
 	var i := 0
 	while i < field.size():
 		var first := i
 		while i < field.size() and field[i]:
 			i += 1
-		if i - first < LEAST_FIELD:
-			i += 1
-			continue
-		for k in range(first, i - 1):
-			if k != (first + i) / 2:
-				_sections(spots, _beside(points, from + k, side, FENCE_OFF), _beside(points, from + k + 1, side, FENCE_OFF))
-		for end: int in [first, i - 1]:
-			var corner := _beside(points, from + end, side, FENCE_OFF)
-			_sections(spots, corner, corner + _right(points, from + end) * side * SECTION * 2.0)
-	_loose(root, "rail_fence", spots)
+		if i - first >= LEAST_FIELD:
+			out.append(Vector2i(first, i - 1))
+		i += 1
+	return out
 
 
 func _sections(into: Array[Transform3D], from: Vector3, to: Vector3) -> void:

@@ -28,6 +28,8 @@ var _alarm: AudioStreamPlayer3D
 func setup(vehicle: Node3D, def: Dictionary, key: String) -> void:
 	_vehicle = vehicle
 	_rules = def.get("security", {})
+	_locks = false
+	has_alarm = false
 	# (Taken from traffic, a car is the one you were in: not locked. Nor is anything
 	# with no key: it was not parked anywhere. Nor one somebody left there for
 	# you, nor a friend's: core/leads.gd.)

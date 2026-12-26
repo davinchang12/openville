@@ -86,6 +86,7 @@ func begin() -> bool:
 	_at = car.global_transform
 	var speed: float = maxf(0.0, car.speed)
 	on_road = MissionCar.on_the_road(world, car.vehicle_id, _at.origin, PACE, car.paint)
+	on_road.plate = car.plate
 	on_road.driver["look"] = world.systems["leads"].look_of(company.who)
 	on_road.driver["fighter"] = false
 	on_road.global_transform = Transform3D(Basis(Vector3.UP, _at.basis.get_euler().y), Vector3(_at.origin.x, on_road.global_position.y, _at.origin.z))

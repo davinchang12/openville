@@ -504,6 +504,19 @@ def check_airfield(path: Path, world: dict, vehicles: dict) -> None:
             err(path, f"{where}.medals must be [gold, silver, bronze], less is better")
 
 
+ROADSIDE_THINGS = {"lay_by", "stall", "bales", "trail", "nothing"}
+
+
+def check_roadsides(path: Path, tables) -> None:
+    """How often what comes beside the country roads (core/roadside.gd)."""
+    if not isinstance(tables, dict) or not set(tables) <= {"by_town", "country"}:
+        err(path, "world.roadsides must have \"by_town\" and \"country\"")
+        return
+    for where, shares in tables.items():
+        if not isinstance(shares, dict) or not shares or not all(k in ROADSIDE_THINGS and is_number(v) and v > 0 for k, v in shares.items()):
+            err(path, f"world.roadsides.{where} must say how often each of {sorted(ROADSIDE_THINGS)} is there, as numbers above 0")
+
+
 def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     """The level yards a region asks for, and what is put on them."""
     yards = world.get("yards", {})
@@ -650,6 +663,7 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
             table = district.get(what)
             if not (isinstance(table, list) and len(table) == 12 and all(is_number(v) and 0 <= v <= 60 for v in table)):
                 err(path, f"{where}.{what} must be twelve numbers from 0 to 60, one for each two hours")
+        check_parked(path, f"{where}.parked", district.get("parked"))
         for key in ("shirts", "pants"):
             for color in district.get("dress", {}).get(key, []):
                 if color not in palette:
@@ -855,6 +869,12 @@ def check_building_looks(path: Path, buildings: dict) -> None:
         err(path, "city.buildings.power_lines must be true or false")
 
 
+def check_parked(path: Path, where: str, table) -> None:
+    """How many of a street's bays are taken, for each two hours (core/parked.gd)."""
+    if table is not None and not (isinstance(table, list) and len(table) == 12 and all(is_number(v) and 0 <= v <= 100 for v in table)):
+        err(path, f"{where} must be twelve numbers from 0 to 100, one for each two hours")
+
+
 def check_street_paint(path: Path, city: dict) -> None:
     """What a city's streets are painted with (core/street_mesh.gd)."""
     streets = city.get("streets", {})
@@ -863,6 +883,7 @@ def check_street_paint(path: Path, city: dict) -> None:
             err(path, f"city.streets.{key} must be a \"#rrggbb\" color")
     if not is_number(streets.get("waiting", 0)) or not 0 <= streets.get("waiting", 0) <= 6:
         err(path, "city.streets.waiting must be how deep the box for riders is, 0 to 6 m")
+    check_parked(path, "city.streets.parked", streets.get("parked"))
     for name in streets.get("verges", []):
         if name not in city.get("districts", {}):
             err(path, f"city.streets.verges has '{name}', which is no district of this city")
@@ -876,6 +897,19 @@ def check_street_paint(path: Path, city: dict) -> None:
             continue
         if not isinstance(given, dict) or not given or not all(k in known and is_number(v) and v > 0 for k, v in given.items()):
             err(path, f"city.streets.{key} must say how often each of {sorted(known)} is there, as numbers above 0")
+
+
+def check_plates(path: Path, plates) -> None:
+    """What the number plates of a region look like (core/plates.gd): "A" is any letter, "0" any digit."""
+    if not isinstance(plates, dict):
+        err(path, "plates must be an object")
+        return
+    form = plates.get("form", "0")
+    if not (isinstance(form, str) and re.fullmatch(r"[A0*#]{1,7}", form) and "0" in form):
+        err(path, "plates.form must be up to 7 of 'A' (a letter), '0' (a digit), '*' (a sun) and '#' (a leaf)")
+    for key in ("ink", "field", "band"):
+        if key in plates and not (isinstance(plates[key], str) and re.fullmatch(r"#[0-9a-fA-F]{6}", plates[key])):
+            err(path, f"plates.{key} must be a \"#rrggbb\" color")
 
 
 def check_houses(path: Path, houses, city: dict, items: dict) -> None:
@@ -1123,6 +1157,7 @@ def main() -> int:
         buildings = region.get("city", {}).get("buildings", {})
         check_building_looks(path, buildings)
         check_street_paint(path, region.get("city", {}))
+        check_plates(path, region.get("plates", {}))
         colors = list(buildings.get("wall_colors", [])) + list(buildings.get("trim_colors", [])) + region.get("npc_colors", []) + region.get("npc_skins", [])
         colors += [c for c in buildings.get("awning_colors", []) if c != "stripe"]
         for pair in buildings.get("sign_colors", []):
@@ -1175,6 +1210,7 @@ def main() -> int:
                 err(path, "world.island_center must be [x, z]")
             if not 200 <= world.get("island_radius", 0) <= world.get("size", 0) * 0.5:
                 err(path, "world.island_radius must be between 200 m and half the world size")
+            check_roadsides(path, world.get("roadsides", {}))
             check_yards(path, world, vehicles, palette)
             check_harbour(path, world, vehicles)
             validate_transit.check_region(path, region, err)

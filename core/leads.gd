@@ -724,6 +724,7 @@ func _walk_off(id: String, kept: Dictionary) -> void:
 func _drive_by(id: String, here: Dictionary) -> void:
 	var car := car_of(id)
 	var on_road: Node3D = MissionCar.on_the_road(world, car.vehicle_id, here["at"].origin, DRIVES_AT, car.paint)
+	on_road.plate = car.plate
 	on_road.driver["look"] = look_of(id)
 	on_road.driver["fighter"] = false
 	on_road.drive_to(_first_of(here["entry"]["to"]).origin)

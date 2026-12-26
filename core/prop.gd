@@ -19,7 +19,9 @@ const KINDS := {
 	"planter": {"mass": 90.0, "box": Vector3(1.5, 0.8, 0.6)},
 	"bench": {"mass": 40.0, "box": Vector3(1.7, 0.8, 0.55)},
 	"shelter": {"mass": 140.0, "box": Vector3(3.0, 2.4, 0.25)},
-	"marker": {"mass": 6.0, "box": Vector3(0.14, 1.0, 0.14)},  # (these two by country roads: roadside.gd)
+	"marker": {"mass": 6.0, "box": Vector3(0.14, 1.0, 0.14)},  # (these four by country roads: roadside.gd)
+	"bend_sign": {"mass": 14.0, "box": Vector3(0.7, 2.2, 0.12)},
+	"mailbox": {"mass": 9.0, "box": Vector3(0.26, 1.3, 0.5)},
 	"rail_fence": {"mass": 45.0, "box": Vector3(4.0, 1.15, 0.14)},
 }
 const VISIBLE_UP_TO := 90.0
@@ -97,6 +99,29 @@ static func mesh_of(what: String) -> Mesh:
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.124, 0.2, 0.054), Vector3(0, 0.92, 0)), "26282a")
 				for side: float in [-1.0, 1.0]:
 					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.07, 0.13, 0.01), Vector3(0, 0.92, side * 0.029)), "ffd27a", "light")
+			"bend_sign":
+				# A diamond with its corners rounded off, and the road on it as it winds.
+				put.call(CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 2.3, 0)]), PackedFloat32Array([0.035]), 8, true), Transform3D.IDENTITY, "9aa1a5")
+				var turned := Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.UP, PI * 0.25), Vector3(0, 1.98, -0.045))
+				for plate: Array in [[0.68, 0.0, "2b2a26"], [0.62, 0.006, "eeb72f"]]:
+					put.call(CityShapes.extrude(CityShapes.plan(plate[0], plate[0], [0.09, 0.09, 0.09, 0.09], 3), -0.006, 0.006 + plate[1], true, true), turned, plate[2])
+				var winds := PackedVector3Array()
+				for k in 9:
+					winds.append(Vector3(sin(k * 0.95) * 0.085, 1.76 + k * 0.055, -0.058))
+				put.call(CityShapes.tube(winds, PackedFloat32Array([0.026]), 4), Transform3D.IDENTITY, "2b2a26")
+			"mailbox":
+				# A tin tunnel on a post that has leant for years, its flag up.
+				var leant := Transform3D(Basis.from_euler(Vector3(0.03, 0, 0.05)), Vector3.ZERO)
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0, 0.04), Vector3(0, 1.08, 0.04)]), PackedFloat32Array([0.055, 0.045]), 6, true), leant, "7d6a54", "wood")
+				var tunnel := PackedVector2Array([Vector2(-0.11, 0.0)])
+				for k in 9:
+					tunnel.append(Vector2(-cos(PI * k / 8.0) * 0.11, 0.13 + sin(PI * k / 8.0) * 0.11))
+				tunnel.append_array([Vector2(0.11, 0.0), Vector2(-0.11, 0.0)])
+				var toward := leant * Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 1.07, 0))
+				put.call(CityShapes.sweep(tunnel, PackedFloat32Array([-0.24, 0.24])), toward, "93a09c", "paint")
+				put.call(CityShapes.sweep(tunnel, PackedFloat32Array([0.235, 0.255])), toward * Transform3D(Basis.from_scale(Vector3(1.0, 1.05, 1.05)), Vector3.ZERO), "7c8886", "paint")
+				put.call(StreetKit.unit("box"), leant * StreetKit.sized(Vector3(0.012, 0.2, 0.03), Vector3(0.12, 1.24, 0.05)), "b8412f", "paint")
+				put.call(StreetKit.unit("box"), leant * StreetKit.sized(Vector3(0.014, 0.07, 0.1), Vector3(0.12, 1.32, 0.015)), "b8412f", "paint")
 			"rail_fence":
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.13, 1.3, 0.13), Vector3(-1.95, 0.65, 0)), "7d6a54", "wood")
 				for k in 3:

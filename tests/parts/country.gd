@@ -11,6 +11,7 @@ const RoadNetwork := preload("res://core/road_network.gd")
 const RailLine := preload("res://core/rail_line.gd")
 const Places := preload("res://core/places.gd")
 const Roadside := preload("res://core/roadside.gd")
+const Prop := preload("res://core/prop.gd")
 const Leaves := preload("res://core/leaves.gd")
 
 ## What says where something is out there (core/places.gd, core/town_places.gd).
@@ -292,7 +293,11 @@ func _by_the_road() -> void:
 				if course.leg_at(k * course.step)["way"] == "country":
 					line.append(course.line[k])
 			courses.append(line)
-	var count := {"solid": 0, "marker": 0, "rail_fence": 0}
+	var count := {"solid": 0, "marker": 0, "rail_fence": 0, "bend_sign": 0, "mailbox": 0}
+	var beside := {"lay_by": 0, "stall": 0, "bales": 0, "trail": 0, "gate": 0, "culvert": 0, "stone": 0}
+	var overgrown := 0
+	var least_bank := INF
+	var by_town := {}  # town -> what there is within 600 m of it to stand by
 	var on_road := 0
 	var on_rail := 0
 	var in_the_way := 0
@@ -307,6 +312,38 @@ func _by_the_road() -> void:
 	for piece: Dictionary in side._pieces:
 		var middle: Vector3 = piece["middle"]
 		side.settle(middle)
+		for number: int in side._up:
+			var root: Node3D = side._up[number]
+			if root.has_meta("counted"):
+				continue
+			root.set_meta("counted", true)
+			var here: Vector3 = side._pieces[number]["middle"]
+			for one: Dictionary in root.get_meta("beside", []):
+				var what: String = one["what"]
+				beside[what] += 1
+				if what == "culvert":
+					var mouth: Transform3D = one["at"]
+					var bank := mouth * Vector3(0, 0, float(one["out"]) - 0.9)
+					var foot := mouth * Vector3(0, 0, float(one["out"]) + 0.8)
+					least_bank = minf(least_bank, gen.height(bank.x, bank.z) - gen.height(foot.x, foot.z))
+				if what in ["lay_by", "stall"]:
+					var at: Transform3D = one["at"]
+					var room: Vector2 = Roadside.Things.ROOM[what]
+					var near := {}
+					for x: float in [-room.x, room.x]:
+						for z: float in [0.0, room.y]:
+							var corner := at * Vector3(x, 0, z)
+							var tile := tile_at(Vector2(corner.x, corner.z))
+							near[tile.key] = tile
+					for tile: Tile in near.values():
+						for tree in trees_of(tile):
+							var foot := at.affine_inverse() * Vector3(tree["at"].x, at.origin.y, tree["at"].y)
+							overgrown += int(absf(foot.x) < room.x - 1.0 and foot.z > 0.0 and foot.z < room.y - 0.5)
+				for town: Dictionary in gen.roads.settlements:
+					if (town["center"] as Vector2).distance_to(Vector2(here.x, here.z)) < 600.0:
+						by_town.get_or_add(town["name"], []).append(what)
+			for prop in root.get_children().filter(func(n: Node) -> bool: return n is Prop):
+				on_road += int(gen.road_distance(prop.global_position.x, prop.global_position.z) < RoadNetwork.HALF_WIDTH + 0.6)
 		for body in side.standing():
 			if body.has_meta("seen"):
 				continue
@@ -333,6 +370,10 @@ func _by_the_road() -> void:
 					off_ground += int(absf(at.y - gen.height(at.x, at.z)) > 0.5)
 	t.check(count["solid"] > 100 and count["marker"] > 100 and count["rail_fence"] > 100, "along the roads stand rails and poles, posts and fences (%s)" % count)
 	t.check(on_road == 0 and on_rail == 0 and in_the_way == 0, "none of it on a road (%d), by the rails (%d) or before a ramp, a gate or a bus stop (%d)" % [on_road, on_rail, in_the_way])
+	t.check(beside.values().all(func(many: int) -> bool: return many >= 2) and count["bend_sign"] >= 2 and count["mailbox"] >= 2, "and what people put there: gates, stalls, lay-bys, bales, culverts, stones, signs before bends, mailboxes (%s, %s)" % [beside, count])
+	t.check(least_bank > 0.4, "a culvert opens at the foot of a bank (the lowest falls %.2f m there)" % least_bank)
+	t.check(overgrown == 0, "no tree has come up through a lay-by or a stall (%d)" % overgrown)
+	t.check(["Redcliff", "Ashby"].all(func(town: String) -> bool: return by_town.get(town, []).size() >= 2), "outside Redcliff and Ashby there is something to stand by (%s)" % [by_town])
 	t.check(off_ground == 0, "and it stands on the ground (%d do not)" % off_ground)
 	var blocked: Array[Vector3] = []
 	for line in courses:
