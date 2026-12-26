@@ -397,6 +397,8 @@ static func _list(how: Dictionary, near: bool) -> Array:
 		out.append(["_beard"])
 	if how.get("glasses", "") != "":
 		out.append(["_glasses", String(how["glasses"]), bool(how.get("dark", false)), near])
+	# (What is outermost is drawn first: what it hides is not painted then.)
+	out.reverse()
 	return out
 
 
