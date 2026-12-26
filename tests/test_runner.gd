@@ -2076,6 +2076,7 @@ func _run() -> void:
 	pp_walker.fighter = false
 	pp_walker._back_to_walking()
 	pp_walker.flee(pp_spot + Vector3(0, 0, 5))
+	pp_walker._no_stagger()  # (the blow before that)
 	pp_walker._state_time = 0.05
 	pp_walker._process(0.1)
 	pp_touched.append(pp_walker.state)
@@ -2469,6 +2470,8 @@ func _run() -> void:
 	check(punched.state == "flee", "a punched pedestrian runs away (%s)" % punched.state)
 	check(bystander.state == "flee", "people who saw it run too (%s)" % bystander.state)
 	check(player.punch() == null, "punches need a moment between them")
+	while punched._reeling > 0.0:
+		await frames(1)  # (a step or two with the blow, first)
 	var fled_from: Vector3 = punched.global_position
 	await frames(60)
 	check(punched.global_position.distance_to(fled_from) > 4.0, "fleeing is a run (%.1f m in 1 s)" % punched.global_position.distance_to(fled_from))

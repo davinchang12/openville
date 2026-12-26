@@ -237,10 +237,22 @@ const GRAVITY := 20.0
 const LIE_SECONDS := 3.0
 ## So much of the end of lying there goes into getting up.
 const RISES := 1.1
+## A blow from this much harm on has them take a step or two with it: so fast at first (m/s; for a
+## light one, for a hard one), for so long (s), and not again before that is over for so long: nobody
+## is kept from hitting back by it.
+const REELS_FROM := 8.0
+const REELS := Vector2(1.6, 3.0)
+const REELS_FOR := 0.42
+const REELS_AGAIN := 1.0
 ## Knocked down where they stand, they go this fast with it (m/s), and more for a hard blow.
 const DROPS := Vector2(1.0, 2.4)
 var _fly := Vector3.ZERO
 var _by_shot := false  # (what they are being hit by is a bullet)
+## Staggering: how fast (m/s) and how long yet (s; below 0: how long since). On which side they were
+## last hit.
+var _reel := Vector3.ZERO
+var _reeling := -INF
+var _hit_side := 1.0
 var _airborne := false
 var _tipped := 0.0
 var _face_down := false
@@ -897,12 +909,68 @@ func take_hit(damage: float, from: Node3D) -> void:
 		flee(from.global_position)
 	elif by_you:
 		go("chase")
+	if health > 0.0:
+		_flinch(damage, from)
 	if by_you and _reacting():
 		_reactions.wronged(self, from)
 
 
+func _flinch(damage: float, from: Node3D) -> void:
+	if damage >= REELS_FROM and is_instance_valid(from) and from.is_inside_tree():
+		_take_blow(global_position - from.global_position, clampf(damage / 45.0, 0.35, 1.0), 0.45 if _by_shot else 1.0)
+
+
+## Hit without falling: the shoulders give, and where it is hard enough and they stand on their own
+## feet they stagger the way of the blow, as far as there is room. `far`: how much of that.
+func _take_blow(way: Vector3, hard: float, far := 1.0) -> void:
+	way = Vector3(way.x, 0.0, way.z).normalized()
+	_hit_side = -_hit_side
+	_body.jolt(way, hard, _hit_side)
+	if far <= 0.0 or _reeling > -REELS_AGAIN or not visible or way == Vector3.ZERO or not _body.on_their_feet():
+		return
+	_reel = way * lerpf(REELS.x, REELS.y, hard) * far
+	var from := global_position + Vector3.UP * 0.5
+	var room := _reel.length() * REELS_FOR * 0.5 + 0.35
+	if not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * room, 1 | 4 | 8 | Trunks.LAYER)).is_empty():
+		return  # (something is behind them, and that holds them)
+	_reeling = REELS_FOR
+
+
+## A step of that: the feet go the way of it, slower and slower. False: it is over.
+func _stagger(delta: float) -> bool:
+	var was := _reeling
+	_reeling -= delta
+	if was <= 0.0:
+		return false
+	var goes := _reel * (was / REELS_FOR)
+	var next := position + goes * delta
+	var ground := _footing(next)
+	if _reeling <= 0.0 or is_nan(ground) or absf(ground - position.y) > 0.3:
+		_reeling = minf(_reeling, 0.0)
+		_body.heading = 0.0
+		return false
+	position = Vector3(next.x, ground, next.z)
+	_body.heading = wrapf(atan2(-goes.x, -goes.z) - rotation.y, -PI, PI)
+	_body.animate(goes.length(), delta)
+	return true
+
+
+## Off their feet, that is over.
+func _no_stagger() -> void:
+	if _reeling > 0.0:
+		_reeling = 0.0
+		_body.heading = 0.0
+
+
+## Run into by you on foot: they catch themselves with a step.
+func jostled(way: Vector3) -> void:
+	if state == "walk" or state == "stand" or state == "busy":
+		_take_blow(way, 0.35, 0.6)
+
+
 ## Nothing left in their legs: out of whatever they were doing, away from who did it.
 func _drop(damage: float, from: Node3D) -> void:
+	_no_stagger()
 	var way := (global_position - from.global_position) * Vector3(1, 0, 1) if is_instance_valid(from) and from.is_inside_tree() else global_basis.z
 	_body.fall(way.normalized() * lerpf(DROPS.x, DROPS.y, clampf(damage / 60.0, 0.0, 1.0)), &"shot" if _by_shot else &"blow")
 
@@ -955,6 +1023,7 @@ func struck(velocity: Vector3, by: Node) -> void:
 	_fly = _short_of_walls(Injury.toss(velocity))
 	_airborne = true
 	_tipped = 0.0
+	_no_stagger()
 	_body.fall(_fly, &"struck", 2.0 * _fly.y / GRAVITY)
 	# Thrown the way they face they go down on their face, otherwise on their back,
 	# and either way they lie along the way they were thrown. (That is for whoever is too far
@@ -1304,6 +1373,8 @@ func _process(delta: float) -> void:
 		return
 	delta += _sat_out
 	_sat_out = 0.0
+	if _reeling > -REELS_AGAIN and _stagger(delta):
+		return
 	if _chases and _on_duty(delta):
 		return
 	_check_timer -= delta

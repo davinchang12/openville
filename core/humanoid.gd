@@ -143,6 +143,13 @@ const UP_TO_DATE := 12
 ## second every third.
 const FAR := [28.0, 50.0]
 
+## A blow that does not fell: how long it is seen (s), of that the part in which it lands, and how
+## far the back gives and a shoulder goes with it, the head after, and an arm out (radians).
+const JOLTED := 0.55
+const LANDS := 0.12
+const GIVES := {"bend": 0.42, "turn": 0.6, "nod": 0.45, "arm": 0.55}
+const JOLTS := [Body.SPINE, Body.HEAD, Body.ARM_L, Body.ARM_R]
+
 const PUNCH_OUT := 0.08
 const PUNCH_BACK := 0.18
 ## The blows there are: how each limb is turned at the end of it, and the chest on top of how
@@ -296,6 +303,12 @@ var _falls := 0
 ## The skeleton lies as it fell, not as a pose tips it, and how it did when the next pose began.
 var _loose := false
 var _loose_from := Transform3D.IDENTITY
+## Hit without falling: for how long yet (s), how each of JOLTS is turned by it at the most, and how
+## those were before that and after.
+var _jolt := 0.0
+var _jolt_to: Array[Quaternion] = []
+var _jolt_was: Array[Quaternion] = []
+var _jolt_is: Array[Quaternion] = []
 ## Getting up: in how long (s), and how far they are.
 var _rises_in := 0.0
 var _risen := 1.0
@@ -654,7 +667,7 @@ static func has_pose(p_pose: String) -> bool:
 
 
 ## Someone whose legs `animate` moves: not lying, sitting or swimming.
-func _on_their_feet() -> bool:
+func on_their_feet() -> bool:
 	return _on_foot
 
 
@@ -694,7 +707,7 @@ func set_pose(p_pose: String) -> void:
 		return
 	_limp = null
 	# (Raising the arms or getting low, they walk on: the legs keep their step.)
-	var walks_on := _on_their_feet() and pose != p_pose
+	var walks_on := on_their_feet() and pose != p_pose
 	pose = p_pose
 	if _pelvis == null:
 		return
@@ -729,7 +742,7 @@ func set_pose(p_pose: String) -> void:
 	close_hands()
 	_show_face()
 	_punch = 0.0
-	if not walks_on or not _on_their_feet():
+	if not walks_on or not on_their_feet():
 		_pace = 0.0
 	_stroke = 0.0  # upright, treading water, until swim() says otherwise
 	_blend = 0.0
@@ -929,7 +942,7 @@ func _process(delta: float) -> void:
 	if _blend < 1.0:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
-	if _behind != 0.0 and not _on_their_feet():
+	if _behind != 0.0 and not on_their_feet():
 		_come_round(delta)  # (sitting down, say)
 	if _punch > 0.0:
 		_punch = maxf(0.0, _punch - delta / _slower)
@@ -938,6 +951,8 @@ func _process(delta: float) -> void:
 		for bone: int in ends:
 			var turned := Quaternion.from_euler(ends[bone])
 			_pelvis.set_bone_pose_rotation(bone, _to[bone] * Quaternion.IDENTITY.slerp(turned, out) if bone == Body.SPINE else _to[bone].slerp(turned, out))
+	if _jolt > 0.0:
+		_jolt_on(delta)
 	if speaking():
 		_speaks_for -= delta
 		if not speaking():
@@ -945,7 +960,7 @@ func _process(delta: float) -> void:
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
 		_show_face()
-	if _blend >= 1.0 and _risen >= 1.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or _on_their_feet()):
+	if _blend >= 1.0 and _risen >= 1.0 and _jolt <= 0.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or on_their_feet()):
 		set_process(false)
 
 
@@ -1171,7 +1186,7 @@ func can_run_in_that() -> bool:
 func breathe(delta: float) -> void:
 	if _pelvis == null or not _close or is_processing() or Engine.get_process_frames() - _moved_in < 3:
 		return
-	if _on_their_feet():
+	if on_their_feet():
 		var were := _moved_in
 		animate(0.0, delta)
 		_moved_in = were
@@ -1236,6 +1251,7 @@ func fall(going: Vector3, how: StringName, lands_in := 0.0, yours := false) -> b
 	_led = going
 	_blend = 1.0
 	_risen = 1.0
+	_jolt = 0.0
 	_punch = 0.0
 	_watched = null
 	_turned = Vector2.ZERO
@@ -1347,6 +1363,53 @@ func _rise_on(delta: float) -> void:
 	_stage_at(_risen)
 	if _blend >= 1.0:
 		_show()
+
+
+## Hit, and on their feet: the back gives the way of the blow, `way`, the shoulder on that side goes
+## with it (`side`: -1 the left, 1 the right) and the head comes after. `hard`: 0 to 1.
+func jolt(way: Vector3, hard: float, side: float) -> void:
+	if _pelvis == null or _limp or _loose or not is_inside_tree():
+		return
+	var to := global_basis.orthonormalized().inverse() * way
+	to = Vector3(to.x, 0.0, to.z).normalized()
+	if to == Vector3.ZERO:
+		return
+	if _jolt > 0.0:
+		_jolt_done()
+	var bend := Quaternion(Vector3.UP.cross(to), float(GIVES["bend"]) * hard)
+	var turn := Quaternion(Vector3.UP, -signf(side) * to.z * float(GIVES["turn"]) * hard)
+	var arm := float(GIVES["arm"]) * hard
+	_jolt_to = [turn * bend, Quaternion(Vector3.UP.cross(to), float(GIVES["nod"]) * hard),
+		Quaternion.from_euler(Vector3(-to.z * arm, 0.0, -arm * (1.0 if side < 0.0 else 0.4))),
+		Quaternion.from_euler(Vector3(-to.z * arm, 0.0, arm * (1.0 if side > 0.0 else 0.4)))]
+	_jolt_was.clear()
+	_jolt_is.clear()
+	for bone: int in JOLTS:
+		_jolt_was.append(_pelvis.get_bone_pose_rotation(bone))
+	_jolt_is = _jolt_was.duplicate()
+	_jolt = JOLTED
+	set_process(true)
+
+
+## On top of whatever moves them meanwhile (as `_turn_head` does; whoever looks at someone has their
+## head for that).
+func _jolt_on(delta: float) -> void:
+	_jolt = maxf(0.0, _jolt - delta)
+	var gone := 1.0 - _jolt / JOLTED
+	var share := smoothstep(0.0, LANDS, gone) * (1.0 - smoothstep(LANDS, 1.0, gone))
+	for k in JOLTS.size():
+		if k == 1 and (_watched or _turned != Vector2.ZERO):
+			continue
+		var now := _pelvis.get_bone_pose_rotation(JOLTS[k])
+		if not now.is_equal_approx(_jolt_is[k]):
+			_jolt_was[k] = now
+		_jolt_is[k] = Quaternion.IDENTITY.slerp(_jolt_to[k], share) * _jolt_was[k]
+		_pelvis.set_bone_pose_rotation(JOLTS[k], _jolt_is[k])
+
+
+func _jolt_done() -> void:
+	_jolt = 0.0001
+	_jolt_on(1.0)
 
 
 ## In the air after a blow, pose "thrown", for whom nothing better is worked out (`fall`): `share`

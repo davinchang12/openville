@@ -873,6 +873,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 		return
 	_hurt(damage)
 	if is_instance_valid(from) and from.is_inside_tree():
+		_give(global_position - from.global_position, damage)
 		hurt_by.emit(from.global_position)
 
 
@@ -881,7 +882,15 @@ func struck_by_shot(_part: StringName, damage: float, from: Node3D, point: Vecto
 	var harm := minf(damage * SHOT_SHARE, SHOT_MOST)
 	Audio.play_at("sounds/thud.wav", point, -12.0, randf_range(1.2, 1.4))
 	_hurt(harm)
+	_give(global_position - (from.global_position if is_instance_valid(from) and from.is_inside_tree() else point), harm)
 	hurt_by.emit(from.global_position if is_instance_valid(from) and from.is_inside_tree() else point)
+
+
+## Your shoulders give with a blow, and you stand where you stood.
+func _give(way: Vector3, harm: float) -> void:
+	_side_hit = -_side_hit
+	if not in_a_seat() and not thrown and GameState.health > 0.0:
+		_model.jolt(way, clampf(harm / 30.0, 0.35, 1.0) * lerpf(1.0, BRACED_TAKES, braced), _side_hit)
 
 
 ## Armour takes it first, and what gets through is yours.
@@ -906,6 +915,7 @@ const SLIDE_DRAG := 14.0
 ## the floor under you says nothing until you have left it).
 var _flying := false
 var _lying := 0.0
+var _side_hit := 1.0
 var _tipped := 0.0
 var _face_down := false
 ## The vehicle you were thrown off: you pass through it until you are clear of it.
