@@ -293,7 +293,7 @@ func _while_you_look() -> void:
 	_player.camera_rig.style = &"follow"
 	_t.check(shown == [false, true] and room.triangles(false) < room.triangles(), "a room is as it is once you are close, and lighter from over the street (%s, %d triangles and %d)" % [shown, room.triangles(), room.triangles(false)])
 	_t.check(moved == [false, true], "they move while you look in, and not behind your back (%s)" % [moved])
-	_t.check(ShaderWarmth._later(_main).any(func(one: Material) -> bool: return one is ShaderMaterial and one.shader == room.material.shader), "what a room is drawn with is made under the title")
+	_t.check(ShaderWarmth._of_a_city().any(func(one: Material) -> bool: return one is ShaderMaterial and one.shader == room.material.shader), "what a room is drawn with is made under the title, with what a street is")
 
 
 ## How long it takes to see which rooms are near, and that none of them is forgotten.
