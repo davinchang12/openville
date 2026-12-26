@@ -376,6 +376,7 @@ func _until_rests(body: Node3D) -> void:
 ## there costs nothing.
 func _so_many() -> void:
 	await _flat()
+	await _t.frames(40)  # (until nobody of a part before this one counts any more)
 	for spares: bool in [false, true]:
 		var was: bool = Screen.sparing
 		Screen.sparing = spares

@@ -74,7 +74,7 @@ const TURNS_BY := 13.0  # rad/s
 ## "flings": the arms fly out; "kicks": one leg goes ahead of the other (m/s). "pull": how much of
 ## the pull there is.
 const HOW := {
-	&"struck": {"legs": 0.45, "turns": 1.7, "rolls": 1.4, "tone": 0.2, "folds": 0.0, "flings": 2.4, "kicks": 4.0, "pull": 1.0},
+	&"struck": {"legs": 0.45, "turns": 1.7, "rolls": 1.4, "tone": 0.2, "folds": 0.0, "flings": 3.4, "kicks": 4.0, "pull": 1.0},
 	&"off": {"legs": -0.30, "turns": 1.6, "rolls": 2.0, "tone": 0.35, "folds": 0.0, "flings": 1.2, "kicks": 2.4, "pull": 1.0},
 	&"blow": {"legs": -0.9, "turns": 1.3, "rolls": 0.5, "tone": 0.3, "folds": 1.0, "flings": 1.4, "kicks": 0.0, "pull": 0.12},
 	&"shot": {"legs": -0.8, "turns": 0.9, "rolls": 0.4, "tone": 0.18, "folds": 1.3, "flings": 0.9, "kicks": 0.0, "pull": 0.12},
