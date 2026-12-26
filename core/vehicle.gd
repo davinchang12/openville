@@ -851,6 +851,8 @@ func _crashes(before: Vector3) -> void:
 				_ram(Vector2(before.x, before.z).length())
 				speed *= 0.9  # a bin or a sign barely slows a car down
 			continue
+		if collider and collider.has_meta(&"trunks"):
+			normal = _off_the_bark(collider, c.get_collider_shape_index(), normal)
 		var impact := -Vector3(before.x, 0, before.z).dot(normal)
 		if impact > hardest:
 			hardest = impact
@@ -862,6 +864,8 @@ func _crashes(before: Vector3) -> void:
 	if hit and hit.has_meta(&"trunks") and handling:
 		# (It stands where it stands, and is thin: what does not meet it square on goes round it.)
 		hardest = VehicleContact.post(self, where, Vector3(way.x, 0.0, way.z).normalized(), before, THROWN_ROUND)
+		if hardest <= 0.5:
+			return
 		last_impact = maxf(last_impact, hardest)
 		_crash(hardest, hit, before, where, way)
 		return
@@ -871,6 +875,18 @@ func _crashes(before: Vector3) -> void:
 	# Glancing blows scrape along; head-on ones stop the car dead and bounce it back a bit.
 	speed = -speed * 0.15 if head_on > 0.8 else speed * (1.0 - 0.8 * head_on)
 	_crash(hardest, hit, before, where, way)
+
+
+## Which way a trunk is met: from its middle to the nearest of the box. (The engine says whichever
+## way out is the shortest, and for one met with the car's edge that is to the side.)
+func _off_the_bark(trunks: StaticBody3D, shape: int, normal: Vector3) -> Vector3:
+	var stands := trunks.shape_owner_get_transform(trunks.shape_find_owner(shape))
+	if stands.basis.y.y < 0.9:
+		return normal  # (it lies)
+	var at := global_transform.affine_inverse() * (trunks.global_transform * stands.origin)
+	var half: Vector3 = (_collider.shape as BoxShape3D).size * 0.5
+	var out := Vector3(clampf(at.x, _box_center.x - half.x, _box_center.x + half.x) - at.x, 0.0, clampf(at.z, _box_center.z - half.z, _box_center.z + half.z) - at.z)
+	return (global_basis * out).normalized() if out.length() > 0.02 else normal
 
 
 ## Bushes and saplings give way: they go down, and each takes a little of the speed.

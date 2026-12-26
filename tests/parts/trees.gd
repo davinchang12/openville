@@ -219,9 +219,9 @@ func _by_car() -> void:
 	# (It goes by to the right of it: the left side of its box, which need not be as far out as the other.)
 	var left: float = car._collider.shape.size.x * 0.5 - car._box_center.x
 	print("  %s, %.2f m thick; the car %.2f m to its left, %.2f m to its right" % [tree["id"], tree["thick"], left, car._collider.shape.size.x - left])
-	var scraped := await _drive_at(tree, 17.0, left + tree["thick"] * 0.7)
+	var scraped := await _drive_at(tree, 17.0, left + tree["thick"] * 0.6)
 	print("  with its side: %s" % scraped)
-	t.check(scraped["hit"] > 2.5 and scraped["on"] > 2.0 and scraped["after"] > 6.0, "met with its edge it goes on, thrown aside (%.1f m past it, still %.1f m/s)" % [scraped["on"], scraped["after"]])
+	t.check(scraped["hit"] > 2.5 and scraped["on"] > 2.0 and scraped["after"] > 6.0, "met with its edge it goes on, thrown aside (%.1f m past it, still %.1f m/s, turned %.2f rad)" % [scraped["on"], scraped["after"], scraped["turned"]])
 	var slow := await _drive_at(tree, 2.0, 0.0, 5.0, 7.0)
 	t.check(slow["on"] < 0.0 and slow["on"] > -4.0 and slow["you"] == 100.0, "rolled up to slowly it stops the car and hurts nobody (%.1f m short of its middle, health %.0f)" % [-slow["on"], slow["you"]])
 	player.exit_vehicle()
