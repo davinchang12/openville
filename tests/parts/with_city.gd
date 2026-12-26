@@ -479,7 +479,7 @@ func _nobody_parks_there() -> void:
 	for line: RefCounted in _main.systems["buses"].lines:
 		for stop: Dictionary in line.stops:
 			no_go["stop"].append([(stop["at"] as Transform3D).origin, 8.0])
-	var narrow := parked._bays.filter(func(bay: Dictionary) -> bool: return _main.lanes.street_width(_main.lanes.nearest_lane(bay["at"].origin)) < 14.0).size()
+	var narrow: int = parked._bays.filter(func(bay: Dictionary) -> bool: return _main.lanes.street_width(_main.lanes.nearest_lane(bay["at"].origin)) < 14.0).size()
 	_t.check(narrow > 400 and no_go["drive"].size() > 40 and no_go["hydrant"].size() > 40, "people park in the narrow streets too (%d bays, %d of them there; %d drives, %d hydrants)" % [parked._bays.size(), narrow, no_go["drive"].size(), no_go["hydrant"].size()])
 	for what: String in no_go:
 		var before := 0

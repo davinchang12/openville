@@ -23,6 +23,7 @@ func run(look: Node) -> void:
 	for one: Array in STREETS:
 		await _street(one[0], one[1])
 	await _asphalt()
+	await _out_of_town()
 	_main.day_night.set_time(16.0)
 
 
@@ -121,3 +122,51 @@ func _asphalt() -> void:
 	await _look._go(a + dir * 20.0 + Vector3.UP * 0.2)
 	await _look._shot("kerbs_asphalt", a + dir * 14.0 + Vector3.UP * 2.2, a + dir * 24.0, 65)
 	await _look._shot("kerbs_asphalt_down", a + dir * 20.0 + Vector3.UP * 7.0, a + dir * 21.0, 70)
+
+
+## The roads out of Redcliff and Ashby, as whoever stands on them sees them; and the nearest to
+## a town there is of each thing people put beside a road.
+func _out_of_town() -> void:
+	var gen: RefCounted = _main.world_gen
+	var side: Node3D = _main.get("roadside")
+	if gen == null or gen.roads == null or side == null:
+		return
+	_main.day_night.set_time(15.5)
+	for town: Dictionary in gen.roads.settlements:
+		if not town["name"] in ["Redcliff", "Ashby"]:
+			continue
+		var number := 0
+		for edge: Dictionary in gen.roads.edges:
+			var points: PackedVector3Array = edge["points"].duplicate()
+			if Vector2(points[-1].x, points[-1].z).distance_to(town["center"]) < Vector2(points[0].x, points[0].z).distance_to(town["center"]):
+				points.reverse()
+			if Vector2(points[0].x, points[0].z).distance_to(town["center"]) > 40.0 or number == 2:
+				continue
+			number += 1
+			var k := mini(int((float(town["radius"]) + 60.0) / 8.0), points.size() - 8)
+			await _look._go(points[k])
+			await _look._shot("kerbs_road_%s_%d" % [String(town["name"]).to_lower(), number], points[k] + Vector3(0, 2.0, 0), points[k + 5] + Vector3(0, 0.8, 0), 70)
+	if not ResourceLoader.exists("res://core/roadside_things.gd"):
+		return
+	var missing := ["lay_by", "stall", "bales", "gate", "culvert", "stone"]
+	for piece: Dictionary in side._pieces:
+		if missing.is_empty():
+			return
+		side.settle(piece["middle"])
+		for root: Node3D in side._up.values():
+			for one: Dictionary in root.get_meta("beside", []):
+				if not missing.has(one["what"]):
+					continue
+				missing.erase(one["what"])
+				var at: Transform3D = one["at"]
+				await _look._go(at.origin)
+				if one["what"] == "bales":
+					await _look._shot("kerbs_bales", at * Vector3(-9, 2.4, -4), at * Vector3(1, 0.3, 14), 65)
+				elif one["what"] == "culvert":
+					await _look._shot("kerbs_culvert", at * Vector3(-4, 1.6, 6.5), at * Vector3(0, -0.4, 1), 60)
+				elif one["what"] == "stone":
+					await _look._shot("kerbs_stone", at * Vector3(-1.3, 0.9, -1.6), at * Vector3(0, 0.3, 1.1), 60)
+				else:
+					await _look._shot("kerbs_" + one["what"], at * Vector3(-7.5, 2.3, -4.5), at * Vector3(0.6, 0.5, 4.0), 65)
+	for what: String in missing:
+		_look._not_drawn("kerbs_" + what)

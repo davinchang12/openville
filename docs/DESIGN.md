@@ -52,6 +52,8 @@ A region can describe a generated world around its city (`"world"` in `region.js
 
 Towns and villages (`"world.settlements"`) sit on flat, dry ground and are linked to the city by roads: a spanning tree plus one loop, each road an A* path that avoids steep ground and water and pays for sharp turns, then smoothed and graded to at most 10 %. The ground is shaped to fit them (`RoadNetwork.shape()`), so terrain, collision, trees and the map follow without extra work. Where a road crosses water for 24 m or more it becomes a bridge and the water stays underneath. A few cars drive the roads near the player (`"world.traffic"`), and a pier off the city's sea side has a boat moored at it.
 
+What people have put beside the roads goes by the region too (`"world.roadsides"`: `{"by_town": {"lay_by": 3, "stall": 3, "bales": 2, "nothing": 1}, "country": {...}}`, how often each comes against the others, within 420 m of a town and further out). Each piece of road (128 m) gets one of them where the land has room for it; without the table there is none, and no gates, culverts, kilometre stones or signs before bends either.
+
 A region can ask for level yards beside those roads (`"world.yards"`: `{id: {"size": [along the road, away from it], "from": [nearest, furthest from the city]}}`, in metres): each is the first place that far out where the land is dry and nearly level. What stands on one is another line: `"world.zones"` (a base, a customs yard: places you may not be), `"world.helipads"` and `"world.paint_shops"`, each naming its `"yard"`.
 
 Terrain streams in 256 m tiles: a coarse version of every tile (one vertex every 16 m) is built at start for the horizon; the 3x3 tiles around the player are rebuilt in detail (one vertex every 4 m) with collision and trees, computed on a worker thread.
@@ -149,7 +151,8 @@ core/
   trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets
   fallen.gd        who lies on the ground, and a way round them for whoever walks there
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
-  roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes
+  roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes, and by the region's "world.roadsides" what people put there
+  roadside_things.gd  how those look: a lay-by with a bench, a stall, a field gate, bales, a culvert, a kilometre stone
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)

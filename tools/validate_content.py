@@ -504,6 +504,19 @@ def check_airfield(path: Path, world: dict, vehicles: dict) -> None:
             err(path, f"{where}.medals must be [gold, silver, bronze], less is better")
 
 
+ROADSIDE_THINGS = {"lay_by", "stall", "bales", "nothing"}
+
+
+def check_roadsides(path: Path, tables) -> None:
+    """How often what comes beside the country roads (core/roadside.gd)."""
+    if not isinstance(tables, dict) or not set(tables) <= {"by_town", "country"}:
+        err(path, "world.roadsides must have \"by_town\" and \"country\"")
+        return
+    for where, shares in tables.items():
+        if not isinstance(shares, dict) or not shares or not all(k in ROADSIDE_THINGS and is_number(v) and v > 0 for k, v in shares.items()):
+            err(path, f"world.roadsides.{where} must say how often each of {sorted(ROADSIDE_THINGS)} is there, as numbers above 0")
+
+
 def check_yards(path: Path, world: dict, vehicles: dict, palette: set) -> None:
     """The level yards a region asks for, and what is put on them."""
     yards = world.get("yards", {})
@@ -1197,6 +1210,7 @@ def main() -> int:
                 err(path, "world.island_center must be [x, z]")
             if not 200 <= world.get("island_radius", 0) <= world.get("size", 0) * 0.5:
                 err(path, "world.island_radius must be between 200 m and half the world size")
+            check_roadsides(path, world.get("roadsides", {}))
             check_yards(path, world, vehicles, palette)
             check_harbour(path, world, vehicles)
             validate_transit.check_region(path, region, err)
