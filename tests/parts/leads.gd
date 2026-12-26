@@ -48,6 +48,7 @@ func run(p_t: Node) -> void:
 	await _at_the_wheel()
 	await _driven()
 	await _up_front_in_a_van()
+	await _past_an_empty_car()
 	await _what_each_can_do()
 	await _a_job_for_two()
 	await _keys_and_phone()
@@ -550,6 +551,33 @@ func _driven() -> void:
 	main.route.mark(Vector3.INF)
 	main.systems["company"].restore({})
 	car.queue_free()
+	await t.frames(2)
+
+
+## Somebody has run from their car and left it in the road, just before a junction. (That is how
+## she once stood behind one for longer than anyone sits still for.)
+func _past_an_empty_car() -> void:
+	var her := await _with_her()
+	if her == null:
+		return
+	var ride: Node = main.systems["lead_ride"]
+	var car := _car("base.van")
+	await t.frames(5)
+	player.enter_vehicle(car)
+	await t.frames(5)
+	var left: Node3D = main.spawn_vehicle("base.coupe", Vector3(1.3, 0.1, 11.2), car.rotation.y, "test:left")
+	var from := player.global_position
+	main.route.mark(from - car.global_basis.z * 200.0)
+	var begun: bool = ride.begin()
+	t.quickly()
+	await _until(45.0, func() -> bool: return Places.flat(player.global_position, from) > 30.0)
+	t.quickly(false)
+	t.check(begun and Places.flat(player.global_position, from) > 30.0, "an empty car in the road does not hold her up for long (%.0f m on, %s)" % [Places.flat(player.global_position, from), _at_her_wheel(ride)])
+	ride.stop(false)
+	main.route.mark(Vector3.INF)
+	main.systems["company"].restore({})
+	car.queue_free()
+	left.queue_free()
 	await t.frames(2)
 
 

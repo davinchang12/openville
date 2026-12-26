@@ -832,6 +832,11 @@ func _chasing() -> bool:
 	return (hunt != null and not hunt.over) or (police and _wanted != null and _wanted.stars > 0)
 
 
+## Do they get by an empty car in their way sooner than most?
+func _presses_on() -> bool:
+	return _chasing() or hurry
+
+
 ## Where it is trying to get to: you on a chase, home when a chase has left it out on the
 ## roads, and otherwise nowhere in particular (Vector3.INF).
 func _heading_for() -> Vector3:
