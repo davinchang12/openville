@@ -53,6 +53,7 @@ const SOFTLY := 0.12
 ## of it), and the shoulders turned against the hips (radians).
 const THIGH_BACK := -0.30
 const THIGH_OUT := 0.72
+const THIGH_OUT_BENT := 0.95  # (drawn up, it falls open further)
 const THIGH_IN := -0.26
 const THIGH_UP := 0.35
 const ARM_BACK := -0.75
@@ -82,7 +83,7 @@ const HOW := {
 ## Head over heels no faster than this (rad/s), and no further than this until they are down (radians).
 const SPINS := 6.5
 const SPINS_OVER := 1.7
-## Knees that stand up fall over to one side (m/s², over this high, m): nobody balances them.
+## Knees that stand up fall open, each to its side (m/s², over this high, m): nobody balances them.
 const FLOPS := 6.0
 const FLOPS_OVER := 0.22
 
@@ -179,7 +180,6 @@ var _quiet := 0.0
 var _calm := 0.0
 var _mended := 0
 var _tone := 1.0
-var _flops := 1.0
 ## What is under each point, and the wall by it, as a plane; and where it last was clear.
 var _up := PackedVector3Array()
 var _level := PackedFloat32Array()
@@ -323,7 +323,6 @@ func _send(going: Vector3, own: float) -> void:
 	var chest := _frame(_p[SHOULDER_L], _p[SHOULDER_R], _p[SHOULDER_L] + _p[SHOULDER_R] - _p[WAIST])
 	var to_side := own * 2.0 - 1.0
 	var spin := Vector3.UP * to_side * float(_how["turns"]) + _sent.normalized() * (0.3 + absf(to_side)) * signf(to_side) * float(_how["rolls"])
-	_flops = signf(to_side) if to_side != 0.0 else 1.0
 	var folds: float = _how["folds"]
 	var flings: float = _how["flings"]
 	var kicks: float = _how["kicks"]
@@ -398,13 +397,13 @@ func _step(going: Vector3) -> void:
 	if down_for >= 0.0:
 		down_for += STEP
 	var had := 0.0
-	var side := (p[HIP_R] - p[HIP_L]).normalized() * (_flops * FLOPS * STEP * STEP)
+	var side := (p[HIP_R] - p[HIP_L]).normalized() * (FLOPS * STEP * STEP)
 	side.y = 0.0
 	for i in POINTS:
 		var at := p[i]
 		var v := (at - q[i]) * 0.998 + falls
 		if down_for >= 0.0 and (i == KNEE_L or i == KNEE_R) and at.dot(_up[i]) - _level[i] > FLOPS_OVER:
-			v += side
+			v += side if i == KNEE_R else -side
 		if at.y < _water:
 			v = v * 0.93 + Vector3(0.0, GRAVITY * STEP * STEP * 1.3 * minf((_water - at.y) / 0.15, 1.0), 0.0)
 		q[i] = at
@@ -562,8 +561,9 @@ func _bend_as_joints_do(p: PackedVector3Array) -> void:
 		var x := way.dot(ahead)
 		if x < THIGH_BACK:
 			off = ahead * (THIGH_BACK - x)
+		var widest := lerpf(THIGH_OUT, THIGH_OUT_BENT, clampf((x - 0.1) / 0.4, 0.0, 1.0))
 		x = way.dot(hips.x) * out
-		x = clampf(x, THIGH_IN, THIGH_OUT) - x
+		x = clampf(x, THIGH_IN, widest) - x
 		if x != 0.0:
 			off += hips.x * out * x
 			# (A leg they lie on does not come: the hips turn after it.)
