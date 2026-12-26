@@ -571,12 +571,14 @@ func _past_an_empty_car() -> void:
 	main.route.mark(from - car.global_basis.z * 200.0)
 	var begun: bool = ride.begin()
 	t.quickly()
-	var took := [0]
-	await _until(75.0, func() -> bool:
-		took[0] += 1
+	# (What the lights have her wait is not counted.)
+	var stood := [0]
+	var through := await _until(150.0, func() -> bool:
+		var hers: Node3D = ride.on_road
+		stood[0] += int(is_instance_valid(hers) and hers.speed < 0.3 and not hers.mind.at_red)
 		return Places.flat(player.global_position, from) > 24.0)
 	t.quickly(false)
-	t.check(begun and took[0] < 60 * 36, "empty cars all over the road do not hold her up for long (%.0f m on after %.0f s, %s)" % [Places.flat(player.global_position, from), took[0] / 60.0, _at_her_wheel(ride)])
+	t.check(begun and through and stood[0] < 60 * 22, "empty cars all over the road do not hold her up for long (%.0f m on, stood for %.0f s, %s)" % [Places.flat(player.global_position, from), stood[0] / 60.0, _at_her_wheel(ride)])
 	ride.stop(false)
 	main.route.mark(Vector3.INF)
 	main.systems["company"].restore({})
@@ -629,7 +631,7 @@ func _up_front_in_a_van() -> void:
 			for_you[0] += 1
 		if is_instance_valid(ride.on_road) and is_instance_valid(ride.on_road.mind.who) and ride.on_road.speed < 0.5:
 			var it: Node3D = ride.on_road.mind.who
-			behind["%s %s %s, driver %s, %s" % [it.name, it.get("vehicle_id"), it.get("key"), it.get("driver"), it.global_position.snappedf(0.1)]] = snappedf(ride.on_road.mind._held_up, 0.1)
+			behind["%s %s" % [it.get("vehicle_id"), it.get("key")]] = snappedf(ride.on_road.mind._held_up, 0.1)
 		return Places.flat(player.global_position, from) > 30.0)
 	t.quickly(false)
 	t.check(begun and for_you[0] == 0 and Places.flat(player.global_position, from) > 30.0, "in a van you are not in her way (%d steps she waited for you, %.0f m on, %s; stood behind %s)" % [for_you[0], Places.flat(player.global_position, from), _at_her_wheel(ride), behind])
