@@ -3808,13 +3808,13 @@ func _run() -> void:
 	var inj_ground := -1
 	var inj_lying_pose := ""
 	var inj_air_pose := ""
-	var inj_air_tip := 0.0
+	var inj_air_limp := false
 	while player.thrown and inj_frames < 400:
 		await get_tree().physics_frame
 		inj_frames += 1
 		if inj_frames == 20:
 			inj_air_pose = player._model.pose
-			inj_air_tip = player._model._pelvis.rotation.x
+			inj_air_limp = player._model.is_limp()
 		if inj_ground < 0 and inj_frames > 2 and player.is_on_floor():
 			inj_ground = inj_frames
 		if inj_ground > 0 and inj_frames == inj_ground + 20:
@@ -3822,7 +3822,7 @@ func _run() -> void:
 	Input.action_release("move_right")
 	var inj_went: Vector3 = player.global_position - inj_from
 	check(inj_went.z < -5.0 and absf(inj_went.x) < 0.1, "you fly and slide the way of the blow, whatever you press (%.1f m, %.2f m aside)" % [-inj_went.z, inj_went.x])
-	check(inj_ground > 20 and inj_air_pose == "thrown" and absf(inj_air_tip + PI * 0.5) < 0.05 and inj_lying_pose == "prone" and inj_frames - inj_ground >= 58 and inj_frames < 150 and player._model.pose == "stand", "in the air %.2f s, on the ground %.2f s, then up" % [inj_ground / 60.0, (inj_frames - inj_ground) / 60.0])
+	check(inj_ground > 20 and inj_air_pose == "thrown" and inj_air_limp and inj_lying_pose == "prone" and inj_frames - inj_ground >= 58 and inj_frames < 150 and player._model.pose == "stand", "in the air %.2f s, on the ground %.2f s, then up" % [inj_ground / 60.0, (inj_frames - inj_ground) / 60.0])
 	check(is_equal_approx(GameState.health, 45.0) and player.last_landing < Injury.LANDING_FREE, "the landing after a blow is a landing like any other: this one free (%.1f m/s)" % player.last_landing)
 	player.throw(Vector3(0, 4, 0))
 	player.get_up()

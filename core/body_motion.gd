@@ -674,6 +674,21 @@ const STAGES := {
 	"press": [
 		[0.0, {"thigh": [[4, 12]], "shin": [[-84, 0]], "arm": [[14, 58]], "fore": [[104, 0]], "head": 4, "hips": 0.58, "tip": 90}],
 		[1.0, {"thigh": [[4, 12]], "shin": [[-84, 0]], "arm": [[86, 14]], "fore": [[8, 0]], "head": 4, "hips": 0.58, "tip": 90}]],
+	# Up off the back: the knees drawn up, sitting with the hands behind, over onto a foot and the
+	# other knee, and up. And off the front: the hands under the shoulders, on hands and knees, a
+	# foot forward.
+	"rise_back": [
+		[0.0, {"thigh": [[42, 8], [14, 9]], "shin": [[-82, 0], [-30, 0]], "arm": [[-10, 40], [18, 30]], "fore": [[34, 0], [58, 0]], "spine": -14, "head": -22, "hips": 0.15, "tip": 80}],
+		[0.34, {"thigh": [[92, 8], [60, 10]], "shin": [[-103, 0], [-30, 0]], "foot": [[10, 0], [0, 0]], "arm": [[-38, 22], [-30, 26]], "fore": [[10, 0]], "spine": -30, "head": -12, "hips": 0.17, "tip": 38}],
+		[0.6, {"thigh": [[116, 7], [10, 6]], "shin": [[-96, 0], [-76, 0]], "foot": [[-2, 0], [-34, 0]], "arm": [[44, 6], [42, 14]], "fore": [[48, 0], [12, 0]], "spine": -28, "head": 20, "hips": 0.46, "tip": -21}],
+		[0.8, {"thigh": [[70, 6], [30, 5]], "shin": [[-84, 0], [-70, 0]], "foot": [[14, 0], [-20, 0]], "arm": [[26, 12], [10, 14]], "fore": [[44, 0], [30, 0]], "spine": -24, "head": 12, "hips": 0.72, "tip": -12}],
+		[1.0, {"thigh": [[4, 3], [-3, 3]], "shin": [[-8, 0], [-6, 0]], "arm": [[4, 6]], "fore": [[14, 0]], "hips": 0.915}]],
+	"rise_front": [
+		[0.0, {"thigh": [[8, 8], [2, 6]], "shin": [[-22, 0], [-8, 0]], "foot": [[-50, 0]], "arm": [[22, 52]], "fore": [[112, 0]], "spine": 6, "head": 18, "hips": 0.15, "tip": -86}],
+		[0.32, {"thigh": [[74, 5], [66, 5]], "shin": [[-92, 0], [-86, 0]], "foot": [[-42, 0]], "arm": [[66, 6]], "fore": [[12, 0]], "head": 26, "hips": 0.47, "tip": -70}],
+		[0.6, {"thigh": [[116, 7], [10, 6]], "shin": [[-96, 0], [-76, 0]], "foot": [[-2, 0], [-34, 0]], "arm": [[44, 6], [42, 14]], "fore": [[48, 0], [12, 0]], "spine": -28, "head": 20, "hips": 0.46, "tip": -21}],
+		[0.8, {"thigh": [[70, 6], [30, 5]], "shin": [[-84, 0], [-70, 0]], "foot": [[14, 0], [-20, 0]], "arm": [[26, 12], [10, 14]], "fore": [[44, 0], [30, 0]], "spine": -24, "head": 12, "hips": 0.72, "tip": -12}],
+		[1.0, {"thigh": [[4, 3], [-3, 3]], "shin": [[-8, 0], [-6, 0]], "arm": [[4, 6]], "fore": [[14, 0]], "hips": 0.915}]],
 	"roll": [
 		[0.0, {"thigh": [[116, 7]], "shin": [[-126, 0]], "foot": [[-20, 0]], "arm": [[74, 10]], "fore": [[84, 0]], "spine": -38, "head": -32, "hips": 0.44}]],
 }
@@ -704,7 +719,7 @@ static func _stage(move: String, i: int) -> Array[Quaternion]:
 
 
 ## How flat a skirt lies over the thighs, sitting (1: as it hangs).
-const LAP := {"sit": 0.58, "aboard": 0.58, "sip": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6}
+const LAP := {"sit": 0.58, "aboard": 0.58, "sip": 0.58, "drive": 0.58, "ride": 0.64, "crouch": 0.75, "kneel": 0.65, "slide": 0.7, "roll": 0.55, "climb": 0.75, "vault": 0.6, "rise_back": 0.7, "rise_front": 0.8}
 
 
 ## How the bones are turned in one of the HELD poses.

@@ -896,6 +896,10 @@ func _hurt(harm: float) -> void:
 
 ## Lying where you landed before you are up again.
 const LIE_SECONDS := 1.0
+## You begin to get up so long before that is over (s), and would take so long over it; the last of
+## it you do on the move.
+const RISES := 0.55
+const RISE_SECONDS := 0.9
 ## What the ground takes off a body sliding along it (m/s²).
 const SLIDE_DRAG := 14.0
 ## Still in the air after the throw (you are on the ground at the moment of the blow, so
@@ -947,6 +951,7 @@ func throw(p_velocity: Vector3) -> void:
 		_model.set_pose("stand")
 		return
 	_let_go()
+	_model.fall(p_velocity, &"off" if _thrown_off else &"struck", 0.0, true)
 	velocity = p_velocity
 	thrown = true
 	_flying = true
@@ -969,6 +974,7 @@ func _tumble(delta: float) -> void:
 	if _flying:
 		velocity.y -= GRAVITY * delta
 		_tipped = minf(1.0, _tipped + delta * 4.0)
+		_model.lead(velocity)
 		_model.tumble(_tipped, _face_down)
 		_move(delta)
 		if thrown and is_on_floor():
@@ -984,8 +990,11 @@ func _tumble(delta: float) -> void:
 		if _lying >= LIE_SECONDS and flat.length() < 0.1:
 			_end_tumble()
 			return
+		if maxf(LIE_SECONDS - _lying, flat.length() / SLIDE_DRAG) <= RISES:
+			_model.rise(RISE_SECONDS)
 	else:
 		velocity.y -= GRAVITY * delta  # slid over an edge: on down, as you lie
+	_model.lead(velocity)
 	_move(delta)
 
 

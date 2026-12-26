@@ -295,6 +295,7 @@ func take_hit(damage: float, from: Node3D) -> void:
 	if _gunner:
 		_gunner.felt(damage)
 	if health <= 0.0:
+		_drop(damage, from)
 		_go_down()
 	elif gives_up_at >= 0.0 and health <= gives_up_at:
 		gave_up = true
