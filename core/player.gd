@@ -548,6 +548,8 @@ func _move(delta: float) -> void:
 			_go_low("roll")
 			_fit_collider()
 			Audio.play_at("sounds/thud.wav", get_global_position(), -14.0, 1.3)
+		if falling > GIVES_FROM and rolling <= 0.0 and not thrown:
+			_model.buckle(clampf(falling / GIVES_MOST, 0.0, 1.0))
 		if harm > 0.0:
 			_jolt(harm)
 			GameState.hurt(harm)
@@ -903,6 +905,9 @@ func _hurt(harm: float) -> void:
 
 # --- Blows ------------------------------------------------------------------------------
 
+## Coming down faster than this your knees are seen to give, and as far as they do from that on (m/s).
+const GIVES_FROM := 6.9
+const GIVES_MOST := 15.0
 ## Lying where you landed before you are up again.
 const LIE_SECONDS := 1.0
 ## You begin to get up so long before that is over (s), and would take so long over it; the last of

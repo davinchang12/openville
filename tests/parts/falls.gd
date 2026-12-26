@@ -33,6 +33,7 @@ func run(t: Node) -> void:
 	await _by_a_wall()
 	await _so_many()
 	await _gets_up()
+	_keep_their_feet()
 	await _costs()
 	camera.free()
 
@@ -367,6 +368,44 @@ func _gets_up() -> void:
 	_t.check(ways.size() == 2, "they get up off the back and off the front (%s)" % [ways.keys()])
 	_t.check(jump < 0.16 and low > -0.04, "with no jump out of how they lay (%.2f m in a picture at the most), nor through the ground (%.2f m)" % [jump, low])
 	_t.check(upright and off < 1.0, "and stand upright where they lay (%.2f m from it)" % off)
+
+
+# --- Blows that do not fell ------------------------------------------------------------------------------
+
+## The shoulder that is hit goes with the blow, and comes back; come down hard, the knees give with the
+## feet where they were.
+func _keep_their_feet() -> void:
+	var body := _made(1)
+	for i in 40:
+		body.animate(0.0, STEP)
+	var stood := _joints(body)
+	body.jolt(Vector3(0, 0, 1), 1.0, 1.0)  # (they face the other way)
+	var most := 0.0
+	var other := 0.0
+	var foot := 0.0
+	for i in 60:
+		body._process(STEP)
+		var now := _joints(body)
+		most = maxf(most, now[Limp.SHOULDER_R].z - stood[Limp.SHOULDER_R].z)
+		other = maxf(other, now[Limp.SHOULDER_L].z - stood[Limp.SHOULDER_L].z)
+		foot = maxf(foot, now[Limp.ANKLE_L].distance_to(stood[Limp.ANKLE_L]))
+	var back := 0.0
+	var after := _joints(body)
+	for i in Limp.POINTS:
+		back = maxf(back, after[i].distance_to(stood[i]))
+	_t.check(most > 0.12 and most > other + 0.05 and foot < 0.01 and back < 0.005 and not body.is_processing(), "hit, the shoulder on that side is thrown back (%.2f m, the other %.2f) and comes back, the feet where they were" % [most, other])
+	body.buckle(1.0)
+	var low := INF
+	foot = 0.0
+	for i in 60:
+		body._process(STEP)
+		var now := _joints(body)
+		low = minf(low, now[Limp.HIP_L].y - stood[Limp.HIP_L].y)
+		foot = maxf(foot, now[Limp.ANKLE_L].distance_to(stood[Limp.ANKLE_L]))
+	after = _joints(body)
+	back = after[Limp.HEAD].distance_to(stood[Limp.HEAD])
+	_t.check(low < -0.2 and foot < 0.05 and back < 0.005, "come down hard the knees give, %.2f m, over the feet (%.2f m)" % [-low, foot])
+	body.free()
 
 
 # --- What it takes ------------------------------------------------------------------------------------
