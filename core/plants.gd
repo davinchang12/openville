@@ -14,6 +14,11 @@ extends RefCounted
 
 const Leaves := preload("res://core/leaves.gd")
 
+## The render layer of what grows: from a room with the street out of sight it is not drawn
+## (core/rooms.gd). It would be, however short the sight: a square of trees is one draw, and in
+## the picture as soon as any corner of it is.
+const LAYER := 18
+
 ## Where a tree can grow, as core/terrain_tile.gd tells places apart.
 const PLACES: Array[String] = ["marsh", "shore", "village", "wood", "edge", "meadow"]
 

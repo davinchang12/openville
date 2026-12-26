@@ -1,0 +1,47 @@
+name: Godot, and the engine of the browser version
+description: Puts the editor at ~/godot-cache/godot, and our own web export template (tools/build_template.sh) where it looks for one.
+inputs:
+  godot:
+    description: Godot's version, as in GODOT_VERSION
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot
+      uses: actions/cache@v4
+      with:
+        path: ~/godot-cache
+        key: godot-${{ inputs.godot }}-editor
+    - name: Download Godot
+      shell: bash
+      env:
+        GODOT: ${{ inputs.godot }}
+      run: |
+        mkdir -p ~/godot-cache && cd ~/godot-cache
+        if [ ! -f godot ]; then
+          curl -sSfL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT}_linux.x86_64" godot && rm godot.zip
+        fi
+    # (Built once: whoever comes after main has it finds it there.)
+    - name: Cache the browser's engine
+      id: engine
+      uses: actions/cache@v4
+      with:
+        path: ~/web-engine
+        key: web-engine-${{ inputs.godot }}-${{ hashFiles('tools/build_template.sh') }}
+    - name: Build the browser's engine
+      if: steps.engine.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        mkdir -p ~/web-engine
+        bash tools/build_template.sh ~/web-engine/web_nothreads_release.zip > engine.txt 2>&1 || { grep -m20 -A8 "error" engine.txt; tail -30 engine.txt; exit 1; }
+        rm engine.txt
+    - name: Where the export looks for it
+      shell: bash
+      env:
+        GODOT: ${{ inputs.godot }}
+      run: |
+        grep -q "^GODOT=${GODOT}$" tools/build_template.sh  # (one version for both)
+        mkdir -p ~/.local/share/godot/export_templates/${GODOT/-/.}
+        cp ~/web-engine/web_nothreads_release.zip ~/.local/share/godot/export_templates/${GODOT/-/.}/
