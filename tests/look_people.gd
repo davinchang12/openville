@@ -65,6 +65,17 @@ func _close(made: Array[Node3D]) -> void:
 			body.be_close(true)
 
 
+## With the fine body for those who have it in play, seen from there (core/up_close.gd).
+func _as_in_play(shot_name: String, from: Vector3, at: Vector3, fov: float) -> void:
+	_look._camera.fov = fov
+	_look._camera.global_position = from
+	_look._camera.look_at(at)
+	_look._camera.make_current()
+	if _main.systems.has("up_close"):
+		_main.systems["up_close"].settle()
+	await _look._shot(shot_name, from, at, fov)
+
+
 func _clear(made: Array[Node3D]) -> void:
 	for body in made:
 		body.free()
@@ -201,13 +212,10 @@ func _on_the_pavement() -> void:
 			HandProps.give(body, "bag")
 		made.append(body)
 	await _look._wait(30)
-	for body in made:  # (those a player would have near them)
-		if body.has_method("be_close") and body.position.z < at.z - 2.5:
-			body.be_close(true)
-	await _look._shot("folk_pavement", at + Vector3(-2.6, 1.75, -11.5), at + Vector3(0.2, 1.0, 0), 55)
-	await _look._shot("folk_pavement_afar", at + Vector3(-4.5, 2.6, -24.0), at + Vector3(0.2, 1.0, 0), 45)
+	await _as_in_play("folk_pavement", at + Vector3(-2.6, 1.75, -11.5), at + Vector3(0.2, 1.0, 0), 55)
+	await _as_in_play("folk_pavement_afar", at + Vector3(-4.5, 2.6, -24.0), at + Vector3(0.2, 1.0, 0), 45)
 	_main.day_night.set_time(20.5)
-	await _look._shot("folk_pavement_night", at + Vector3(-2.6, 1.75, -11.5), at + Vector3(0.2, 1.0, 0), 55)
+	await _as_in_play("folk_pavement_night", at + Vector3(-2.6, 1.75, -11.5), at + Vector3(0.2, 1.0, 0), 55)
 	_clear(made)
 
 
@@ -226,6 +234,5 @@ func _on_the_sand() -> void:
 		for step in 40 + i * 17:
 			body.animate(1.3 if i == 4 else 0.0, 1.0 / 60.0)
 		made.append(body)
-	_close(made)
-	await _look._shot("folk_beach", at + Vector3(0, 1.5, 5.2), at + Vector3(0, 0.85, 0), 50)
+	await _as_in_play("folk_beach", at + Vector3(0, 1.5, 5.2), at + Vector3(0, 0.85, 0), 50)
 	_clear(made)

@@ -8,11 +8,12 @@ const Screen := preload("res://core/screen.gd")
 
 ## Up to so far from the camera (m, for a camera as wide as WIDE degrees; through a longer lens
 ## further), and until so much further once they are.
-const UP_TO := 8.5
+const UP_TO := 6.5
+const UP_TO_HIGH := 8.5
 const UNTIL := 1.18
 const WIDE := 70.0
 ## So many of them at once, and on a graphics card for games.
-const MANY := 6
+const MANY := 4
 const MANY_HIGH := 14
 ## Looked round so often (s), and so often somebody has a look at somebody (s).
 const EVERY := 0.2
@@ -25,7 +26,9 @@ var _glance := 0.0
 var _coming: Array[Node3D] = []
 var _here: Array[Node3D] = []  # (drawn so now)
 var _dice := RandomNumberGenerator.new()
-var _many := MANY if RenderingServer.get_current_rendering_method() == "gl_compatibility" else MANY_HIGH
+var _plain := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+var _many := MANY if _plain else MANY_HIGH
+var _up_to := UP_TO if _plain else UP_TO_HIGH
 
 
 func setup(world: Node) -> void:
@@ -49,6 +52,13 @@ func _process(delta: float) -> void:
 			_here[i].breathe(delta)
 
 
+## All of that now, for a picture.
+func settle() -> void:
+	_look_round()
+	for one in _coming:
+		one.be_close(true)
+
+
 ## (Freed since we looked round, perhaps.)
 func _may_come(one: Variant) -> bool:
 	return is_instance_valid(one) and (one as Node3D).is_inside_tree()
@@ -69,7 +79,7 @@ func _look_round() -> void:
 			continue
 		var to := one.global_position + Vector3.UP - eye
 		var far := to.length()
-		var most := UP_TO * (UNTIL if one.is_close() else 1.0)
+		var most := _up_to * (UNTIL if one.is_close() else 1.0)
 		if far * lens > most or not one.is_visible_in_tree() or (far > 3.0 and to.dot(ahead) < far * 0.35):
 			one.be_close(false)
 		else:

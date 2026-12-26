@@ -185,7 +185,9 @@ static func face(woman: bool, which: int, bald: bool, covered: bool, near: bool,
 	var casts: Array = CASTS[woman]
 	var rows := _rows_of(woman, casts[which % casts.size()], bald, covered)
 	if near:
-		rows = _finer(rows)
+		var own: Array = rows.map(func(row: Array) -> float: return row[0])
+		# (Nothing between those of the neck and of a forehead.)
+		rows = _finer(rows).filter(func(row: Array) -> bool: return int(row[7]) >= 0 or row[0] in own or (row[0] > 1.52 and row[0] < 1.69))
 	else:
 		# (From a few steps away on there is no telling a neck, a chin or a brow by more.)
 		rows = rows.filter(func(row: Array) -> bool: return not is_equal_approx(row[0], 1.476) and not is_equal_approx(row[0], 1.558) and not is_equal_approx(row[0], 1.624) and not is_equal_approx(row[0], 1.688))

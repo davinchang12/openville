@@ -131,7 +131,7 @@ const FALLS := {
 		[1.822, 0, 0.014, 0.0110, 0.0920, 0.106, 2.0, 2, -0.06]],
 }
 
-const SIDES := {"rows": [[0.02, 62, 298, 17], [0.24, 58, 302, 17]], "go": Vector3(0.0, -1.0, 0.35), "long": 0.040, "wide": 0.030, "thick": 0.004, "lift": 0.0015, "steps": 3, "low": true}
+const SIDES := {"rows": [[0.02, 62, 298, 17], [0.24, 58, 302, 17]], "go": Vector3(0.0, -1.0, 0.35), "long": 0.040, "wide": 0.030, "thick": 0.004, "lift": 0.0015, "steps": 2, "low": true}
 const DRAWN := {"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.712, 0.110), "long": 0.20, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 6, "low": true}
 const DRAWN_UP := {"rows": [[0.0, 0, 360, 28], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.776, 0.050), "long": 0.19, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 6}
 const STYLES := {
@@ -399,8 +399,8 @@ static func piece(style: String, which: int, hat: bool, part_of_body: float) -> 
 	out.note = 1.0
 	if which == 0:
 		if how["cap"] != "":
-			# (Beneath curls there is little to be seen of it.)
-			var rough: bool = style in ["ringlets", "curls", "afro"]
+			# (It is seen where hair is short or drawn tight, and little of it beneath the rest.)
+			var rough: bool = not style in ["crop", "slick", "tail", "bun", "plait", "knot", "crest", "dreads", "braids"]
 			var rows: Array = CAPS[how["cap"]] if rough else Loft.finer(CAPS[how["cap"]])
 			out.tube(rows.slice(0, 3 if rough else 5) if hat else rows, 32 if (how["combs"] as Array).is_empty() else 24, part_of_body, TRUNK, {"high": "" if hat else "round", "sets": 1})
 		if style == "bun":

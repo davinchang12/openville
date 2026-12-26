@@ -64,6 +64,7 @@ const float FRAME = 9.0;
 
 varying vec3 world;
 varying vec3 rest; // where it is on a body standing still
+varying flat vec4 creases; // how this one's clothes crease: nobody's are another's
 varying flat vec4 alive; // how far the eyes are shut and the mouth is open, just now, and where they look
 
 float hashed(float x) {
@@ -73,6 +74,8 @@ float hashed(float x) {
 void vertex() {
 	rest = CUSTOM0.xyz;
 	float what = floor(UV.x);
+	float worn = dot(top_color.rgb + skin_color.rgb, vec3(17.0, 29.0, 11.0)) + figure.x * 300.0;
+	creases = vec4(41.0 + 9.0 * sin(worn), 19.0 * cos(worn * 3.0), worn, worn * 2.0);
 	if (what == FACE) {
 		// A blink every few seconds and a mouth that goes with the talking need nobody's
 		// script: everyone has their own time for it.
@@ -307,8 +310,7 @@ void fragment() {
 		// Cloth creases where the body bends: at the waist and an elbow, at a knee, over a shoe.
 		float bend = part == TOP ? exp(-pow((p.y - 1.09) / 0.07, 2.0)) + step(0.15, front.x) * exp(-pow((p.y - 1.15) / 0.05, 2.0))
 				: exp(-pow((p.y - 0.48) / 0.06, 2.0)) + exp(-pow((p.y - 0.11) / 0.05, 2.0)) + 0.8 * exp(-pow((p.y - 0.87) / 0.035, 2.0));
-		float own = dot(top_color.rgb + skin_color.rgb, vec3(17.0, 29.0, 11.0)) + figure.x * 300.0; // (nobody's creases are another's)
-		float crease = 1.0 - abs(sin(p.y * (41.0 + 9.0 * sin(own)) - p.x * 19.0 * cos(own * 3.0) + p.z * 26.0 + own + 1.1 * sin(p.x * 23.0 + p.y * 9.0 + own * 2.0)));
+		float crease = 1.0 - abs(sin(p.y * creases.x - p.x * creases.y + p.z * 26.0 + creases.z + 1.1 * sin(p.x * 23.0 + p.y * 9.0 + creases.w)));
 		color *= 1.0 - 0.15 * crease * crease * min(bend, 1.0);
 		if (part == BOTTOM) {
 			color *= 1.0 + 0.14 * exp(-pow((p.y - 0.70) / 0.12, 2.0)) * smoothstep(0.02, 0.07, -p.z);
