@@ -2,6 +2,10 @@ extends Node
 ## Headless smoke test. Run with:
 ##   godot --headless --path . res://tests/test_runner.tscn
 ## Exits with code 0 when everything passes, 1 otherwise.
+##
+## What the run draws by lot hangs on one number, printed at the start: `-- --seed=<that>`
+## draws the same again. (The traffic and people of a run that failed; what the machine's own
+## speed decides may still differ. Every dice in core/ takes its seed from randi().)
 
 const CityBuilderScript := preload("res://core/city_builder.gd")
 const RunInjury := preload("res://core/injury.gd")
@@ -14,6 +18,7 @@ const VehicleHandlingScript := preload("res://core/vehicle_handling.gd")
 var _failures := 0
 var _main: Node
 var _script_errors := ScriptErrors.new()
+var _seed := randi()
 
 
 ## What scripts raised while the run went. A script that raises an error carries on with
@@ -41,6 +46,11 @@ func _ready() -> void:
 	Settings.path = "user://test_%d.cfg" % OS.get_process_id()
 	Settings.again()
 	OS.add_logger(_script_errors)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seed="):
+			_seed = int(arg.trim_prefix("--seed="))
+	print("SEED %d" % _seed)
+	seed(_seed)
 	small_bayport()
 	_run.call_deferred()
 
@@ -2277,7 +2287,7 @@ func _run() -> void:
 	var ck_dice: int = randi()
 	seed(4242)
 	var ck_no_dice: bool = ck_dice == randi()
-	randomize()
+	seed(_seed)
 	player.update_focus()
 	var ck_said_back: int = said.size()
 	ck_till._greeted = false

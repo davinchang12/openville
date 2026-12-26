@@ -4,7 +4,8 @@ extends "res://tests/test_runner.gd"
 ##   func run(t: Node) -> void
 ## and `t` gives it check(), frames() and world(). Run them all, or the ones you name:
 ##   godot --headless --path . res://tests/parts.tscn [-- --part=shapes,vehicles]
-## or a share of them, so that CI has several machines at it: --share=2/4.
+## or a share of them, so that CI has several machines at it: --share=2/4. What failed by lot is
+## played again with the number the run printed at its start: --part=games --seed=1234.
 
 ## Those that take long (s, on a machine of CI's), so that no share gets all of them. The others
 ## take about OTHERS. Rough will do: with a new one a share is only a little longer.
@@ -27,6 +28,7 @@ func _run() -> void:
 			continue
 		print("== %s ==" % part)
 		small_bayport()  # (a part may have asked for the whole one)
+		seed(_seed)  # (each draws as it does when it runs alone)
 		await load("res://tests/parts/" + file).new().run(self)
 		ran += 1
 		await _leave_world()

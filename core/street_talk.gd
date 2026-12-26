@@ -19,6 +19,7 @@ var _dice := RandomNumberGenerator.new()
 
 
 func setup(p_world: Node) -> void:
+	_dice.seed = randi()
 	world = p_world
 
 

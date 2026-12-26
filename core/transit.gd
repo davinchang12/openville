@@ -62,7 +62,7 @@ var _dice := RandomNumberGenerator.new()
 func setup(p_world: Node) -> void:
 	world = p_world
 	process_priority = -1  # (after what you sit in has moved, before the camera)
-	_dice.randomize()
+	_dice.seed = randi()
 	world.player.movers.append(self)
 	GameState.taken_out.connect(func(_how: String) -> void: _let_go())
 	world.touch.buttons.append({"action": "cycle", "icon": "next", "at": Vector2(-206, -164), "size": 50.0, "when": func() -> bool: return riding or may_wait(), "rank": 1})

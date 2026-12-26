@@ -80,6 +80,7 @@ var _dice := RandomNumberGenerator.new()
 
 
 func setup(p_world: Node) -> void:
+	_dice.seed = randi()
 	world = p_world
 	var cfg: Dictionary = world.region.get("world", {}).get("buses", {})
 	if cfg.is_empty() or world.lanes == null:

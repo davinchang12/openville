@@ -88,7 +88,7 @@ func setup(p_world: Node) -> void:
 	world = p_world
 	_plan = CityPlan.of(world.city_cfg)
 	_cfg = world.region.get("city", {})
-	_dice.randomize()
+	_dice.seed = randi()
 	if world.settlements:
 		_rounds = world.settlements.get_meta("rounds", [])
 		_towns = world.world_gen.roads.settlements

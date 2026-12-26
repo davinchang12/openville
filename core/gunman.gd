@@ -168,7 +168,7 @@ func _init(p_who: Node3D, id: String, p_skill := 0.5) -> void:
 	hands = WeaponInHand.new(who._body)
 	hands.hold(id)
 	_start_health = maxf(1.0, float(who.health))
-	dice.randomize()
+	dice.seed = randi()
 
 
 ## The angle a shot of theirs may be off by (radians): the whole of what makes them

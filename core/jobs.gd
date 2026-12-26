@@ -50,7 +50,7 @@ func setup(p_world: Node, p_shops: Array[Dictionary], p_destinations: Array[Dict
 	shops = p_shops
 	_by_name.clear()
 	destinations = p_destinations
-	_rng.randomize()
+	_rng.seed = randi()
 	_objective.ended.connect(func(_why: String) -> void: cancel())
 	refresh_offers()
 

@@ -43,7 +43,7 @@ var _dice := RandomNumberGenerator.new()
 func setup(p_world: Node, p_hours: Array) -> void:
 	world = p_world
 	hours = p_hours
-	_dice.randomize()
+	_dice.seed = randi()
 
 
 ## spots: where they stand, the best first, facing (-Z) where it will come from. way: from
