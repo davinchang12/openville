@@ -332,7 +332,8 @@ static func hangs(legs: String) -> bool:
 ##   "hat"    one of core/body_head.gd HATS: hair only comes out from under it
 ##   "glasses" one of its LENSES, "dark": sunglasses
 ##   "belt"   an officer's, with what is carried on it
-##   "sandals", "beard" (over 0.85 it stands out), "face" (which of its CASTS): only seen close by
+##   "sandals"
+##   "beard" (over 0.85 it stands out), "face" (which of its CASTS): only seen close by
 static func of(how: Dictionary) -> ArrayMesh:
 	var key := _key(how, false)
 	if not _meshes.has(key):
@@ -348,7 +349,7 @@ static func of(how: Dictionary) -> ArrayMesh:
 
 static func _key(how: Dictionary, near: bool) -> String:
 	var out := "near" if near else "far"
-	for part: String in ["woman", "legs", "top", "head", "hat"] + (["sandals"] if near else []):
+	for part: String in ["woman", "legs", "top", "head", "hat", "sandals"]:
 		out += " %s" % how.get(part, "")
 	if how.get("glasses", "") != "":
 		out += " %s %s" % [how["glasses"], how.get("dark", false)]
@@ -370,7 +371,7 @@ static func _list(how: Dictionary, near: bool) -> Array:
 	var belt: bool = how.get("belt", false)
 	var out := [
 		["_legs", woman, legs, tucked, near],
-		["_feet", bool(how.get("sandals", false)) and near, near],
+		["_feet", bool(how.get("sandals", false)), near],
 		["_arms", woman, String(TOPS[top]["sleeves"]), near],
 		["_hands", woman, near],
 		["_top", woman, top, tucked, near],
@@ -663,8 +664,8 @@ static func _feet(sandals: bool, near: bool) -> Loft:
 	for i in 2:
 		var limb := {"side": -1.0 if i == 0 else 1.0, "power": 0.86}
 		var first := out.points.size()
-		out.tube((SOLE_ROWS if near else [SOLE_ROWS[0], SOLE_ROWS[2]]) if not sandals else SOLE_ROWS.slice(0, 2), 14 if near else 8, SOLE, LEG[i], limb.merged({"low": "flat" if near else "", "high": "" if not sandals else "flat", "sets": 2}))
-		if sandals:
+		out.tube((SOLE_ROWS if near else [SOLE_ROWS[0], SOLE_ROWS[2]]) if not sandals or not near else SOLE_ROWS.slice(0, 2), 14 if near else 8, SOLE, LEG[i], limb.merged({"low": "flat" if near else "", "high": "flat" if sandals and near else "", "sets": 2}))
+		if sandals and near:
 			var foot: Array = []
 			for row: Array in SHOE_ROWS:
 				foot.append([row[0] - 0.010, row[1], row[2] - 0.002, row[3] * 0.88, row[4] * 0.92, row[5] * 0.92, row[6], row[7]])
@@ -679,7 +680,7 @@ static func _feet(sandals: bool, near: bool) -> Loft:
 					over.append(line)
 				out.sheet(over, DARK, 0.9, Loft.hold(LEG[i], 3.0), true)
 		else:
-			out.tube(Loft.finer(SHOE_ROWS) if near else SHOE_ROWS, 14 if near else 8, SHOE, LEG[i], limb.merged({"high": "round"}))
+			out.tube(Loft.finer(SHOE_ROWS) if near else SHOE_ROWS, 14 if near else 8, SKIN if sandals else SHOE, LEG[i], limb.merged({"high": "round"}))
 		# A foot is widest at the ball, narrow at the heel, and its toes come up a little.
 		for n in range(first, out.points.size()):
 			var p := out.points[n]
