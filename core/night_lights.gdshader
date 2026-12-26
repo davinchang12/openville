@@ -175,15 +175,16 @@ void vertex() {
 		// On the road before it, wider and weaker the further from the lamps; red behind it.
 		// (Less than nothing are your own: those reach further, and follow the ground.)
 		bool yours = !rear && lamps.w < 0.0;
-		float long = rear ? 5.0 : (yours ? 32.0 : 19.0);
+		float long = rear ? 5.0 : (yours ? 45.0 : 19.0);
+		float spread = yours ? 0.4 : 0.2;
 		float here = (UV.y * 0.5 + 0.5) * long;
-		float wide = lamps.x + 0.5 + here * 0.2;
+		float wide = lamps.x + 0.5 + here * spread;
 		at = vec3(UV.x * wide, here, 0.0);
 		there = step(0.02, seen);
 		nearer = min(here * 0.06, 1.0);
 		corner += (axes[1] * (0.03 + here * (0.003 + (rear ? 0.0 : rise / 20.0)) - lamps.y) + faces * here + axes[0] * at.x) * there;
-		shape = vec4(lamps.x, long, wide, 0.0);
-		light *= seen * (rear ? 0.03 : (yours ? 0.1 : 0.075)) * (1.0 - 0.45 * city_wet);
+		shape = vec4(lamps.x, long, wide, spread);
+		light *= seen * (rear ? 0.03 : (yours ? 0.2 : 0.075)) * (1.0 - 0.45 * city_wet);
 #endif
 	}
 	// (By day in the rain a car is there for its spray alone.)
@@ -248,8 +249,8 @@ void fragment() {
 		given *= edge * edge * (1.0 - at.x) * smoothstep(0.0, 0.12, at.x) * clamp(puffs * 2.6 - 0.75, 0.0, 1.0);
 	} else {
 		float left = 1.0 - at.y / shape.y;
-		float aside = abs(abs(at.x) - shape.x * 0.7) / (0.45 + at.y * 0.12);
-		float edge = 1.0 - smoothstep(0.4, 1.0, abs(at.x) / max(shape.x + 0.5 + at.y * 0.2, 0.1));
+		float aside = abs(abs(at.x) - shape.x * 0.7) / (0.45 + at.y * shape.w * 0.6);
+		float edge = 1.0 - smoothstep(0.4, 1.0, abs(at.x) / max(shape.x + 0.5 + at.y * shape.w, 0.1));
 		given *= left * left * smoothstep(0.0, 0.18, at.y / shape.y + 0.03) * bump(aside) * edge;
 	}
 	// (The low tier adds what a screen shows, not light: as much as this makes of a dark street.)
