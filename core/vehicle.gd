@@ -19,6 +19,7 @@ const CarWindow := preload("res://core/car_window.gd")
 const Screen := preload("res://core/screen.gd")
 const Weather := preload("res://core/weather.gd")
 const Trunks := preload("res://core/trunks.gd")
+const Plates := preload("res://core/plates.gd")
 
 ## Crashes: an impact (speed into whatever was hit) above this does damage.
 ## How long it takes to open a door and get in (a scooter or a boat has none).
@@ -43,6 +44,12 @@ var key := ""
 ## The color of its bodywork, one of its definition's "paints" ("": as it is drawn). Its
 ## key's, unless it was given one before `setup`.
 var paint := ""
+## What is on its number plates (core/plates.gd). Its key's, unless it was given one.
+var plate := "":
+	set(value):
+		plate = value
+		if _model:
+			_model.plate = value
 var driver: Node = null
 ## Somebody else is at the wheel, who has their own `_controls` (core/patrol_boat.gd).
 var crewed := false
@@ -237,6 +244,7 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	var model := Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
+	plate = plate if plate != "" else Plates.of(key)
 	if on_wheels:
 		lights = VehicleLights.new()
 		lights.setup(model)

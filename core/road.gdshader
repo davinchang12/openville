@@ -33,7 +33,7 @@ uniform sampler2D sheet : filter_linear_mipmap, repeat_enable;
 #endif
 uniform float worn = 1.0;  // 0 for the paint on the road (as is a point whose UV.y is -1)
 uniform float lane = 2.8;  // from the middle of the road to the middle of a lane
-uniform bool ribbon = false;  // a road of its own: UV.x is meters from its middle
+uniform bool ribbon = false;  // a road of its own: UV.x is meters from its middle, UV.y along it (0: not known)
 uniform float near_distance = 260.0;
 uniform float far_distance = 520.0;
 uniform float far_lift = 0.0;
@@ -46,6 +46,7 @@ varying vec3 world;
 uniform vec4 middle_line : source_color = vec4(0.88, 0.66, 0.16, 1.0);
 uniform vec4 bike_lane : source_color = vec4(0.25, 0.52, 0.44, 1.0);
 uniform float waiting = 0.0;  // how deep the red box is that riders wait in, before the cars (m)
+uniform float in_by = 0.0;  // how much nearer to the middle one drives, past parked cars (Lanes.PAST_PARKED)
 uniform float drives = 1.0;  // 1 on the right, -1 on the left
 uniform sampler2D shines : filter_linear, repeat_disable, hint_default_black;  // what shines beside the streets, from above, on the same map as the lamps' light
 
@@ -126,9 +127,19 @@ void fragment() {
 	if (code.x == STRIP) {
 		on_sheet = vec2((code.z & 1) == 0 ? UV.x : -UV.x, UV2.x) + vec2(6.0, own * 96.0);
 	}
+#else
+	// (Along the road, there and back, and here more of it and there less: nobody sees it repeat.)
+	float told = 1.0;
+	if (ribbon && UV.y > 0.5) {
+		on_sheet = vec2(UV.x + 6.0, abs(mod(UV.y, 48.0) - 24.0));
+		told = 0.65 + 0.35 * sin(UV.y * 0.047 + 1.6 * sin(UV.y * 0.019));
+	}
 #endif
 	float fine = texture(grain, at * 1.4).r - 0.5;
 	vec3 past = texture(sheet, on_sheet * SHEET, -0.6).rgb;
+#ifndef STREET
+	past.r = mix(0.5, past.r, told);
+#endif
 	float wide = past.b - 0.5;
 	float blur = fwidth(at.x) + fwidth(at.y) + 0.004;
 	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * mix(0.5, 0.85, clamp(0.02 / blur, 0.0, 1.0))) * mix(0.35, 1.0, wear) + (past.r - 0.5) * wear);
@@ -145,7 +156,7 @@ void fragment() {
 	if (code.x == STRIP) {
 		float off = abs(UV.x);
 		float to_kerb = UV.y - off;
-		float in_lane = 1.6 + UV.y * 0.2;  // (a little further out in a wide street: Lanes.WIDER)
+		float in_lane = 1.6 + UV.y * 0.2 - in_by;  // (a little further out in a wide street: Lanes.WIDER)
 		use = traffic(UV.x, in_lane);
 		// The gutter: pale concrete along the kerb, dirt and leaves washed into it.
 		low = max(1.0 - to_kerb * 0.55, 0.0);
@@ -219,7 +230,7 @@ void fragment() {
 		}
 	} else if (code.x == MEETING) {
 		vec2 in_from = max(UV2 - abs(UV), 0.0);  // from the kerb lines of the two streets
-		vec2 lanes = 1.6 + UV2 * 0.2;
+		vec2 lanes = 1.6 + UV2 * 0.2 - in_by;
 		fuzz = vec2(fwidth(UV.x), fwidth(UV.y)) + 0.003;
 		// Straight on, and round the corners: rubber where wheels turn.
 		vec2 on = traffic(UV.x, lanes.x) * ((code.w & 12) == 12 ? 1.0 : 0.3) + traffic(UV.y, lanes.y) * ((code.w & 3) == 3 ? 1.0 : 0.3);

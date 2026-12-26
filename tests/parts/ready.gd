@@ -6,6 +6,7 @@ extends RefCounted
 const Plants := preload("res://core/plants.gd")
 const Recipe := preload("res://core/recipe.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
+const VehicleSecurity := preload("res://core/vehicle_security.gd")
 
 
 func run(t: Node) -> void:
@@ -61,7 +62,7 @@ func _its_own_points(t: Node) -> void:
 		await t.frames(1)
 		waited += 1
 	t.check(loose[0] != null and waited >= 3 and waited < 60, "a crash is bent into the metal over the next pictures, and the panel comes off (%d of them)" % waited)
-	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share (at the moment of the crash it took %.2f ms)" % (blow / 1000.0))
+	t.check(Recipe.points_of(plain.body._whole) == was and plain.body._skin.multimesh.mesh != plain.body._whole, "and neither that nor a crash changes the shape the others share (at the moment of the crash it took %.2f ms)" % (blow / 1000.0))
 	plain.free()
 	painted.free()
 
@@ -87,3 +88,4 @@ func _in_the_world(t: Node) -> void:
 		shown += 1
 	t.check(looks > 30 and shown == ceili(looks / float(ShaderWarmth.AT_A_TIME)), "everything the world is drawn with is shown to the graphics card in each kind of light (%d)" % looks)
 	warmth.free()
+	t.check(ShaderWarmth._later(main).has(VehicleSecurity._crumbs().surface_get_material(0)), "and the crumbs of the first car window that breaks")

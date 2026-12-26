@@ -13,6 +13,7 @@
 	},
 	"driving_side": "left",
 	"traffic_light_compliance": 0.6,
+	"plates": {"form": "00AA#00", "ink": "#6b1f33", "field": "#dfe9ee", "band": "#d9a537"},
 	"start_money": 50,
 	"npc_count": 24,
 	"npc_colors": [
@@ -38,6 +39,7 @@
 			"middle": "#cfccc0",
 			"bike_lane": "#3f7a4e",
 			"waiting": 3.5,
+			"parked": [58, 60, 60, 50, 46, 50, 54, 54, 52, 56, 60, 60],
 			"kerbs": {"bays": 4, "bays_bikes": 1, "bare": 4},
 			"meetings": {"asphalt": 4, "slabs": 2, "net": 4}
 		},

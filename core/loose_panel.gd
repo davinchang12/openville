@@ -3,6 +3,7 @@ extends RigidBody3D
 ## gone once nobody is looking. Nothing drives into it (debris, as a knocked-over bin is).
 
 const Trunks := preload("res://core/trunks.gd")
+const Plates := preload("res://core/plates.gd")
 
 const LIES_FOR := 25.0     # s, at least
 const GONE_AFTER := 90.0   # s, whoever is looking
@@ -22,8 +23,8 @@ static func drop(from: Node3D, mesh: ArrayMesh, at: Transform3D, velocity: Vecto
 	panel.collision_layer = 16
 	panel.collision_mask = 1 | Trunks.LAYER
 	panel.add_to_group("loose_panel")
-	var drawn := MeshInstance3D.new()
-	drawn.mesh = mesh
+	var plate: Variant = from.get("plate")
+	var drawn := Plates.instance(mesh, plate if plate is String else "")
 	drawn.material_override = Content.material("white", "carpaint")
 	drawn.position = -middle
 	drawn.visibility_range_end = 70.0

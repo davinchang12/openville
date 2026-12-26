@@ -28,6 +28,7 @@ const Description := preload("res://core/description.gd")
 const Trunks := preload("res://core/trunks.gd")
 const Around := preload("res://core/around.gd")
 const Screen := preload("res://core/screen.gd")
+const Plates := preload("res://core/plates.gd")
 
 ## Heat needed for each star.
 const STAR_HEAT := [1.0, 3.0, 6.0, 10.0, 15.0]
@@ -559,12 +560,12 @@ func _watch_the_car() -> void:
 		if car and world.home and world.home.holds(car.global_position):
 			_missed.erase(id)
 		elif car and not _missed.has(id) and not car.has_meta(&"plated") and (String(car.key).begins_with("taken:") or car.parked_by_owner()):
-			_missed[id] = {"left": MISSED_AFTER, "words": Description.of(world.player).vehicle_words()}
+			_missed[id] = {"left": MISSED_AFTER, "words": Description.of(world.player).vehicle_words(), "plate": Plates.said(car.plate) if car.handling else ""}
 	for taken: Dictionary in _missed.values():
 		if taken["left"] > 0.0:
 			taken["left"] -= CHECK_EVERY
 			if taken["left"] <= 0.0:
-				_say_on_radio(Content.t("radio_missed", [taken["words"]]))
+				_say_on_radio(Content.t("radio_missed", [taken["words"] if taken["plate"] == "" else Content.t("vehicle_with_plate", [taken["words"], taken["plate"]])]))
 
 
 func in_reported_car() -> bool:

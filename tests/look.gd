@@ -20,7 +20,7 @@ const STAGES := {
 	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119], "people": [45, 110],
 	"poses": [12, 32], "strides": [15, 40], "falls": [45, 160], "falls_wild": [40, 140], "going_down": [70, 200], "moves": [102, 256], "vehicles": [19, 25], "cars": [75, 80], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
 	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "races_air": [60, 150], "sea": [83, 272], "wild": [48, 53], "country": [50, 70], "districts": [64, 54],
-	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200],
+	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200], "kerbs": [40, 60],
 	"jakarta": [25, 19],  # (the last one: it puts another city there, for good)
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
@@ -1642,6 +1642,26 @@ func _skies() -> void:
 
 
 ## The other region's city, stood in this one's place.
+class OtherWorld extends Node:
+	var city_cfg: Dictionary
+	var city: Node3D
+	var day_night: Node
+	var player: Node3D
+	var systems := {}
+	var houses: Array = []
+	var home: Node3D = null
+	var landmarks: Array = []
+
+	func _plan() -> RefCounted:
+		return load("res://core/city_plan.gd").of(city_cfg)
+
+	func _driving_side() -> float:
+		return -1.0
+
+	func _spawn_points() -> Array[Vector3]:
+		return []
+
+
 func _jakarta() -> void:
 	_sky_now("clear", 0.0)
 	_main.day_night.set_time(16.0)
@@ -1659,6 +1679,17 @@ func _jakarta() -> void:
 	_main.add_child(theirs)
 	if "city" in _main:
 		_main.city = theirs
+	if cfg.get("streets", {}).has("parked"):
+		var world := OtherWorld.new()
+		world.city_cfg = cfg
+		world.city = theirs
+		world.day_night = _main.day_night
+		world.player = _main.player
+		_main.add_child(world)
+		var parked: Node3D = load("res://core/parked.gd").new()
+		parked.setup(world)
+		_main.add_child(parked)
+		_main.systems["parked"] = parked
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(12.0)

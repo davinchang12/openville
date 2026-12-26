@@ -25,6 +25,8 @@ const DRAWN := {"bars": 0.35, "net": 0.65, "plate": 1.0}
 const LAMP := [0.0, 0.4]
 
 
+const Plates := preload("res://core/plates.gd")
+
 static var _found := {}
 
 
@@ -61,3 +63,4 @@ static func dress(m: ShaderMaterial, high_quality: bool) -> void:
 		finish.set_pixel(i, 0, Color(COATS.get(kind, 0.0), looks[1], looks[0], DRAWN.get(kind, 0.0)))
 	m.set_shader_parameter("finishes", ImageTexture.create_from_image(finish))
 	m.set_shader_parameter("glows", ImageTexture.create_from_image(glow))
+	Plates.dress(m)

@@ -19,9 +19,11 @@ uniform float sea = 0.0;  // how high the sea stands (m)
 
 varying vec3 world;
 varying vec3 facing;
+varying float broad;  // where a meadow is dry and where lush, seen from afar: patches as wide as fields
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	broad = sin(world.x * 0.023 + 1.7 * sin(world.z * 0.013)) * sin(world.z * 0.019 + 1.4 * sin(world.x * 0.011)) * 0.2;
 	facing = NORMAL;
 }
 
@@ -29,12 +31,6 @@ vec2 dice(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	q += dot(q, q.yzx + 33.33);
 	return fract((q.xx + q.yz) * q.zy);
-}
-
-// How much is seen of something with pieces so high (0 to 1), where a share of it lies. `soft`: from
-// nearby a piece is there or not; from afar they run together.
-float laid(float share, float high, float soft) {
-	return smoothstep(0.0, 1.0, (share * (1.0 + soft) - (1.0 - high)) / soft);
 }
 
 void fragment() {
@@ -48,11 +44,13 @@ void fragment() {
 	float spread = marks.r - 0.5;
 	float fine = made.b - 0.42;
 	float close = 1.0 - smoothstep(25.0, 70.0, away);
+	// (The marks repeat every 27 m: over a hillside that was camouflage.)
+	float even = smoothstep(30.0, 110.0, away);
 	float over = world.y - sea;
 
 	// How much there is of each, before its pieces are laid.
 	float soft = mix(1.0, 0.3, close);
-	float turf = smoothstep(0.78, 0.22, COLOR.r + spread * 0.45 + wide * 0.2);
+	float turf = smoothstep(0.78, 0.22, COLOR.r + (spread * 0.45 + wide * 0.2) * (1.0 - even * 0.7));
 	float sand = 1.0 - laid(turf, made.r * 1.2, soft);
 	float litter = smoothstep(0.2, 0.85, COLOR.g + spread * 0.5);
 	float mud = smoothstep(0.18, 0.7, COLOR.b + spread * 0.4 + (made.b - made.r) * 0.35 * close);
@@ -63,7 +61,7 @@ void fragment() {
 
 	// Grass, blade by blade; yellower where it runs out into the sand.
 	float blades = 0.52 + made.r * 1.05;
-	vec3 color = mix(grass_at(wide, over, 0.5 + spread * 0.9), DRY, smoothstep(0.9, 0.3, turf) * 0.6) * blades;
+	vec3 color = mix(grass_at(mix(wide, broad, even * 0.9), over, 0.5 + spread * mix(0.9, 0.12, even)), DRY, smoothstep(0.9, 0.3, turf) * 0.6) * blades;
 	// Under the trees: earth and moss, and leaves on it, here a drift of them and there a few. From afar
 	// that is the trees' crowns.
 	if (litter > 0.0) {

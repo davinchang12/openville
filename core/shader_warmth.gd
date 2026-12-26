@@ -16,6 +16,7 @@ const Helicopter := preload("res://core/helicopter.gd")
 const Spotter := preload("res://core/spotter.gd")
 const AnimalBody := preload("res://core/animal_body.gd")
 const Canopy := preload("res://core/canopy.gd")
+const VehicleSecurity := preload("res://core/vehicle_security.gd")
 
 ## How far in front of the camera (m), how far apart the four ways, and how big a thing is.
 const AHEAD := 12.0
@@ -176,7 +177,7 @@ static func _of_a_city() -> Array[Material]:
 
 
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
-## that smokes, burns and burns out, a helicopter and its beam, a parachute, an animal
+## that smokes, burns and burns out, its window in crumbs, a helicopter and its beam, a parachute, an animal
 ## and its tracks, a room one walks into, all there is under water.
 static func _later(world: Node) -> Array[Material]:
 	var tree := world.get_tree()
@@ -188,6 +189,7 @@ static func _later(world: Node) -> Array[Material]:
 	var out: Array[Material] = [SkidMarks.of(tree).multimesh.mesh.material, trail._puddles.multimesh.mesh.material, trail._fire.multimesh.mesh.material,
 		VehicleDamage._charred(), damage._particles(Color.WHITE, 1, 1.0, 1.0, 1.0).mesh.material,
 		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material, canopy.material_override,
+		VehicleSecurity._crumbs().surface_get_material(0),
 		AnimalBody.material(Content.kinds("animals")["base.dog"], 0), world.systems["hunting"].signs.look()]
 	damage.free()
 	fire.free()
@@ -198,6 +200,7 @@ static func _later(world: Node) -> Array[Material]:
 	if world.terrain:
 		out.append_array(world.terrain.looks())
 		out.append_array(world.terrain.undergrowth().looks())
+		out.append(Materials.track_material())
 	# (And what is seen only at sea and under it.)
 	for name: String in ["diving", "sea_life", "wakes"]:
 		out.append_array(world.systems[name].looks())

@@ -6,6 +6,7 @@ extends RefCounted
 const ModelFaces := preload("res://core/model_faces.gd")
 const Body := preload("res://core/body_mesh.gd")
 const Shapes := preload("res://core/shapes.gd")
+const Plates := preload("res://core/plates.gd")
 const VehicleScript := preload("res://core/vehicle.gd")
 
 ## The sizes the handling, the doors and every other check stand on: [the box's lowest and
@@ -124,7 +125,7 @@ func _models(t: Node) -> void:
 	# Its shape is its own: a second one shares the first one's meshes.
 	var one := Content.build_model(Content.vehicles["base.hatchback"]["model"])
 	var two := Content.build_model(Content.vehicles["base.hatchback"]["model"])
-	t.check(one.get_child(0).mesh == two.get_child(0).mesh, "two cars of a kind share their meshes")
+	t.check(one._skin.multimesh.mesh == two._skin.multimesh.mesh, "two cars of a kind share their meshes")
 	# Items made of plain parts are drawn as before, one mesh to a material.
 	var bench := Content.build_model(Content.items["base.bench"]["model"])
 	var bottle := Content.build_model(Content.items["base.water_bottle"]["model"])
@@ -222,6 +223,23 @@ func _on_the_road(t: Node) -> void:
 	var taken: Node3D = main.spawn_taken_vehicle("base.hatchback", high + Vector3(20, 0, 0), 0.0, "red")
 	var saved: Dictionary = main.build_save_data()["world"]["vehicles"][taken.key]
 	t.check(taken.paint == "red" and saved["paint"] == "red" and car.paint == "navy", "a car you took is saved in its color")
+	# Number plates: each car has its own, the same one always, and keeps it when it is saved.
+	var plates := {}
+	for i in 60:
+		plates[Plates.of("bay:%d,40" % i)] = true
+	t.check(plates.size() == 60 and Plates.of("bay:7,40") == Plates.of("bay:7,40"), "sixty parked cars have sixty number plates, each always its own (%s)" % [plates.keys().slice(0, 3)])
+	t.check(car.plate != taken.plate and car.plate == Plates.of(car.key) and saved["plate"] == taken.plate, "two cars have not the same number, and a car you took is saved with its own (%s, %s)" % [car.plate, taken.plate])
+	t.check(_on_its_plates(car) == car.plate and _on_its_plates(taken) == taken.plate, "which is what is drawn on them (%s, %s)" % [_on_its_plates(car), _on_its_plates(taken)])
+	var same: Node3D = main.spawn_taken_vehicle("base.hatchback", high + Vector3(26, 0, 0), 0.0, "red", String(saved["plate"]))
+	t.check(same.plate == taken.plate and _on_its_plates(same) == taken.plate, "loaded again it has the number it had")
+	same.free()
+	var here := GameState.region_id
+	var forms := []
+	for region_id: String in ["bayport", "jakarta"]:
+		GameState.region_id = region_id
+		forms.append(Plates.of("bay:7,40"))
+	GameState.region_id = here
+	t.check(forms[0].length() == 7 and forms[1].length() == 7 and forms[0][0] > "9" and forms[1][0] <= "9", "in the other city numbers have another form (%s)" % [forms])
 	# On a phone only the nearest car in the picture is drawn with all there is to it.
 	taken.set_physics_process(false)
 	var with_all: Array = []
@@ -236,6 +254,16 @@ func _on_the_road(t: Node) -> void:
 		kinds[Content.variant(main.region["traffic"], "base.hatchback", Vector3(i * 3.7, 0, 10))] = true
 	t.check(kinds.size() >= 3 and Content.variant(main.region["traffic"], "bayport.taxi", Vector3.ZERO) == "bayport.taxi", "a hatchback on the streets may be another car (%s), a taxi is a taxi" % [kinds.keys()])
 	camera.queue_free()
+
+
+## As the shader reads it. (With no picture drawn the engine keeps nothing of an instance.)
+func _on_its_plates(car: Node3D) -> String:
+	var said := Plates.packed(car._model.plate)
+	var out := ""
+	for k in Plates.MOST:
+		var two := roundi(said[k / 2])
+		out += Plates.SIGNS[two % 32 if k % 2 == 0 else two / 32]
+	return out
 
 
 func _drawn_frame(t: Node) -> void:

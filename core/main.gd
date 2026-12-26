@@ -51,6 +51,7 @@ const HomeScript := preload("res://core/home.gd")
 const HouseScript := preload("res://core/house.gd")
 const Systems := preload("res://core/systems.gd")
 const Settings := preload("res://core/settings.gd")
+const Plates := preload("res://core/plates.gd")
 
 const DEFAULT_REGION := "bayport"
 const RESPAWN_SECONDS := 45.0
@@ -296,6 +297,7 @@ func _fit_screen() -> void:
 func _setup_environment() -> void:
 	var high := Materials.high_quality
 	Materials.set_streets(_plan().bounds(), _driving_side(), city_cfg.get("streets", {}))
+	Plates.dress(Content.material("white", "carpaint"))
 	var sky := SkyScript.new()
 	var env := Environment.new()
 	# The sky you see is SkyScript's own; the engine's only gives light and mirror images.
@@ -713,12 +715,12 @@ func spawn_dropped_item(item_id: String, pos: Vector3, rot_y := 0.0) -> Node3D:
 
 
 ## A car the player took from traffic. It is kept in save files like region vehicles.
-func spawn_taken_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, paint := "") -> Node3D:
+func spawn_taken_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, paint := "", plate := "") -> Node3D:
 	_taken_counter += 1
-	return spawn_vehicle(vehicle_id, pos, rot_y, "taken:%d" % _taken_counter, paint)
+	return spawn_vehicle(vehicle_id, pos, rot_y, "taken:%d" % _taken_counter, paint, plate)
 
 
-func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, paint := "") -> Node3D:
+func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, paint := "", plate := "") -> Node3D:
 	var def: Dictionary = Content.vehicles.get(vehicle_id, {})
 	if def.is_empty():
 		push_warning("Unknown vehicle '%s'" % vehicle_id)
@@ -726,6 +728,7 @@ func spawn_vehicle(vehicle_id: String, pos: Vector3, rot_y: float, key: String, 
 	var node: CharacterBody3D = (PlaneScript if def.has("plane") else HelicopterScript if def.get("air", false) else SubmarineScript if def.has("submarine")
 			else BoatScript if def.get("water", false) else VehicleScript).new()
 	node.paint = paint
+	node.plate = plate
 	node.setup(vehicle_id, def, key)
 	node.position = pos
 	node.rotation.y = rot_y
@@ -975,6 +978,7 @@ func build_save_data() -> Dictionary:
 			if String(child.key).begins_with("taken:"):
 				state["vehicle"] = child.vehicle_id
 				state["paint"] = child.paint
+				state["plate"] = child.plate
 			vehicle_states[child.key] = state
 	var you := {"pos": _vec_to_array(player.global_position), "rot": rad_to_deg(player.facing())}
 	if player.vehicle:
@@ -1036,7 +1040,7 @@ func apply(data: Dictionary) -> void:
 	for vehicle_key in vehicle_states:
 		var state: Dictionary = vehicle_states[vehicle_key]
 		if String(vehicle_key).begins_with("taken:"):
-			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))), String(state.get("paint", "")))
+			var taken := spawn_taken_vehicle(String(state.get("vehicle", "")), Content.vec3(state.get("pos")), deg_to_rad(float(state.get("rot", 0))), String(state.get("paint", "")), String(state.get("plate", "")))
 			if taken and state.has("fuel"):
 				taken.fuel = float(state["fuel"])
 			if taken and state.has("health"):

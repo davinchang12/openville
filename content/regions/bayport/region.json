@@ -13,6 +13,7 @@
 	},
 	"driving_side": "right",
 	"traffic_light_compliance": 0.95,
+	"plates": {"form": "AA*0000", "ink": "#1c4f5c", "field": "#fbf5e6", "band": "#e8765a"},
 	"start_money": 50,
 	"npc_count": 24,
 	"npc_colors": [
@@ -36,6 +37,7 @@
 			"middle": "#e0a92a",
 			"bike_lane": "#3f8571",
 			"kerbs": {"bays": 4, "bays_bikes": 3, "bikes": 2, "bare": 1},
+			"parked": [50, 50, 50, 46, 48, 52, 54, 54, 54, 52, 50, 50],
 			"meetings": {"asphalt": 6, "slabs": 3, "net": 1},
 			"verges": ["banyan_gardens"],
 			"districts": {
@@ -120,7 +122,8 @@
 				"dress": {"style": "beach", "shirts": ["wall_pink", "white", "wall_sky", "orange", "yellow", "wall_mint", "red", "wall_salmon"], "pants": ["wall_sand", "white", "denim"]},
 				"vehicles": ["base.hatchback", "base.coupe", "bayport.taxi", "base.hatchback", "base.scooter"],
 				"people": [16, 8, 4, 10, 26, 40, 50, 54, 56, 58, 50, 34],
-				"cars": [12, 6, 4, 10, 20, 26, 28, 28, 30, 32, 28, 20]
+				"cars": [12, 6, 4, 10, 20, 26, 28, 28, 30, 32, 28, 20],
+				"parked": [62, 64, 66, 62, 52, 48, 56, 60, 58, 54, 56, 60]
 			},
 			"glasswater": {
 				"name": {"en": "Glasswater", "id": "Glasswater"},
@@ -142,7 +145,8 @@
 				"dress": {"style": "office", "shirts": ["white", "navy", "wall_sky", "white", "dark", "wall_grey"], "pants": ["dark", "navy", "dark"]},
 				"vehicles": ["base.hatchback", "bayport.taxi", "base.coupe", "base.hatchback", "bayport.taxi"],
 				"people": [6, 3, 3, 14, 48, 52, 58, 50, 56, 40, 20, 12],
-				"cars": [8, 5, 5, 18, 36, 34, 34, 34, 38, 30, 20, 14]
+				"cars": [8, 5, 5, 18, 36, 34, 34, 34, 38, 30, 20, 14],
+				"parked": [14, 12, 12, 22, 62, 74, 76, 74, 66, 40, 26, 18]
 			},
 			"lantern_row": {
 				"name": {"en": "Lantern Row", "id": "Lantern Row"},
@@ -164,7 +168,8 @@
 				"dress": {"style": "night", "shirts": ["dark", "red", "mustard", "teal_dark", "orange", "white"], "pants": ["denim", "dark"]},
 				"vehicles": ["bayport.taxi", "base.hatchback", "bayport.taxi", "base.coupe", "base.scooter"],
 				"people": [56, 40, 14, 8, 14, 22, 30, 32, 40, 52, 60, 60],
-				"cars": [30, 22, 8, 8, 16, 20, 22, 24, 28, 32, 34, 34]
+				"cars": [30, 22, 8, 8, 16, 20, 22, 24, 28, 32, 34, 34],
+				"parked": [70, 54, 34, 26, 30, 38, 42, 46, 56, 70, 76, 76]
 			},
 			"banyan_gardens": {
 				"name": {"en": "Banyan Gardens", "id": "Banyan Gardens"},
@@ -190,7 +195,8 @@
 				"dress": {"style": "home", "shirts": ["blue", "green", "white", "wall_mint", "wall_sky", "mustard"], "pants": ["denim", "wall_sand"]},
 				"vehicles": ["base.hatchback", "base.hatchback", "base.pickup", "base.scooter"],
 				"people": [3, 2, 2, 12, 24, 20, 18, 20, 28, 26, 16, 8],
-				"cars": [3, 2, 2, 10, 14, 10, 10, 10, 14, 14, 8, 5]
+				"cars": [3, 2, 2, 10, 14, 10, 10, 10, 14, 14, 8, 5],
+				"parked": [74, 76, 76, 68, 42, 34, 32, 34, 44, 58, 66, 72]
 			},
 			"kiln_yard": {
 				"name": {"en": "Kiln Yard", "id": "Kiln Yard"},
@@ -216,7 +222,8 @@
 				"dress": {"style": "work", "shirts": ["dark", "denim", "wall_terracotta", "navy", "wall_olive"], "pants": ["denim", "dark"]},
 				"vehicles": ["base.pickup", "base.hatchback", "base.pickup", "base.scooter"],
 				"people": [4, 3, 4, 16, 30, 28, 26, 28, 30, 18, 12, 8],
-				"cars": [4, 3, 5, 14, 20, 20, 20, 20, 20, 12, 8, 6]
+				"cars": [4, 3, 5, 14, 20, 20, 20, 20, 20, 12, 8, 6],
+				"parked": [22, 20, 22, 38, 60, 66, 64, 64, 58, 40, 30, 24]
 			},
 			"port_callan": {
 				"name": {"en": "Port Callan", "id": "Port Callan"},
@@ -239,7 +246,8 @@
 				"dress": {"style": "work", "shirts": ["orange", "orange", "navy", "yellow", "dark"], "pants": ["dark", "navy", "denim"]},
 				"vehicles": ["base.pickup", "base.pickup", "base.hatchback"],
 				"people": [4, 4, 8, 18, 24, 22, 20, 22, 20, 10, 6, 4],
-				"cars": [4, 4, 8, 16, 18, 18, 18, 18, 16, 8, 6, 4]
+				"cars": [4, 4, 8, 16, 18, 18, 18, 18, 16, 8, 6, 4],
+				"parked": [12, 12, 16, 36, 50, 54, 52, 52, 44, 26, 16, 12]
 			},
 			"halyard_marina": {
 				"name": {"en": "Halyard Marina", "id": "Halyard Marina"},
@@ -262,7 +270,8 @@
 				"dress": {"style": "home", "shirts": ["white", "navy", "wall_sky", "red", "white"], "pants": ["wall_sand", "white", "denim"]},
 				"vehicles": ["base.coupe", "base.hatchback", "base.coupe", "bayport.taxi"],
 				"people": [8, 4, 3, 8, 22, 30, 34, 34, 38, 40, 30, 16],
-				"cars": [8, 4, 3, 8, 18, 20, 20, 20, 24, 24, 16, 12]
+				"cars": [8, 4, 3, 8, 18, 20, 20, 20, 24, 24, 16, 12],
+				"parked": [40, 38, 36, 34, 42, 50, 56, 56, 58, 56, 50, 44]
 			}
 		},
 		"places": {
@@ -635,6 +644,10 @@
 				13,
 				18
 			]
+		},
+		"roadsides": {
+			"by_town": {"lay_by": 3, "stall": 3, "bales": 2, "trail": 1},
+			"country": {"lay_by": 1, "stall": 1, "bales": 3, "trail": 1, "nothing": 4}
 		},
 		"yards": {
 			"helipad": {"size": [36, 30], "from": [30, 900]},

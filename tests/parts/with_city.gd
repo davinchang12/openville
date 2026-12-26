@@ -13,6 +13,10 @@ const Lanes := preload("res://core/lanes.gd")
 const Tile := preload("res://core/terrain_tile.gd")
 const Terrain := preload("res://core/terrain.gd")
 const Ground := preload("res://tests/parts/ground.gd")
+const Parked := preload("res://core/parked.gd")
+const Villas := preload("res://core/villas.gd")
+const TrafficCar := preload("res://core/traffic_car.gd")
+const CityBuilder := preload("res://core/city_builder.gd")
 
 ## No medal asks for more than this on average, by the way there (m/s): the first in the
 ## streets, for the first kilometre, where there are lights and something to do at each end;
@@ -47,6 +51,8 @@ func run(t: Node) -> void:
 	await _in_every_district()
 	await _on_the_beach()
 	_across_every_street()
+	_nobody_parks_there()
+	await _past_parked_cars()
 	await _across_an_avenue()
 	await _between_the_towers()
 	_out_of_town()
@@ -428,6 +434,174 @@ func _across_every_street() -> void:
 		if _plan.block_at(Vector2(inside.x, inside.z)) != Vector2i.MAX or (_plan.block_at(Vector2(outside.x, outside.z)) == Vector2i.MAX and _plan.in_city(outside.x, outside.z)):
 			wrong += 1
 	_t.check(wrong == 0 and widths.size() >= 2, "a roadblock reaches from kerb to kerb in every street (%s, %d do not)" % [widths, wrong])
+
+
+## What core/parked.gd asks of a world, for a city that is not the one being played.
+class OtherCity extends Node:
+	var city_cfg: Dictionary
+	var city: Node3D
+	var systems := {}
+	var houses: Array = []
+	var home: Node3D = null
+	var landmarks: Array = []
+
+	func _plan() -> RefCounted:
+		return CityPlan.of(city_cfg)
+
+	func _driving_side() -> float:
+		return -1.0
+
+	func _spawn_points() -> Array[Vector3]:
+		return []
+
+
+## Half of the longest and widest car that parks (m).
+const HALF := Vector2(1.0, 2.35)
+
+## In no block of either city does a car stand before a drive, a hydrant, a bus stop or a
+## crossing, nor so near a corner that nobody sees round it.
+func _nobody_parks_there() -> void:
+	var parked: Node3D = _main.systems["parked"]
+	if not parked._laid:
+		parked._lay()
+	var no_go := {}  # what -> [[where, half how wide]]
+	no_go["drive"] = []
+	no_go["hydrant"] = []
+	no_go["stop"] = []
+	for b: Dictionary in _city.lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] == "villa":
+				var made := Villas.house(lot)
+				no_go["drive"].append([lot["at"] * Vector3(made["gate"], 0, -_plan.walk), made["gate_wide"] * 0.5])
+		for prop: Dictionary in b["props"]:
+			if prop["kind"] == "hydrant":
+				no_go["hydrant"].append([prop["pos"], 1.0])
+			elif prop["kind"] == "shelter":
+				no_go["stop"].append([prop["pos"], 2.0])
+	for line: RefCounted in _main.systems["buses"].lines:
+		for stop: Dictionary in line.stops:
+			no_go["stop"].append([(stop["at"] as Transform3D).origin, 8.0])
+	var narrow: int = parked._bays.filter(func(bay: Dictionary) -> bool: return _main.lanes.street_width(_main.lanes.nearest_lane(bay["at"].origin)) < 14.0).size()
+	_t.check(narrow > 400 and no_go["drive"].size() > 40 and no_go["hydrant"].size() > 40, "people park in the narrow streets too (%d bays, %d of them there; %d drives, %d hydrants)" % [parked._bays.size(), narrow, no_go["drive"].size(), no_go["hydrant"].size()])
+	_of_many_colors(parked)
+	for what: String in no_go:
+		var before := 0
+		for one: Array in no_go[what]:
+			before += 1 if _parks_at(parked, one[0], one[1]) else 0
+		_t.check(before == 0, "nobody parks before a %s (%d of %d)" % [what, before, no_go[what].size()])
+	_near_no_corner(parked, _plan, "Openville")
+	var cfg: Dictionary = Content.regions["jakarta"]["city"].duplicate()
+	var other := OtherCity.new()
+	other.city_cfg = cfg
+	other.city = CityBuilder.build(cfg)
+	var theirs := Parked.new()
+	theirs.setup(other)
+	theirs._lay()
+	_t.check(theirs._bays.size() > 30, "people park in Jakarta (%d bays)" % theirs._bays.size())
+	_near_no_corner(theirs, CityPlan.of(cfg), "Jakarta")
+	theirs.free()
+	other.city.free()
+	other.free()
+
+
+## Of the cars along the kerbs few are white, silver or grey, and no street has them all alike.
+func _of_many_colors(parked: Node3D) -> void:
+	var all := {}
+	var streets := {}  # from corner to corner, both its sides -> paint -> how many
+	for bay: Dictionary in parked._bays:
+		var paint: String = bay["paint"]
+		all[paint] = all.get(paint, 0) + 1
+		var lane: int = _main.lanes.nearest_lane(bay["at"].origin)
+		var back: int = _main.lanes.back(lane)
+		var street: Dictionary = streets.get_or_add(lane if back < 0 else mini(lane, back), {})
+		street[paint] = street.get(paint, 0) + 1
+	var pale := func(paints: Dictionary) -> float:
+		var sum: int = paints.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+		return float(paints.get("white", 0) + paints.get("silver", 0) + paints.get("wall_grey", 0)) / maxi(sum, 1)
+	var long: Array = streets.values().filter(func(paints: Dictionary) -> bool: return paints.values().reduce(func(a: int, b: int) -> int: return a + b, 0) >= 8)
+	var alike: int = long.filter(func(paints: Dictionary) -> bool: return paints.size() < 3).size()
+	var mostly: int = long.filter(func(paints: Dictionary) -> bool: return pale.call(paints) > 0.6).size()
+	_t.check(pale.call(all) < 0.33 and long.size() > 5 and alike == 0, "parked cars are of many colors (%.0f%% pale of %s; of %d long streets %d with fewer than three, %d mostly pale; %s)" % [pale.call(all) * 100.0, all, long.size(), alike, mostly, long.slice(0, 4)])
+
+
+## Does anyone stand at the kerb there, `half` to either side?
+func _parks_at(parked: Node3D, at: Vector3, half: float) -> bool:
+	return parked._bays.any(func(bay: Dictionary) -> bool:
+		var off: Vector3 = (bay["at"] as Transform3D).affine_inverse() * at
+		return absf(off.z) < HALF.y + half and absf(off.x) < 3.5)
+
+
+func _near_no_corner(parked: Node3D, plan: CityPlan, city: String) -> void:
+	var on_a_crossing := 0
+	var least := INF
+	var crossings := []
+	for one: Array in plan.streets():
+		var there := plan.crossing(one[0], one[1])
+		if not there.is_empty():
+			crossings.append(there["at"])
+	for bay: Dictionary in parked._bays:
+		var at := Vector2(bay["at"].origin.x, bay["at"].origin.z)
+		on_a_crossing += 1 if crossings.any(func(there: Vector2) -> bool: return there.distance_to(at) < 5.0) else 0
+		var node := plan.junction_at(at)
+		if node != Vector2i.MAX:
+			least = 0.0
+		for corner in 4:
+			least = minf(least, plan.quad(plan.nearest_block(at))[corner].distance_to(at) - HALF.y)
+	_t.check(on_a_crossing == 0 and least > 5.0, "in %s nobody parks on a crossing, nor within 5 m of a corner (%d, the nearest %.1f m)" % [city, on_a_crossing, least])
+
+
+## A bus and a fire truck get down every street with cars in all of its bays: no car is where
+## either would wait behind it. And one of the streets, driven.
+func _past_parked_cars() -> void:
+	var parked: Node3D = _main.systems["parked"]
+	var lanes: RefCounted = _main.lanes
+	var tight := 0
+	var least := INF
+	var beside := {}  # lane -> the numbers of the bays along it
+	for number: int in parked._bays.size():
+		var there: Transform3D = parked._bays[number]["at"]
+		var lane: int = lanes.nearest_lane(there.origin)
+		beside.get_or_add(lane, []).append(number)
+		for end: float in [-HALF.y, HALF.y]:
+			for side: float in [-HALF.x, HALF.x]:
+				var corner := there * Vector3(side, 0, end)
+				var off := Places.flat(lanes.point_at(lane, lanes.along(lane, corner)), corner)
+				least = minf(least, off)
+				tight += 1 if off < 1.24 + 0.25 else 0  # (the widest there is, and what a driver keeps: core/driver_mind.gd)
+	_t.check(tight == 0, "past every parked car there is room for a bus and for a fire truck (%d too close, the least %.2f m from the middle of a lane)" % [tight, least])
+	var way := -1
+	for lane: int in lanes.streets_near(Vector3(_middles["banyan_gardens"].x, 0, _middles["banyan_gardens"].y), 300.0):
+		if lanes.street_width(lane) < 14.0 and lanes.lengths[lane] > 45.0 and beside.get(lane, []).size() >= maxi(3, beside.get(way, []).size() + 1):
+			way = lane
+	if way < 0:
+		_t.check(false, "there is a narrow street with cars along it")
+		return
+	for number: int in beside[way] + beside.get(lanes.back(way), []):
+		parked._bays[number]["luck"] = -1
+	parked._in_sight.clear()
+	var start: Vector3 = lanes.point_at(way, 0.0)
+	var ahead: Vector3 = (lanes.point_at(way, 5.0) - start).normalized()
+	await _at(start + ahead * lanes.lengths[way] * 0.5 + ahead.cross(Vector3.UP) * _main._driving_side() * 6.0)
+	for id: String in ["base.bus", "base.fire_truck"]:
+		for other: Node3D in Nearby.around(&"on_wheels", start, 120.0):
+			other.free()
+		parked._at = Vector3.INF
+		parked.settle(start + ahead * 20.0)
+		var stood := {}
+		for number: int in parked._real:
+			stood[parked._real[number]] = parked._real[number].global_position
+		var car := TrafficCar.new()
+		car.setup(_main.traffic, id, Content.vehicles[id], way, 1, start, 9.0)
+		car.runs_reds = true
+		_main.traffic.add_child(car)
+		var seconds := 0.0
+		while is_instance_valid(car) and car._under == way and lanes.along(way, car.global_position) < lanes.lengths[way] - 1.0 and seconds < 40.0:
+			await _t.frames(6)
+			seconds += 0.1
+		var pushed := stood.keys().filter(func(one: Variant) -> bool: return is_instance_valid(one) and Places.flat(one.global_position, stood[one]) > 0.1).size()
+		_t.check(seconds < 30.0 and stood.size() >= 3 and pushed == 0, "a %s gets down a narrow street with %d cars standing along it (%.0f m in %.1f s, %d pushed)" % [id.get_slice(".", 1), stood.size(), lanes.lengths[way], seconds, pushed])
+		if is_instance_valid(car):
+			car.free()
 
 
 func _across_an_avenue() -> void:
