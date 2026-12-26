@@ -175,9 +175,9 @@ const STYLES := {
 		{"rows": [[0.08, 78, 282, 12], [0.34, 52, 308, 15], [0.62, 26, 334, 13]], "go": Vector3(0.9, -0.1, 0.45), "part": -0.02, "long": 0.37, "wide": 0.036, "thick": 0.010, "drop": 0.36, "lift": 0.020, "curl": 0.011, "every": 1.15, "wild": 0.25, "steps": 8, "loose": true, "low": true},
 		{"rows": [[0.46, -40, 40, 7], [0.90, 0, 360, 9]], "go": Vector3(1.0, 0.3, 0.45), "part": -0.02, "long": 0.33, "wide": 0.034, "thick": 0.010, "drop": 0.30, "lift": 0.022, "curl": 0.010, "every": 1.15, "wild": 0.25, "steps": 9, "loose": true}]},
 	"ringlets": {"cap": "curls", "far": ["afro", "bob"], "combs": [
-		{"rows": [[0.05, 62, 298, 15], [0.26, 30, 330, 18], [0.50, 0, 360, 18], [0.72, 0, 360, 13], [0.92, 0, 360, 8]], "go": Vector3(1.0, 0.0, 0.1), "long": 0.205, "wide": 0.026, "thick": 0.014, "drop": 0.60, "lift": 0.030, "out": 0.2, "curl": 0.010, "every": 1.35, "wild": 0.5, "steps": 8, "loose": true, "low": true}]},
+		{"rows": [[0.05, 62, 298, 13], [0.26, 30, 330, 16], [0.50, 0, 360, 16], [0.72, 0, 360, 11], [0.92, 0, 360, 7]], "go": Vector3(1.0, 0.0, 0.1), "long": 0.205, "wide": 0.026, "thick": 0.014, "drop": 0.60, "lift": 0.030, "out": 0.2, "curl": 0.010, "every": 1.35, "wild": 0.5, "steps": 8, "loose": true, "low": true}]},
 	"braids": {"cap": "crop", "far": ["gathered", "long"], "combs": [
-		{"rows": [[0.05, 62, 298, 15], [0.26, 34, 326, 16], [0.50, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
+		{"rows": [[0.05, 62, 298, 14], [0.26, 34, 326, 14], [0.50, 0, 360, 13], [0.72, 0, 360, 9], [0.92, 0, 360, 5]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "combs": [DRAWN,
 		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "wild": 0.14, "steps": 7, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "combs": [DRAWN]},
@@ -233,7 +233,7 @@ static func _clear_of(p: Vector3, lift: float) -> Vector3:
 		var high := (p.y - 1.22) / 0.265
 		var thick := 0.0
 		if high < 1.0 and absf(wide) < 1.0:
-			thick = 0.138 * sqrt(maxf(0.0, 1.0 - wide * wide * 0.7 - maxf(0.0, high) * high))
+			thick = (0.156 if behind > 0.0 else 0.140) * sqrt(maxf(0.0, 1.0 - wide * wide * 0.7 - maxf(0.0, high) * high))
 		if absf(p.x) < 0.065:
 			thick = maxf(thick, 0.072)
 		if p.z * behind < thick + 0.006:

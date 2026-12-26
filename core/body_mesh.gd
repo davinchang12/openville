@@ -802,7 +802,8 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 	var fine := 2 if near else 1
 	var around := 16 * fine
 	if near:
-		rows = Loft.finer(rows)
+		# (The slope into the neck has rows enough.)
+		rows = Loft.finer(rows).filter(func(row: Array) -> bool: return row[0] < 1.475 or int(row[7]) > 0 or row[0] == rows[-1][0])
 		low *= 2
 	var open: bool = how.get("open", false) and near
 	var steps := 2 * fine  # rows of the armhole
@@ -872,7 +873,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 		_loose(out, first, rows.size() * around, float(how["ease"][0]))
 	if open:
 		out.note = 2.0
-		var beneath := Loft.finer(_worn(woman, "tee", false, true))
+		var beneath := _worn(woman, "tee", false, true)
 		var back: Array = range(6, 26)
 		out.tube(beneath, 32, TOP, TRUNK, {"power": SQUARE, "sets": 1, "open": [0, beneath.size(), back]})
 	out.smooth()

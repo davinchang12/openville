@@ -595,7 +595,7 @@ func close_hands(fists := false) -> void:
 	for i in 2:
 		# (A hand that does nothing is a little bent.)
 		var idle: float = Motion.FOLDED.get(_way, [0.2, 0.2])[i] if pose == "stand" and holding == [0.0, 0.0] else 0.2 if so[i] == 0.0 else 0.0
-		var closed := maxf(maxf(so[i], maxf(holding[i], idle)), 0.5 if phoning and i == 1 else 0.35 if carrying else 0.75 if feeling == "angry" else 0.45 if _runs else 0.0)
+		var closed := maxf(maxf(so[i], maxf(holding[i], idle)), 0.5 if phoning and i == 1 else 0.35 if carrying else 0.75 if feeling == "angry" else 0.6 if _runs else 0.0)
 		if closed == _closed[i]:
 			continue
 		_closed[i] = closed
