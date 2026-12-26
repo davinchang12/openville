@@ -16,8 +16,13 @@ const TrafficCar := preload("res://core/traffic_car.gd")
 const Pursuit := preload("res://core/pursuit.gd")
 const Lanes := preload("res://core/lanes.gd")
 const Wanted := preload("res://core/wanted.gd")
+const Places := preload("res://core/places.gd")
 
 const GROWN := ["base.live_oak", "base.broadleaf", "base.slash_pine", "base.bald_cypress", "base.sabal_palm"]
+
+## By which of its words one tells a place (core/places.gd, core/town_places.gd).
+const PLACED := ["shop", "landmark", "town", "pier", "station", "stop", "moored", "round", "yard"]
+const LAID := ["node", "block", "shore", "kerb"]
 
 var t: Node
 var main: Node
@@ -50,7 +55,13 @@ func run(kit: Node) -> void:
 	await _cars_after_you()
 	await _nobody_inside()
 	await _few_shapes()
+	# (What is played, in the city as it is: the small one has other roads.)
+	t.small_bayport(false)
+	main = await t.world()
+	player = main.player
+	gen = main.world_gen
 	_in_no_ones_way()
+	_where_things_are_set()
 
 
 # --- Finding a tree --------------------------------------------------------------------------
@@ -764,6 +775,34 @@ func _in_no_ones_way() -> void:
 			stand += 1
 			_look_for_trunks(one.global_position, 2.5, tiles, one.key, blocked)
 	t.check(blocked.is_empty(), "nor where a car waits for you (%d) %s" % [stand, blocked])
+
+
+## Every place out of town that a mission, a find, a game or somebody's day names.
+func _where_things_are_set() -> void:
+	var places: Array[Dictionary] = []
+	for folder: String in ["missions", "leads", "finds", "pastimes", "businesses", "people", "scenarios"]:
+		_places_in(Content.kinds(folder), folder, places)
+	var tiles := {}
+	var blocked: Array[String] = []
+	var out_there := 0
+	for one in places:
+		var spot := Places.find(main, one["where"])
+		if not Places.known(spot) or gen.city_gap(spot.origin.x, spot.origin.z) < 0.0 or one["where"].has("site") or one["where"].has("afloat"):
+			continue
+		out_there += 1
+		_look_for_trunks(spot.origin, 2.0 if one["where"].get("road", false) else 0.6, tiles, one["what"], blocked)
+	t.check(places.size() > 100 and out_there > 20 and blocked.is_empty(), "nor where a mission, a find or a game is set (%d places named, %d of them out of town) %s" % [places.size(), out_there, blocked])
+
+
+func _places_in(what: Variant, called: String, places: Array[Dictionary]) -> void:
+	if what is Array:
+		for one: Variant in what:
+			_places_in(one, called, places)
+	elif what is Dictionary:
+		if PLACED.any(func(key: String) -> bool: return what.get(key) is String) or LAID.any(func(key: String) -> bool: return what.get(key) is Array and what[key].size() == 2) or what.get("coast") is float:
+			places.append({"what": called, "where": what})
+		for key: Variant in what:
+			_places_in(what[key], called + "/" + str(key), places)
 
 
 func _look_for_trunks(at: Vector3, room: float, tiles: Dictionary, what: String, blocked: Array[String]) -> void:
