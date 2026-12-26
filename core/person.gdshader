@@ -427,8 +427,8 @@ void fragment() {
 #endif
 	if (part == SKIN && front.x > 0.14 && p.y < 0.790 && !near) {
 		// Between the fingers, for when they are too far off to be drawn one by one.
-		float across = (p.z + 0.018) / mix(1.0, 0.86, clamp((0.802 - p.y) / 0.085, 0.0, 1.0)) + 0.016;
-		color *= 1.0 - 0.35 * inside(abs(fract(across / 0.0187 + 0.5) - 0.5) * 0.0187 - 0.0010, pixel) * step(abs(across - 0.0187), 0.022);
+		float finger = (p.z + 0.018) / mix(1.0, 0.86, clamp((0.802 - p.y) / 0.085, 0.0, 1.0)) + 0.016;
+		color *= 1.0 - 0.35 * inside(abs(fract(finger / 0.0187 + 0.5) - 0.5) * 0.0187 - 0.0010, pixel) * step(abs(finger - 0.0187), 0.022);
 	} else if (part == SKIN && p.y > 1.55) {
 		// The hollow of an ear, and the rim round it.
 		vec2 ear = vec2(p.z - 0.012, p.y - 1.636);
@@ -510,10 +510,10 @@ void fragment() {
 					color = mix(color, other_color.rgb, inside(abs(fract(p.y / 0.052) - 0.5) * 0.052 - 0.009, pixel) * step(p.y, 1.44));
 				} else if (style == 7.0) {
 					// Big leaves and flowers, the ground between them in the shirt's own color.
-					vec2 at = vec2(p.x + p.z * 0.7, p.y) * 11.0;
-					vec2 cell = floor(at);
+					vec2 print_at = vec2(p.x + p.z * 0.7, p.y) * 11.0;
+					vec2 cell = floor(print_at);
 					vec2 luck = fract(sin(vec2(dot(cell, vec2(12.99, 78.23)), dot(cell, vec2(39.35, 11.13)))) * 4375.85);
-					vec2 off = at - cell - 0.5 - (luck - 0.5) * 0.35;
+					vec2 off = print_at - cell - 0.5 - (luck - 0.5) * 0.35;
 					float turn = atan(off.y, off.x) + luck.x * 6.28;
 					float petal = length(off) - (0.27 + (luck.y > 0.5 ? 0.035 : 0.07) * cos(turn * (luck.y > 0.5 ? 5.0 : 2.0)));
 					vec3 print = luck.y > 0.5 ? vec3(0.94, 0.88, 0.78) : mix(color * 0.45, vec3(0.05, 0.3, 0.2), 0.5);
@@ -543,8 +543,8 @@ void fragment() {
 							: block(q, vec2(0.0), vec2(0.056, 0.030)) * (1.0 - 2.0 * step(length(q) - 0.018, 0.0));
 					color = mix(color, other_color.rgb, inside(drawn, pixel));
 				} else if (style == 17.0) {
-					vec2 at = vec2(torso < 0.5 ? atan(p.x - sign(p.x) * 0.2, p.z) * 0.055 : atan(p.x, p.z) * 0.15, p.y);
-					vec2 band = abs(fract(at / 0.066) - 0.5) * 0.066;
+					vec2 weave_at = vec2(torso < 0.5 ? atan(p.x - sign(p.x) * 0.2, p.z) * 0.055 : atan(p.x, p.z) * 0.15, p.y);
+					vec2 band = abs(fract(weave_at / 0.066) - 0.5) * 0.066;
 					vec2 broad = vec2(inside(band.x - 0.0125, pixel), inside(band.y - 0.0125, pixel));
 					color = mix(color, other_color.rgb, 0.40 * (broad.x + broad.y));
 					color = mix(color, vec3(0.86, 0.82, 0.74), 0.35 * (inside(abs(band.x - 0.027) - 0.0012, pixel) + inside(abs(band.y - 0.027) - 0.0012, pixel)));
@@ -633,8 +633,8 @@ void fragment() {
 	} else if (part == SHOE) {
 		color = shoe_color.rgb;
 		if (p.z < -0.02 && p.z > -0.125) {
-			float across = abs(front.x - 0.098);
-			color = mix(color, vec3(0.75), 0.8 * inside(abs(fract(-p.z / 0.018) - 0.5) * 0.018 - 0.0028, pixel) * step(across, 0.018) * step(0.05, p.y));
+			float laced = abs(front.x - 0.098);
+			color = mix(color, vec3(0.75), 0.8 * inside(abs(fract(-p.z / 0.018) - 0.5) * 0.018 - 0.0028, pixel) * step(laced, 0.018) * step(0.05, p.y));
 		}
 		rough = 0.6;
 	} else if (part == SOLE) {
@@ -675,13 +675,13 @@ void fragment() {
 	if (city_night > 0.02) {
 		// (Where no lamp is a light, those who walk under one are lit by the map of them, most
 		// from above.)
-		vec3 lit = lamps_about(world);
+		vec3 lamps = lamps_about(world);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-		lit *= lamps_of_yard;
+		lamps *= lamps_of_yard;
 #endif
-		float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
+		float from_above = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y * 0.5 + 0.5;
 		vec3 own = to_light(color);
-		EMISSION = to_screen((own * lit * (0.55 + 0.9 * up) + moonlit(own, lit, up, NORMAL, VIEW)) * city_night);
+		EMISSION = to_screen((own * lamps * (0.55 + 0.9 * from_above) + moonlit(own, lamps, from_above, NORMAL, VIEW)) * city_night);
 	}
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;
