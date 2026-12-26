@@ -3,7 +3,9 @@ extends RefCounted
 ## (core/recipe.gd), and what the graphics card needs to draw what is in the world
 ## (core/shader_warmth.gd).
 
+const CarPaint := preload("res://core/car_paint.gd")
 const Plants := preload("res://core/plants.gd")
+const KeptShapes := preload("res://core/kept_shapes.gd")
 const Recipe := preload("res://core/recipe.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
@@ -11,6 +13,8 @@ const VehicleSecurity := preload("res://core/vehicle_security.gd")
 
 func run(t: Node) -> void:
 	_in_pieces(t)
+	_kept(t)
+	_painted(t)
 	await _its_own_points(t)
 	await _in_the_world(t)
 
@@ -41,6 +45,92 @@ func _in_pieces(t: Node) -> void:
 		for i in whole.out["drawn"].size():
 			same = same and Recipe.points_of(whole.out["drawn"][i]["mesh"]) == Recipe.points_of(pieces.out["drawn"][i]["mesh"])
 		t.check(same and count > 20, "%s made in %d pieces is the one made at once (%.1f ms at once, the longest piece %.1f: %s)" % [id, count, at_once, longest / 1000.0, which])
+
+
+## What was worked out before and is read from a file is what it would have been.
+func _kept(t: Node) -> void:
+	const FILE := "user://shapes_test.bin"
+	var models: Array = ["base.sedan", "base.scooter", "base.bus", "base.trawler"].map(func(id: String) -> Dictionary: return Content.vehicles[id]["model"]) + [Content.items["base.bench"]["model"]]
+	var worked_out: Array = models.map(func(model: Dictionary) -> Recipe:
+		var recipe := Recipe.new(model)
+		recipe.advance()
+		return recipe)
+	var shapes := {}
+	for i in models.size():
+		shapes[KeptShapes.number_of(models[i], 1.0)] = worked_out[i].to_keep()
+	KeptShapes.write(FILE, shapes)
+	KeptShapes.open(FILE)
+	for i in models.size():
+		var kept := KeptShapes.of(models[i], 1.0)
+		var recipe := Recipe.new(models[i], 1.0, kept)
+		var longest := 0
+		var done := false
+		while not done:
+			var clock := Time.get_ticks_usec()
+			done = recipe.advance(1)
+			longest = maxi(longest, Time.get_ticks_usec() - clock)
+		var off := _difference(worked_out[i].out, recipe.out)
+		t.check(not kept.is_empty() and off == "", "a model that was worked out before is the same read from the file (%d bytes, the longest piece %.1f ms) %s" % [kept.size(), longest / 1000.0, off])
+	t.check(KeptShapes.of(Content.vehicles["base.van"]["model"], 1.0).is_empty() and KeptShapes.of(models[0], -1.0).is_empty(), "and nobody is given the shape of another model, or of one with its driver on the other side")
+	KeptShapes.open(KeptShapes.FILE)
+	DirAccess.remove_absolute(FILE)
+
+
+## In what two recipes differ, in words. "": in nothing.
+func _difference(one: Dictionary, other: Dictionary) -> String:
+	for what: String in ["bounds", "panels", "seats"]:
+		if one[what] != other[what]:
+			return what
+	if one["roles"].keys() != other["roles"].keys():
+		return "roles"
+	var meshes: Array = one["roles"].values().map(func(mesh: Mesh) -> Array: return [mesh]) + one["drawn"].map(func(drawn: Dictionary) -> Array: return [drawn["mesh"]]) + one["wheels"].map(func(kind: Dictionary) -> Array: return [kind["mesh"]])
+	var others: Array = other["roles"].values() + other["drawn"].map(func(drawn: Dictionary) -> Mesh: return drawn["mesh"]) + other["wheels"].map(func(kind: Dictionary) -> Mesh: return kind["mesh"])
+	if meshes.size() != others.size():
+		return "how many meshes"
+	for i in one["drawn"].size():
+		for what: String in ["material", "from", "to", "what"]:
+			if one["drawn"][i][what] != other["drawn"][i][what]:
+				return "%s of what is drawn" % what
+		if one["drawn"][i].get("bodywork", PackedInt32Array()) != other["drawn"][i].get("bodywork", PackedInt32Array()):
+			return "bodywork"
+	for i in one["wheels"].size():
+		for what: String in ["material", "centers", "radius", "box", "to"]:
+			if one["wheels"][i][what] != other["wheels"][i][what]:
+				return "%s of the wheels" % what
+	for i in meshes.size():
+		var mine: Array = Recipe.points_of(meshes[i][0])
+		var its: Array = Recipe.points_of(others[i])
+		for what: int in [Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
+			if mine[what] != its[what]:
+				return "array %d of mesh %d" % [what, i]
+		if Recipe.further_of(meshes[i][0]) != Recipe.further_of(others[i]):
+			return "what is drawn further off"
+		for k in mine[Mesh.ARRAY_VERTEX].size():
+			if mine[Mesh.ARRAY_VERTEX][k].distance_to(its[Mesh.ARRAY_VERTEX][k]) > 0.0005 or mine[Mesh.ARRAY_NORMAL][k].angle_to(its[Mesh.ARRAY_NORMAL][k]) > 0.005:
+				return "point %d of mesh %d" % [k, i]
+	return ""
+
+
+## Another paint is on all of the bodywork and on nothing else.
+func _painted(t: Node) -> void:
+	for id: String in ["base.sedan", "base.motorbike", "base.van"]:
+		var model: Dictionary = Content.vehicles[id]["model"]
+		var plain := Content.recipe(model)
+		var yellow := Content.recipe(model, "yellow")
+		var own := Content.color(Content.bodywork(model))
+		var finish := CarPaint.uv("carpaint", "")
+		var painted := 0
+		var wrong := 0
+		for i in plain["drawn"].size():
+			var was: Array = Recipe.points_of(plain["drawn"][i]["mesh"])
+			var now: Array = Recipe.points_of(yellow["drawn"][i]["mesh"])
+			if was[Mesh.ARRAY_COLOR] == null or was[Mesh.ARRAY_COLOR].is_empty():
+				continue
+			for k in was[Mesh.ARRAY_COLOR].size():
+				var bodywork: bool = was[Mesh.ARRAY_COLOR][k].is_equal_approx(own) and is_equal_approx(was[Mesh.ARRAY_TEX_UV][k].x, finish.x)
+				painted += 1 if bodywork else 0
+				wrong += 0 if now[Mesh.ARRAY_COLOR][k].is_equal_approx(Content.color("yellow") if bodywork else was[Mesh.ARRAY_COLOR][k]) else 1
+		t.check(painted > 100 and wrong == 0, "%s in another paint: all of its bodywork and nothing else (%d points, %d wrong)" % [id, painted, wrong])
 
 
 ## A car painted another color, or driven into a wall, leaves the others of its kind alone.
@@ -74,8 +164,8 @@ func _in_the_world(t: Node) -> void:
 	while not (ready._models.is_empty() and ready._plants.is_empty()) and frames < 3000:
 		await t.frames(1)
 		frames += 1
-	var missing: Array = ready._kinds().filter(func(id: String) -> bool: return not Content._recipes.has([Content.vehicles[id]["model"], "", Content._side()]))
-	t.check(missing.is_empty() and ready._kinds().size() > 10, "a while into the game every kind of vehicle here is ready before it comes by (%d kinds, %d frames; not: %s)" % [ready._kinds().size(), frames, missing])
+	var missing: Array = ready.kinds(main.region).filter(func(id: String) -> bool: return not Content._recipes.has([Content.vehicles[id]["model"], "", Content._side()]))
+	t.check(missing.is_empty() and ready.kinds(main.region).size() > 10, "a while into the game every kind of vehicle here is ready before it comes by (%d kinds, %d frames; not: %s)" % [ready.kinds(main.region).size(), frames, missing])
 	var ungrown := Plants.kinds().filter(func(kind: Plants.Grower) -> bool: return not Plants._meshes.has(kind.id))
 	t.check(ungrown.is_empty() and Plants.kinds().size() > 5, "and every kind of tree has grown before you come to where it stands (%d kinds, %d not)" % [Plants.kinds().size(), ungrown.size()])
 

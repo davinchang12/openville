@@ -2,7 +2,8 @@ extends RefCounted
 ## What a model's parts come to: its meshes, wheels, lamps, panels and seats, as Model.setup()
 ## (core/model.gd) takes them, in `out`. A vehicle takes tens of milliseconds, longer than a
 ## picture has: so it is worked out in small pieces, a few at a time where there is time for
-## it (core/made_ready.gd) and the rest at once when somebody needs it. See advance().
+## it (core/made_ready.gd) and the rest at once when somebody needs it. See advance(). In a game
+## that was exported most of it was worked out then (core/kept_shapes.gd), and is only read.
 ##
 ## A model with `carpaint` in it is one skin: every finish in it comes from one material
 ## (core/car_paint.gd), and from afar one simpler mesh stands in for all of it.
@@ -29,6 +30,8 @@ const HEAPS := 7
 const SMALL_PLATE := 0.075
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
 const COVER_OFF := 0.012
+## What a skin is finished with: the color is in its points.
+const SKIN := ["white", "carpaint"]
 
 var out := {"drawn": [], "wheels": [], "roles": {}, "bounds": AABB(), "panels": {}, "seats": []}
 
@@ -46,6 +49,7 @@ var _bare := {}  # part -> its faces before anything is painted on it, where the
 var _further := {}  # part -> what stands in for it from further off
 var _boxes := {}  # part -> the box round it, of those whose faces say it
 var _near := {}  # material -> faces
+var _names := {}  # material -> [color name, kind], of those in use
 var _lamps := []  # the faces of the tail lamps
 var _glass := []
 var _roles := {}  # [role, side] -> faces
@@ -54,13 +58,17 @@ var _far := []
 var _detail := 0.0
 
 
-func _init(model: Dictionary, side := 1.0) -> void:
+## kept: what it came to before (to_keep()), if that is known.
+func _init(model: Dictionary, side := 1.0, kept := PackedByteArray()) -> void:
 	_model = model
 	_side = side
 	_parts = model.get("parts", [])
 	if Content.bodywork(model) != "":
-		_skin = Content.material("white", "carpaint")
+		_skin = _material_of(SKIN)
 	out["seats"] = model.get("seats", [])
+	if not kept.is_empty():
+		_todo.append(_read.bind(kept))
+		return
 	for i in _parts.size():
 		var other: Dictionary = ModelFaces.further(_parts[i]) if _skin else {}
 		_todo.append(_begin.bind(i, false, _sort))
@@ -237,7 +245,12 @@ func _add_lining(index: int) -> void:
 func _measure() -> void:
 	var bounds := _bounds()
 	out["bounds"] = bounds
-	_detail = Content.vehicle_detail() if _skin else clampf(bounds.size.length() * Content.ITEM_VISIBLE_SIZES, 40.0, Content.MODEL_VISIBLE_UP_TO)
+	_detail = _seen_from_close_by(bounds)
+
+
+## Up to how far off it is drawn as it is (m).
+func _seen_from_close_by(bounds: AABB) -> float:
+	return Content.vehicle_detail() if _skin else clampf(bounds.size.length() * Content.ITEM_VISIBLE_SIZES, 40.0, Content.MODEL_VISIBLE_UP_TO)
 
 
 func _draw_near() -> void:
@@ -251,7 +264,7 @@ func _draw_near() -> void:
 		steps.append(_draw.bind(_glass, Materials.car_glass(), false, _detail, "glass"))
 	if not _lamps.is_empty():
 		var lamp: Array = _lamps[0][2]
-		steps.append(_draw.bind(_lamps, Content.material(lamp[0], lamp[1]), false, Content.BRAKES_SEEN_UP_TO, "brakes"))
+		steps.append(_draw.bind(_lamps, _material_of([lamp[0], lamp[1]]), false, Content.BRAKES_SEEN_UP_TO, "brakes"))
 	_next(steps)
 
 
@@ -274,17 +287,22 @@ func _draw_in_pieces(faces: Array, drawn: Dictionary, finished: bool) -> void:
 
 
 ## Which points of a mesh are bodywork in the color the model is drawn in: what another
-## paint changes (Content.build_model()).
+## paint changes (Content.build_model()). [from, until, from, until...]: they are next to each
+## other (in_order()).
 func _bodywork(mesh: ArrayMesh) -> PackedInt32Array:
 	var found := PackedInt32Array()
+	var inside := false
 	var arrays := points_of(mesh)
 	var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var finishes: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var finish := CarPaint.uv("carpaint", "")
 	var was: Color = Content.color(Content.bodywork(_model))
 	for i in tints.size():
-		if finishes[i].x == finish.x and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02:
+		if inside != (finishes[i].x == finish.x and absf(tints[i].r - was.r) + absf(tints[i].g - was.g) + absf(tints[i].b - was.b) < 0.02):
+			inside = not inside
 			found.append(i)
+	if inside:
+		found.append(tints.size())
 	return found
 
 
@@ -319,7 +337,7 @@ func _add_far(index: int) -> void:
 
 
 func _draw_stand_in() -> void:
-	_draw_in_pieces(_far, {"material": _skin, "from": _detail, "to": Content.MODEL_VISIBLE_UP_TO, "what": ""}, true)
+	_draw_in_pieces(in_order(_far), {"material": _skin, "from": _detail, "to": Content.MODEL_VISIBLE_UP_TO, "what": ""}, true)
 
 
 func _finish() -> void:
@@ -342,7 +360,7 @@ func _draw_wheels(kind: Dictionary) -> void:
 	var box := AABB(kind["centers"][0], Vector3.ZERO)
 	for center in kind["centers"]:
 		box = box.expand(center)
-	out["wheels"].append({"mesh": _mesh(ModelFaces.wheel(kind["part"], kind["both"]), true), "material": Content.material("white", "carpaint"), "centers": kind["centers"],
+	out["wheels"].append({"mesh": _mesh(ModelFaces.wheel(kind["part"], kind["both"]), true), "material": _material_of(SKIN), "centers": kind["centers"],
 			"radius": radius, "box": box.grow(radius * 1.5), "to": _detail})
 
 
@@ -392,7 +410,7 @@ static func _wheel_centers(part: Dictionary) -> Array[Vector3]:
 
 
 func _sort_face(face: Array) -> void:
-	var used: Material = _skin if _skin else Content.material(face[2][0], face[2][1])
+	var used: Material = _skin if _skin else _material_of([face[2][0], face[2][1]])
 	if not _near.has(used):
 		_near[used] = []
 	_near[used].append(face)
@@ -420,12 +438,14 @@ static func _mesh(faces: Array, finished: bool, off := 0.0) -> ArrayMesh:
 	return _joined(points, finished, _counts(faces))
 
 
-## First the faces that are always there, then those for close by, then those for further off.
+## First the faces that are always there, then those for close by, then those for further off; of
+## each the bodywork first.
 static func in_order(faces: Array) -> Array:
-	var out: Array[Array] = [[], [], []]
+	var out: Array[Array] = [[], [], [], [], [], []]
 	for face in faces:
-		out[ModelFaces.SEEN_BOTH if face[2].size() < 4 else face[2][3]].append(face)
-	return out[0] + out[1] + out[2]
+		var seen: int = ModelFaces.SEEN_BOTH if face[2].size() < 4 else face[2][3]
+		out[seen * 2 + (0 if face[2][1] == "carpaint" else 1)].append(face)
+	return out[0] + out[1] + out[2] + out[3] + out[4] + out[5]
 
 
 ## How many corners of triangles there are of each (see in_order).
@@ -484,10 +504,8 @@ static func _joined(points: Array, finished: bool, counts: PackedInt32Array) -> 
 	var tool := SurfaceTool.new()
 	tool.create_from_arrays(arrays)
 	tool.index()
-	if not finished:
-		return tool.commit()
 	var made := tool.commit_to_arrays()
-	if counts[ModelFaces.SEEN_CLOSE] + counts[ModelFaces.SEEN_FURTHER] == 0:
+	if not finished or counts[ModelFaces.SEEN_CLOSE] + counts[ModelFaces.SEEN_FURTHER] == 0:
 		return made_of(made)
 	var all: PackedInt32Array = made[Mesh.ARRAY_INDEX]
 	var both := counts[ModelFaces.SEEN_BOTH]
@@ -538,3 +556,75 @@ func _bounds() -> AABB:
 				box = box.merge(AABB(Vector3(-box.end.x, box.position.y, box.position.z), box.size))
 		all = box if i == 0 else all.merge(box)
 	return all
+
+
+# --- Worked out before ------------------------------------------------------------------------
+
+## How finely the points and the normals of a kept shape are written: a power of two, so that
+## most of their bits are nothing, which takes little room.
+const KEPT_POINT := 1.0 / 2048.0
+const KEPT_NORMAL := 1.0 / 256.0
+## In place of a distance that goes by the quality of the picture (_seen_from_close_by()).
+const CLOSE_BY := -1.0
+
+
+## What this came to, once it is done, for another to be made of (see _init()).
+func to_keep() -> PackedByteArray:
+	var drawn: Array = out["drawn"].map(func(one: Dictionary) -> Array:
+		return [_kept(one["mesh"]), _names.get(one["material"], []), _kept_distance(one["from"]), _kept_distance(one["to"]), one["what"], one.get("bodywork", PackedInt32Array())])
+	var wheels: Array = out["wheels"].map(func(kind: Dictionary) -> Array: return [_kept(kind["mesh"]), kind["centers"], kind["radius"], kind["box"]])
+	return var_to_bytes([out["bounds"], out["panels"], drawn, wheels, out["roles"].keys(), out["roles"].values().map(_kept)])
+
+
+static func _kept(mesh: Mesh) -> Array:
+	var arrays: Array = points_of(mesh).duplicate(true)
+	for one: Array in [[Mesh.ARRAY_VERTEX, KEPT_POINT], [Mesh.ARRAY_NORMAL, KEPT_NORMAL]]:
+		var points: PackedVector3Array = arrays[one[0]]
+		for i in points.size():
+			points[i] = points[i].snappedf(one[1])
+		arrays[one[0]] = points
+	return [arrays, further_of(mesh)]
+
+
+func _kept_distance(metres: float) -> float:
+	return CLOSE_BY if metres == _detail else metres
+
+
+func _read(kept: PackedByteArray) -> void:
+	var its: Array = bytes_to_var(kept)
+	out["bounds"] = its[0]
+	out["panels"] = its[1]
+	_detail = _seen_from_close_by(its[0])
+	var steps: Array[Callable] = []
+	for one: Array in its[2]:
+		steps.append(_read_drawn.bind(one))
+	for kind: Array in its[3]:
+		steps.append(_read_wheels.bind(kind))
+	for i in its[4].size():
+		steps.append(func() -> void: out["roles"][its[4][i]] = _remade(its[5][i]))
+	_next(steps)
+
+
+func _read_drawn(one: Array) -> void:
+	var drawn := {"mesh": _remade(one[0]), "material": Materials.car_glass() if one[1].is_empty() else _material_of(one[1]), "from": _read_distance(one[2]), "to": _read_distance(one[3]), "what": one[4]}
+	if not one[5].is_empty():
+		drawn["bodywork"] = one[5]
+	out["drawn"].append(drawn)
+
+
+func _read_wheels(kind: Array) -> void:
+	out["wheels"].append({"mesh": _remade(kind[0]), "material": _material_of(SKIN), "centers": kind[1], "radius": kind[2], "box": kind[3], "to": _detail})
+
+
+func _read_distance(metres: float) -> float:
+	return _detail if metres == CLOSE_BY else metres
+
+
+static func _remade(kept: Array) -> ArrayMesh:
+	return made_of(kept[0], kept[1])
+
+
+func _material_of(names: Array) -> Material:
+	var its: Material = Content.material(names[0], names[1])
+	_names[its] = names
+	return its
