@@ -6,6 +6,7 @@ extends RefCounted
 
 const Humanoid := preload("res://core/humanoid.gd")
 const Motion := preload("res://core/body_motion.gd")
+const Screen := preload("res://core/screen.gd")
 const PersonScript := preload("res://core/person.gd")
 
 const STEP := 1.0 / 60.0
@@ -28,6 +29,9 @@ func run(look: Node) -> void:
 	var up_close: Node = look._main.systems.get("up_close")
 	if up_close:
 		up_close.set_process(false)
+	# (On a sparing device a body moves once a picture, however often it is asked.)
+	var spares: bool = Screen.sparing
+	Screen.sparing = false
 	var floors: Array[Node3D] = []
 	for row in 2:
 		var slab := MeshInstance3D.new()
@@ -44,6 +48,7 @@ func run(look: Node) -> void:
 		await _strip("turn_" + view, VIEWS[view], _turn)
 		await _strip("start_" + view, VIEWS[view], _start)
 		await _strip("stop_" + view, VIEWS[view], _stop)
+	Screen.sparing = spares
 	for slab in floors:
 		slab.queue_free()
 	if up_close:

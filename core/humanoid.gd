@@ -117,9 +117,12 @@ const PICK_UP := 16.0
 const RUN_IN := ["shorts", "leggings", "slim"]
 const SETTLES := 26.0
 ## Coming round (rad/s): at the most, and the last little of it. On the spot the feet step
-## meanwhile as if going this fast (m/s).
-const ROUND := Vector2(6.5, 1.2)
+## meanwhile as if going this fast (m/s), in quick short steps (so many times as often).
+const ROUND := Vector2(4.6, 1.2)
 const ON_THE_SPOT := 0.5
+const QUICK_STEPS := 2.2
+## Coming round more than this they step (radians), first with the foot on that side.
+const NEEDS_STEPS := 0.3
 ## Not moved for so many pictures (at the wheel, asleep), it does not know which way that was.
 const UP_TO_DATE := 12
 ## Further from the eye than the first of these a body moves every second frame, than the
@@ -972,7 +975,10 @@ func animate(speed: float, delta: float) -> void:
 	var keeps_on := speed == _asked
 	_asked = speed
 	# (Coming round where they stand, they step.)
-	var goes := ON_THE_SPOT if speed == 0.0 and absf(_behind) > 0.3 else speed
+	var steps := speed == 0.0 and absf(_behind) > NEEDS_STEPS
+	var goes := ON_THE_SPOT if steps else speed
+	if steps and _pace == 0.0:
+		_phase = 0.6 if _behind < 0.0 else 0.1
 	_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
 	if (_pace > RUNS) != _runs:
 		_runs = not _runs
@@ -1032,7 +1038,7 @@ func animate(speed: float, delta: float) -> void:
 				one = Motion.gait(i - 1, crouched, _manner)
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
-			_phase = fposmod(_phase + way * _pace * delta / (cycle * _size), 1.0)
+			_phase = fposmod(_phase + way * _pace * delta * (QUICK_STEPS if steps else 1.0) / (cycle * _size), 1.0)
 			step = int(_phase * Motion.KEPT)
 			if i > 0:
 				at = step
