@@ -201,8 +201,9 @@ func _on_the_pavement() -> void:
 			HandProps.give(body, "bag")
 		made.append(body)
 	await _look._wait(30)
-	if made[0].has_method("be_close"):
-		Humanoid.look_round(_look._camera, true)
+	for body in made:  # (those a player would have near them)
+		if body.has_method("be_close") and body.position.z < at.z - 2.5:
+			body.be_close(true)
 	await _look._shot("folk_pavement", at + Vector3(-2.6, 1.75, -11.5), at + Vector3(0.2, 1.0, 0), 55)
 	await _look._shot("folk_pavement_afar", at + Vector3(-4.5, 2.6, -24.0), at + Vector3(0.2, 1.0, 0), 45)
 	_main.day_night.set_time(20.5)
