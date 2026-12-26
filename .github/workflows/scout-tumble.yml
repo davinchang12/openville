@@ -1,0 +1,76 @@
+name: Scout tumble
+on:
+  push:
+    branches: [scout/tumble]
+permissions:
+  contents: read
+concurrency:
+  group: scout-tumble
+  cancel-in-progress: true
+jobs:
+  parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip
+          mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+      - name: It can be read at all
+        run: GODOT=./godot sh tools/check_scripts.sh
+      - name: Falls
+        run: |
+          timeout 900 ./godot --headless --path . res://tests/parts.tscn -- --part=falls,people,life > out.txt 2>&1 || true
+          grep -vE "^\s*$" out.txt | tail -n 120
+          grep -q "ALL PARTS PASSED" out.txt
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [now, before]
+    env:
+      GODOT_VERSION: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The code from before
+        if: matrix.code == 'before'
+        run: |
+          git rm -rq --cached core && rm -rf core
+          git checkout origin/main -- core
+      - name: Software renderers and a screen that is not there
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: It can be read at all
+        run: GODOT=./godot sh tools/check_scripts.sh || test ${{ matrix.code }} = before
+      - name: Draw
+        run: |
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          mkdir look
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
+            ./godot --path . --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 \
+            res://tests/look.tscn -- --quality=low --stage=falls --out="$PWD/look" > look/drawn.log 2>&1 || echo "stopped with $?"
+          tail -n 40 look/drawn.log
+          ! grep -m 5 "SCRIPT ERROR\|SHADER ERROR" look/drawn.log
+          grep "^DONE" look/drawn.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: falls-${{ matrix.code }}
+          path: look
