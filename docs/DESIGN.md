@@ -101,6 +101,7 @@ core/
   day_night.gd     sun, sky, light colors, window and street light glow
   weather.gd       what the sky does: a kind of content/weather.json for each three hours, drawn from the region's climate and its seed; how it comes, soaks the ground and goes; the forecast
   wind.gd          the one wind everything asks; wind.gdshaderinc has the same for palms, cloth and leaves, wind_cloth.gd makes flags and windsocks
+  night_lights.gd  what lamps do beyond themselves: a haze round them, their image in a wet street, cones in damp air, headlights and spray of whoever drives, water off the awnings; two draws, no light to the engine, each quad worked out in night_lights.gdshader
   in_the_air.gd    rain, its splashes, steam and leaves on the wind, one mesh in one draw, and how it sounds; wet.gdshaderinc is where the ground is wet
   humanoid.gd      a person's body: how they look (core/wardrobe.gd, from their colours and a number of their own), poses, walking, swimming, carrying, and the stages of a climb, a vault, a roll; what the face shows (`show_mood`, `speak`, `watch`: the head and eyes go to whoever they talk to) and how far the hands are closed (`grip`)
   wardrobe.gd      who somebody is to look at when no file says: build, age, hair, and what they wear by where they are met, the hour and the rain

@@ -42,7 +42,7 @@ func _down_a_street() -> void:
 		await _shot(one[0], at.call(1.0, 1.2, 1.7), at.call(30.0, 0.4, 1.6), 65, one[0] in ["street_dry", "street_wet", "street_rain"])
 	_main.day_night.set_time(21.5)
 	_look._sky_now("clear", 0.8)
-	await _shot("pavement", at.call(16.0, 9.2, 1.6), at.call(40.0, 8.0, 1.8), 65)
+	await _shot("pavement", at.call(16.0, 7.3, 1.6), at.call(40.0, 6.4, 1.8), 65)
 	for car in _cars:
 		car.queue_free()
 	_cars.clear()
@@ -133,13 +133,14 @@ func _out_of_town() -> void:
 	var right := way.normalized().cross(Vector3.UP)
 	var car: Node3D = _main.spawn_vehicle("base.sedan", points[k] + right * 1.8 + Vector3.UP * 0.1, atan2(-way.x, -way.z), "taken:rain_out", "silver")
 	car.set_physics_process(false)
+	car.global_basis = Basis.looking_at(way.normalized())
 	car.lights.beam = true
-	car.lights.set_process(true)
 	if "lit" in car.lights:
 		car.lights.lit = true
 	for one: Array in [["country_night", "clear", 0.0], ["country_rain", "rain", 1.0]]:
 		_main.day_night.set_time(21.5)
 		_look._sky_now(one[1], one[2])
+		car.lights._update_beam()
 		var from := car.global_position - way.normalized() * 6.5 + Vector3.UP * 2.3
 		await _shot(one[0], from, from + way.normalized() * 20.0 - Vector3.UP * 2.0, 65)
 	car.queue_free()

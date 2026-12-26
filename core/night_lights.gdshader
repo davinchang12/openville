@@ -30,6 +30,7 @@ const int IMAGE = 1;
 const int KERB = 2;  // what of an image lies on the pavement before the light
 const int SHAFT = 3;
 const int POOL = 4;
+const int DRIP = 6;  // the rain that runs off an awning
 const int SPRAY = 5;  // what the wheels throw up off a wet road, behind each side (UV2.y: which)
 const float DARK = 0.02;
 const float PAVED = 0.15;  // how much higher that is (core/city_plan.gd, CURB_HEIGHT)
@@ -53,7 +54,9 @@ void vertex() {
 	float drop = lamps.y;
 	mat3 axes = mat3(MODEL_MATRIX);
 	float fast = max(length(axes[1]) - 1.0, 0.0) * 100.0;  // (m/s: PACKED_SPEED)
+	float rise = (length(axes[2]) - 1.0) * 100.0;  // (how much higher the ground is AHEAD of it than it stands: PACKED_RISE)
 	axes[1] = normalize(axes[1]);
+	axes[2] = normalize(axes[2]);
 	vec3 where = MODEL_MATRIX[3].xyz + axes[1] * lamps.y + axes[2] * lamps.z;
 	vec3 faces = axes[2] * (rear ? 1.0 : -1.0);
 	float hidden = 0.0;
@@ -97,6 +100,7 @@ void vertex() {
 	lies = vec4(way, away, apart);
 	vec3 corner = where;
 	float there = 0.0;  // (0: a quad with no size)
+	float nearer = 0.0;  // how much nearer than it is it counts as (m)
 	if (part == HALO) {
 		soft = (0.3 + 1.0 * damp) * (moves ? 0.35 : 1.0) + away * 0.008;
 		vec3 across = vec3(side.x, 0.0, side.y);
@@ -125,6 +129,17 @@ void vertex() {
 		at = vec3(on.x, where.y - drop + (part == KERB ? PAVED : 0.0) + 0.012 + here * 0.0012, on.y);
 		corner = mix(where, at, there);
 		light *= seen;
+#ifndef CARS
+	} else if (part == DRIP) {
+		// Off the lip of its awning or slab, to the pavement: hard while it rains, and a while longer.
+		float much = max(air_now.x, smoothstep(0.55, 1.0, city_wet) * 0.3) * (1.0 - smoothstep(18.0, 30.0, away));
+		float lip = whose > 1.3 ? 2.42 : 2.97;
+		there = step(1.1, whose) * step(whose, 1.5) * step(0.02, much);
+		float half_wide = MODEL_MATRIX[0].x * 1.32;
+		at = vec3(UV.x * half_wide, (1.0 - UV.y) * 0.5 * (lip - PAVED), much);
+		corner = mix(where, vec3(where.x, where.y - drop + lip - at.y, where.z) + faces * 1.42 + vec3(-faces.z, 0.0, faces.x) * at.x, there);
+		light = (sky_low * 0.8 + vec3(0.004) + COLOR.rgb * city_night * 0.35) * there;
+#endif
 	} else if (part == SHAFT) {
 		// Seen from the side in rain or fog: the way the light goes.
 		vec3 down = all_round ? vec3(0.0, -1.0, 0.0) : faces;
@@ -139,7 +154,7 @@ void vertex() {
 		there *= all_round ? 1.0 : 0.0;  // (a sign has none)
 #endif
 		corner += (down * from * long + across * UV.x * (apart + 0.15 + from * long * 0.45)) * there;
-		light *= damp * seen * smoothstep(0.15, 0.7, aslant) * (all_round ? 0.14 : 0.06);
+		light *= damp * seen * smoothstep(0.15, 0.7, aslant) * (all_round ? 0.1 : 0.06);
 #ifdef CARS
 		light *= rear ? 0.0 : 1.0;
 	} else if (part == SPRAY) {
@@ -158,21 +173,28 @@ void vertex() {
 		light = (sky_low * 0.45 + TAIL * max(city_night, damp * 0.7) * 0.12 * (1.0 - here)) * much;
 	} else {
 		// On the road before it, wider and weaker the further from the lamps; red behind it.
-		// (Yours are a light of their own: less than nothing says so.)
-		float long = rear ? 5.0 : 19.0;
+		// (Less than nothing are your own: those reach further, and follow the ground.)
+		bool yours = !rear && lamps.w < 0.0;
+		float long = rear ? 5.0 : (yours ? 32.0 : 19.0);
 		float here = (UV.y * 0.5 + 0.5) * long;
 		float wide = lamps.x + 0.5 + here * 0.2;
 		at = vec3(UV.x * wide, here, 0.0);
-		there = step(0.02, seen) * step(0.0, lamps.w);
-		corner += (axes[1] * (0.03 + here * 0.003 - lamps.y) + faces * here + axes[0] * at.x) * there;
+		there = step(0.02, seen);
+		nearer = min(here * 0.06, 1.0);
+		corner += (axes[1] * (0.03 + here * (0.003 + (rear ? 0.0 : rise / 20.0)) - lamps.y) + faces * here + axes[0] * at.x) * there;
 		shape = vec4(lamps.x, long, wide, 0.0);
-		light *= seen * (rear ? 0.03 : 0.075) * (1.0 - 0.45 * city_wet);
+		light *= seen * (rear ? 0.03 : (yours ? 0.1 : 0.075)) * (1.0 - 0.45 * city_wet);
 #endif
 	}
 	// (By day in the rain a car is there for its spray alone.)
 	corner = max(light.r, max(light.g, light.b)) < 0.0005 ? where : corner;
 	COLOR = vec4(1.0);
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(corner, 1.0);
+	if (nearer > 0.0) {
+		// (Where it is on the screen, but over what little of the road stands up out of its plane.)
+		vec4 lifted = PROJECTION_MATRIX * VIEW_MATRIX * vec4(corner + normalize(eye - corner) * min(nearer, distance(eye, corner) * 0.5), 1.0);
+		POSITION.z = lifted.z / lifted.w * POSITION.w;
+	}
 }
 
 /** A bump one wide and one high. */
@@ -194,6 +216,8 @@ void fragment() {
 		float wide = texture(grain, at.xz * STANDS_BY).g - 0.5;
 		// Where the ray from here comes by the light: how far beside it, and how high.
 		float beside = dot(from, vec2(-lies.y, lies.x)) * lies.z / here;
+		// (A shop window is panes and what stands behind them, not one bright board.)
+		float panes = shape.x > 0.7 ? 0.35 + 0.9 * smoothstep(0.1, 0.55, abs(fract(beside / 1.3 + shape.z) - 0.5) * 2.0) : 1.0;
 		float up = shape.w * (lies.z - here) / here - shape.z;
 		float near = 1.0 - smoothstep(12.0, 45.0, here);
 		// In water it has its own shape, and trembles where drops fall.
@@ -205,10 +229,19 @@ void fragment() {
 		float drawn_out = bump(past.x / (0.13 + 0.012 * lies.z)) * bump(past.y / soft);
 		drawn_out *= mix(1.0, clamp(0.45 + fine * 3.4, 0.0, 1.9), near) * wet_at(clamp(wide * 1.1 + 0.5, 0.0, 1.0));
 		float flat_on = 1.0 - shape.w / length(vec2(shape.w, here));
-		given *= mix(drawn_out * 0.5, clear_cut * 0.8 + drawn_out * 0.12, water) * (0.05 + 0.95 * flat_on * flat_on * flat_on);
+		given *= panes * mix(drawn_out * 0.5, clear_cut * 0.8 + drawn_out * 0.12, water) * (0.05 + 0.95 * flat_on * flat_on * flat_on);
 	} else if (part == SHAFT) {
 		float round_it = 1.0 - at.x * at.x;
 		given *= round_it * round_it * (1.0 - at.y) * (1.0 - at.y);
+	} else if (part == DRIP) {
+		// Every hand's breadth a drop lets go when it is ready, and falls faster and faster.
+		float along = at.x / 0.085;
+		float thread = floor(along);
+		vec2 luck = fract(sin(vec2(thread * 12.9898, thread * 78.233)) * 43758.5453);
+		float since = fract(TIME * (0.7 + 0.5 * luck.x) + luck.y * 7.0);
+		float fell = at.y - since * since * 3.4;
+		float streak = smoothstep(0.03 + since * 0.22, 0.0, abs(fell)) * smoothstep(0.5, 0.1, abs(fract(along) - 0.5));
+		given *= streak * step(luck.x, at.z * 0.9) * 0.8;
 	} else if (part == SPRAY) {
 		float puffs = texture(grain, vec2(at.x * 0.35 - TIME * (0.9 + at.z), at.y * 0.12 + lies.z * 0.01)).g;
 		float edge = 1.0 - at.y * at.y;

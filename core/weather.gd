@@ -46,12 +46,12 @@ const MIST_HIGH := 2.0
 const LOOK_AROUND := 0.5
 ## What a city throws up at the sky by night, on a clear one and how many times as much under cloud,
 ## how far off it is all round you no more, and how far from it a third of it is left (m).
-const TOWN_LIGHT := Vector3(0.085, 0.05, 0.032)
-const TOWN_ON_CLOUD := 1.6
-const TOWN_ROUND := 1200.0
-const TOWN_SEEN := 2600.0
+const TOWN_LIGHT := Vector3(0.05, 0.031, 0.031)
+const TOWN_ON_CLOUD := 0.65
+const TOWN_ROUND := 500.0
+const TOWN_SEEN := 1100.0
 ## In a city as much of the light that is everywhere at night is gone: it has lamps.
-const TOWN_DARKER := 0.3
+const TOWN_DARKER := 0.15
 ## A great storm (`great` in the climate) floods the low streets in its first hours, and the
 ## water runs off in so many after it. What it broke off the trees lies there until the next day.
 const FLOODS_IN := 5.0
@@ -431,7 +431,7 @@ func _light_of_the_town(delta: float, sky: Node3D, env: Environment) -> void:
 	sky.town_round = _town.z
 	env.ambient_light_energy *= 1.0 - TOWN_DARKER * strong * _town.z
 	var haze := env.fog_light_color.srgb_to_linear()
-	thrown *= 0.6 * _town.z
+	thrown *= 0.3 * _town.z
 	env.fog_light_color = Color(haze.r + thrown.x, haze.g + thrown.y, haze.b + thrown.z).linear_to_srgb()
 
 
@@ -492,7 +492,8 @@ func _apply(delta: float) -> void:
 	var mist := _mist(delta) * MIST_THICK
 	var fog := maxf(_fog, mist)
 	sky.haze = maxf(maxf(fog, _rain * 0.6), _heat * 0.3)
-	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * 0.7)
+	# (By night there is little to take away: more, and a road in the rain is a black hole.)
+	env.ambient_light_color = env.ambient_light_color.lerp(grey * 1.1, dull * lerpf(0.7, 0.3, Materials.night))
 	env.fog_light_color = env.fog_light_color.lerp(sky.horizon, maxf(dull, fog))
 	_light_of_the_town(delta, sky, env)
 	env.background_color = sky.horizon

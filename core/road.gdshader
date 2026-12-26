@@ -311,7 +311,7 @@ void fragment() {
 	}
 	ROUGHNESS = mix(mix(0.92, 0.42, wet), 0.04, puddle);
 	SPECULAR = mix(mix(0.35, 0.6, wet), 1.0, puddle);
-	color *= 1.0 - max(wet * 0.35, puddle * 0.35) - puddle * 0.2;
+	color *= 1.0 - max(wet, puddle) * 0.45 - puddle * 0.15;
 	vec3 shine = vec3(0.0);
 	vec3 toward = normalize(world - CAMERA_POSITION_WORLD);
 	vec2 rings = vec2(0.0);
@@ -329,7 +329,7 @@ void fragment() {
 	float drawn_lamps = 1.0;
 	if (city_wet > 0.05) {
 		float edge = pow(1.0 - clamp(-toward.y, 0.0, 1.0), 5.0);
-		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3) * max(0.03 + 0.8 * edge + flood * (0.12 + (lap.x + lap.y) * 0.8), 0.0) * mix(wet * 0.6, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
+		shine = mirrored(reflect(toward, normalize(vec3(rings.x * 0.35 + lap.x, 1.0, rings.y * 0.35 + lap.y))), 0.3) * max(0.03 + 0.8 * edge + flood * (0.12 + (lap.x + lap.y) * 0.8), 0.0) * mix(wet * 0.45, mix(0.9, 0.5, clamp(blur * 6.0, 0.0, 1.0)), puddle);
 	}
 #endif
 	if (air_now.y > 0.02) {

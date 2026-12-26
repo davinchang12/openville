@@ -146,10 +146,12 @@ func _whose_lamps() -> void:
 	await _t.frames(4)
 	_lights.settle()
 	_t.check(not car.lights.is_lit() and not _lights._cars.has(car), "a car nobody sits in does not light the road")
+	_t.check(car._model.dark, "and its lamps are off")
 	_main.player.enter_vehicle(car)
 	await _t.frames(6)
 	_lights.settle()
 	_t.check(car.lights.is_lit() and _lights._cars.has(car), "with you at its wheel it does")
+	_t.check(not car._model.dark, "and they are on")
 	var ahead: Color = car.lights.ahead()
 	var behind: Color = car.lights.behind()
 	_t.check(ahead.b < -1.0 and behind.b > 1.0 and ahead.r > 0.3 and ahead.g > 0.3 and ahead.g < 1.2, "its light comes from its own lamps, ahead and behind (%s, %s)" % [ahead, behind])
@@ -157,11 +159,27 @@ func _whose_lamps() -> void:
 	var brakes: Color = car.lights.behind()
 	car.lights.braking = false
 	_t.check(brakes.a > behind.a * 2.0, "and more of it from behind when it brakes (%.1f times)" % (brakes.a / behind.a))
+	# A hill before it: what your lamps lay on the road goes up with that.
+	var flat: float = _lights._rise_before(car.lights.global_transform, car)
+	var hill := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(6, 1, 6)
+	hill.add_child(shape)
+	_main.add_child(hill)
+	hill.global_position = car.global_position - car.global_basis.z * 20.0 + Vector3.UP * (flat + 1.5)
+	await _t.get_tree().physics_frame
+	await _t.get_tree().physics_frame
+	var risen: float = _lights._rise_before(car.lights.global_transform, car)
+	_t.check(ahead.a < 0.0 and risen > flat + 1.2, "what your own headlamps lay on the road goes up a hill with it (%.1f m, not %.1f)" % [risen, flat])
+	hill.free()
 	car.lights.out = [["head_lamp", -1]]
 	_t.check(absf(car.lights.ahead().a) < absf(ahead.a) * 0.6, "with one headlamp broken it throws half")
 	car.lights.out = []
 	_main.player.exit_vehicle()
+	await _t.get_tree().physics_frame
 	await _t.frames(4)
+	_t.check(car._model.dark and not car.lights.is_lit(), "you get out, and they go off")
 	car.free()
 
 

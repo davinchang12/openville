@@ -188,10 +188,12 @@ static func light_the_street(lot: Dictionary, style: Dictionary, walk := 3.0) ->
 				return
 			var one: Color = SHOPLIGHT[int(lot["own"]) % SHOPLIGHT.size()]
 			Materials.add_glow(at * Vector3(0, 0, -1.6), one, 4.0 + wide * 0.45)
-			shines.call(Vector3(0, 1.45, -0.1), Color(one, 0.4), Vector2(wide * 0.36, 0.95), 1.0)
+			# (Only a slab over the front has a line of neon along it, and the letters over that.)
+			var canopy: String = Shophouse.look_at_place(style, at.origin)["canopy"]
+			shines.call(Vector3(0, 1.45, -0.1), Color(one, 0.4), Vector2(wide * 0.36, 0.95), Materials.SHOP.get(canopy, 1.0))
 			var neon := Shophouse.neon_of(style, at.origin)
-			if neon.a > 0.0:
-				shines.call(Vector3(0, 3.3, -1.1), Color(neon, 1.1), Vector2(wide * 0.38, 0.25))
+			if neon.a > 0.0 and canopy == "slab":
+				shines.call(Vector3(0, 3.2, -1.3), Color(neon, 1.1), Vector2(wide * 0.38, 0.25))
 				if int(lot["own"]) % 5 < 3:
 					Materials.add_glow(at * Vector3(0, 0, -6.0), Color(neon, 0.8), 7.5)
 		"hotel", "club":

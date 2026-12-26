@@ -78,7 +78,8 @@ void vertex() {
 		float away = distance(at, eye);
 		if (own < much.x * much.y && away > dry) {
 			corner = vec3(UV.x, 0.0, UV.y * 2.0 - 1.0) * (0.03 + 0.1 * since);
-			thin = (1.0 - since) * smoothstep(10.0, 6.0, away);
+			// (On a dark street a ring as bright as by day would be all one sees.)
+			thin = (1.0 - since) * smoothstep(10.0, 6.0, away) * mix(1.0, 0.5, city_night);
 			lamps_reach = 1.0;
 		}
 	} else if (kind < 2.5) {

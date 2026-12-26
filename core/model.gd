@@ -25,7 +25,13 @@ var plate := "":
 	set(value):
 		plate = value
 		if _skin:
-			_skin.multimesh.set_instance_custom_data(0, Plates.packed(plate))
+			_skin.multimesh.set_instance_custom_data(0, Plates.packed(plate, dark))
+## Nobody drives it: its lamps are off, whatever the hour.
+var dark := false:
+	set(value):
+		if dark != value:
+			dark = value
+			plate = plate
 var _skin: MultiMeshInstance3D
 var _roles: Dictionary = {}
 var _people: Dictionary = {}  # seat -> who is drawn there

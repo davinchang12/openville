@@ -178,5 +178,9 @@ void fragment() {
 		float height = smoothstep(8.5, 3.0, world.y) * (flat_face ? 1.0 : 0.6);
 		shine += color * lamps_at(world) * height * city_night * drawn_lamps * 1.7;
 	}
+#ifdef LEAVES
+	// (Over the lamps a crown has only the sky's light, and is not black for that.)
+	shine += color * vec3(0.05, 0.055, 0.075) * city_night;
+#endif
 	EMISSION = to_screen(shine);
 }

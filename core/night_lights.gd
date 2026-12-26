@@ -26,7 +26,13 @@ const FROM := 0.04
 ## second is so much of its height).
 const SPRAYS_FROM := 0.35
 const PACKED_SPEED := 0.01
-enum { HALO, IMAGE, KERB, SHAFT, POOL, SPRAY }
+## How far before your own car the ground is felt for, so that what its lamps lay on it goes up a
+## hill with it (m), and how a metre up or down there is packed (so much of the instance's depth).
+const FEELS := 20.0
+const PACKED_RISE := 0.01
+## And from so wet a street on the awnings drip.
+const DRIPS_FROM := 0.5
+enum { HALO, IMAGE, KERB, SHAFT, POOL, SPRAY, DRIP }
 
 var _standing: MultiMeshInstance3D
 var _moving: MultiMeshInstance3D
@@ -48,7 +54,7 @@ var beam_to := PackedVector3Array([Vector3.FORWARD, Vector3.FORWARD, Vector3.FOR
 func _init() -> void:
 	name = "NightLights"
 	top_level = true
-	_standing = _drawn([[HALO, 0], [IMAGE, 0], [KERB, 0], [SHAFT, 0]], false)
+	_standing = _drawn([[HALO, 0], [IMAGE, 0], [KERB, 0], [SHAFT, 0], [DRIP, 0]], false)
 	_moving = _drawn([[HALO, 0], [IMAGE, 0], [SHAFT, 0], [POOL, 0], [HALO, 1], [IMAGE, 1], [POOL, 1], [SPRAY, 1], [SPRAY, 0]], true)
 	_moving.multimesh.instance_count = CARS
 	_moving.multimesh.visible_instance_count = 0
@@ -99,11 +105,14 @@ func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var by_night := camera != null and Materials.night > FROM
 	var lit := camera != null and (maxf(Materials.night, Materials.gloom * 0.7) > FROM or Materials.wet > SPRAYS_FROM)
-	if by_night:
+	# (By day in the rain what stands there is asked for only because its awnings drip.)
+	var stands := by_night or (camera != null and Materials.wet > DRIPS_FROM)
+	if stands:
 		_lay(camera.global_position)
+	if by_night:
 		_ask(camera, ASKS)
 		_come(delta / COMES_IN)
-	if _standing.visible != (by_night and _standing.multimesh.instance_count > 0):
+	if _standing.visible != (stands and _standing.multimesh.instance_count > 0):
 		_standing.visible = not _standing.visible
 	if lit:
 		_look_in -= delta
@@ -256,6 +265,8 @@ func _follow() -> void:
 			var from := at * Vector3(0.0, ahead.g, ahead.b)
 			beam_at[shown] = Vector4(from.x, from.y, from.z, absf(ahead.a) * bright)
 			beam_to[shown] = -at.basis.z
+		if ahead.a < 0.0:
+			at.basis.z *= 1.0 + _rise_before(at, one) * PACKED_RISE
 		at.basis.y *= 1.0 + clampf(float(one.speed), 0.0, 60.0) * PACKED_SPEED
 		many.set_instance_transform(shown, at)
 		many.set_instance_custom_data(shown, ahead)
@@ -265,3 +276,14 @@ func _follow() -> void:
 		beam_at[i] = Vector4.ZERO
 	if many.visible_instance_count != shown:
 		many.visible_instance_count = shown
+
+
+## How much higher the ground is FEELS before a car than the plane it stands on (m).
+func _rise_before(at: Transform3D, car: Node3D) -> float:
+	var up := at.basis.y.normalized()
+	var there := at.origin - at.basis.z.normalized() * FEELS
+	var ray := PhysicsRayQueryParameters3D.create(there + up * 6.0, there - up * 8.0, 1)
+	if car is CollisionObject3D:
+		ray.exclude = [(car as CollisionObject3D).get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return 0.0 if hit.is_empty() else ((hit["position"] as Vector3) - there).dot(up)

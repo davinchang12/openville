@@ -90,7 +90,9 @@ var _glows: Array[Array] = []  # [where, what color, how far] of what else light
 ## Every lamp, sign and lit shop window of a street, for core/night_lights.gd: [where its middle is,
 ## its color and how strong it is, how wide and high (half, m), the way it faces (ZERO: all round), how
 ## high it is over the road, how much pavement there is before it (m), whose it is: a shop's (1), which
-## has its shutters down in a great storm, or a traffic light's, along z or x (ALONG_Z, ALONG_X)].
+## has its shutters down in a great storm, and off whose awning or slab (SHOP) the rain runs, or a
+## traffic light's, along z or x (ALONG_Z, ALONG_X)].
+const SHOP := {"slab": 1.25, "awning": 1.4}
 const ALONG_Z := 10.0
 const ALONG_X := 11.0
 var shines: Array[Array] = []

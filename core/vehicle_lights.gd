@@ -28,7 +28,12 @@ var beam := false
 
 ## Somebody is at the wheel: after dark, and where one sees badly, its lamps light the road
 ## (core/night_lights.gd draws what they throw).
-var lit := false
+var lit := false:
+	set(value):
+		lit = value
+		if _model:
+			_model.dark = not value
+var _model: Node3D
 ## How strong a tail lamp is when they brake, against when they do not.
 const BRAKING := 3.2
 
@@ -51,6 +56,8 @@ var _of_each := {"head_lamp": 0, "tail_lamp": 0}  # how many there are
 
 func setup(model: Node3D) -> void:
 	name = "Lights"
+	_model = model
+	_model.dark = not lit
 	var bounds: AABB = model.get_meta("aabb")
 	if model.brake_lamps:
 		var own: StandardMaterial3D = model.brake_lamps.material_override.duplicate()
@@ -86,7 +93,8 @@ func is_lit() -> bool:
 
 
 ## Its headlamps as core/night_lights.gdshader has them: how far apart (half), how high, how far
-## along, how strong. (Less than nothing: they are the spotlight, and light the road themselves.)
+## along, how strong. (Less than nothing: they are your own. The spotlight shows what stands before
+## you, but falls on the road too flat to light it.)
 func ahead() -> Color:
 	return _pack("head_lamp", -1.0 if _spot and _spot.visible else 1.0)
 
@@ -150,7 +158,7 @@ func _process(delta: float) -> void:
 			lamp.visible = right and not _is_out(lamp)
 		for lamp in _reverse:
 			lamp.visible = reversing and not _is_out(lamp)
-	var glow: float = BRAKE_GLOW if braking else Materials.lamp_energy(maxf(Materials.night, Materials.gloom * 0.7))
+	var glow: float = BRAKE_GLOW if braking else Materials.lamp_energy(maxf(Materials.night, Materials.gloom * 0.7) if lit else 0.0)
 	if glow != _glow_now:
 		_glow_now = glow
 		for m in _brake_materials:

@@ -338,6 +338,9 @@ func _draw() -> void:
 		_drawn[kind].visible = not there.is_empty()
 		if many.instance_count < there.size():
 			many.instance_count = there.size() + 8
+			for k in many.instance_count:
+				many.set_instance_color(k, Color.WHITE)
+				many.set_instance_custom_data(k, Plates.packed("", true))
 		many.visible_instance_count = there.size()
 		var box := AABB()
 		for k in there.size():
@@ -353,6 +356,8 @@ func _stand_in(id: String, paint: String) -> MultiMeshInstance3D:
 	var out := MultiMeshInstance3D.new()
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = true  # (white: in a browser one with data and no colour is drawn black)
+	many.use_custom_data = true
 	for drawn: Dictionary in recipe["drawn"]:
 		if drawn["what"] == "" and drawn["from"] > 0.0:
 			many.mesh = drawn["mesh"]
