@@ -95,7 +95,10 @@ func _work_out(what: StringName, share: float) -> Array:
 			else:
 				_hold(what)
 			if what == &"down":
-				_fall()
+				if rig.spine.is_empty():
+					_fall()
+				else:
+					_slacken()
 	var turns: Array[Quaternion] = []
 	for b in rig.names.size():
 		var parent := rig.parents[b]
@@ -356,6 +359,16 @@ func _flap(share: float, still: bool) -> void:
 		_set_turn(wing["bones"][0], Basis(Vector3.BACK, side * up) * Basis(Vector3.UP, -side * twist))
 		_set_turn(wing["bones"][1], Basis(Vector3.BACK, side * bend))
 		_set_turn(wing["folded"], Basis.IDENTITY)
+
+
+## The wave gone out of it, and further over on its back the further from the head.
+func _slacken() -> void:
+	_slither(0.35, 0.34)
+	var all: Array[int] = [0]
+	all.append_array(rig.spine)
+	all.append(rig.bone(&"head"))
+	for i in all.size():
+		_turn[all[i]] = _turn[all[i]] * Basis(Vector3.BACK, 0.5 + 2.1 * smoothstep(0.0, 1.0, 1.0 - float(i) / (all.size() - 1)))
 
 
 ## A wave that runs back along the body, the head kept steadier than the rest.

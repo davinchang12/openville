@@ -6,9 +6,13 @@ extends Skeleton3D
 
 const Shape := preload("res://core/animal_mesh.gd")
 const Motion := preload("res://core/animal_motion.gd")
+const Limp := preload("res://core/limp_animal.gd")
 
 ## Seconds from one thing it does to the next.
 const CHANGE := 0.28
+## And for a long body without legs to go slack; and to have its legs under it again.
+const SLACKENS := 0.9
+const RISES := 0.5
 const SHUT := Vector3.ONE * 0.001
 
 static var _coats: Dictionary = {}
@@ -22,6 +26,8 @@ var doing := &"stand"
 ## Where it looks, from straight ahead (radians: left, up), and how hard the tail goes.
 var looks := Vector2.ZERO
 var wags := 0.0
+## It falls (core/limp_animal.gd), or lies on something that may drive off.
+var limp: Limp
 
 var _share := 0.0
 var _changing := 0.0
@@ -32,12 +38,18 @@ var _shown: Array = []
 var _open := true
 var _look := Vector2.ZERO
 var _time := 0.0
+var _def: Dictionary
+var _male := true
+## The bones are as it came to lie.
+var _slack := false
 var _neck := -1
 var _head := -1
 
 
 func setup(def: Dictionary, male: bool, coat: int, seen_to: float) -> void:
 	var body: Dictionary = def["body"]
+	_def = def
+	_male = male
 	shape = Shape.of(def["id"], body, male)
 	motion = Motion.of(def["id"], body, shape)
 	modifier_callback_mode_process = MODIFIER_CALLBACK_MODE_PROCESS_MANUAL  # (as core/humanoid.gd's)
@@ -131,11 +143,12 @@ static func _light(hex: String) -> Vector3:
 ## One step of time of doing `what` at `speed` (m/s, on an animal of size 1). `close`: near
 ## enough for the small things.
 func act(what: StringName, speed: float, delta: float, close := true) -> void:
-	if not _wear():
+	if not _wear() or (_slack and what == &"down"):
 		return
 	if what != doing:
 		doing = what
-		_changing = CHANGE
+		_changing = RISES if _slack else SLACKENS if what == &"down" and not shape.spine.is_empty() else CHANGE
+		_slack = false
 		_now = _now.duplicate()  # (it was the table's own)
 		_spread_wings(what == &"fly" or what == &"glide")
 	if what == &"fly":
@@ -159,6 +172,64 @@ func act(what: StringName, speed: float, delta: float, close := true) -> void:
 		_pose()
 	if close and what != &"down":
 		_small_things(delta)
+
+
+# --- Falling ---------------------------------------------------------------------------------
+
+## Nothing holds it up from here on: it goes at `going` (m/s) out of the pose it is in. `how`: one of
+## Limp.TONE; `own`: which of all animals it is (0 to 1). False: it is too small to see from here, too
+## many are falling as it is, or it has nothing that could fall; then the pose has to show it.
+func fall(going: Vector3, how: StringName, own: float, land: Node) -> bool:
+	if skin_node.mesh == null or not is_inside_tree() or not shape.spine.is_empty():
+		return false
+	var gap := _seen_at()
+	if not Limp.room_for_a_beast(gap):
+		return false
+	limp = Limp.new()
+	limp.begin(self, Limp.plan_of(shape, _def, _male, _open), going, how, own, gap, land)
+	doing = &"down"
+	_changing = 0.0
+	_shown = []
+	_slack = true
+	return true
+
+
+func falls() -> bool:
+	return limp != null and not limp.rests
+
+
+## Is it as it fell, whether or not it lies still yet?
+func lies_loose() -> bool:
+	return _slack
+
+
+## How far off the camera it is, as large as it is seen through it: a rifle's glass brings it near (m).
+func _seen_at() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return 0.0
+	return camera.global_position.distance_to(global_position) * tan(deg_to_rad(camera.fov * 0.5)) / tan(deg_to_rad(35.0))
+
+
+## On by so much time (s). Whoever has this body goes after it, and then calls `lie_so`.
+func fall_on(delta: float) -> void:
+	limp.fall_on(delta, _seen_at())
+
+
+## The bones as it has fallen so far.
+func lie_so() -> void:
+	var turns: Array[Quaternion] = []
+	_at = limp.bend(global_transform, turns)
+	_now = turns
+	_pose()
+
+
+## No more of falling: as it lies, or as the pose has it if it does not lie yet.
+func let_be() -> void:
+	if limp.down_for < 0.3:
+		_slack = false
+		doing = &"stand"  # (from here to "down" as from any other)
+	limp = null
 
 
 func _pose() -> void:
