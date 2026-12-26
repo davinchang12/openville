@@ -225,8 +225,8 @@ void fragment() {
 		vec2 on = traffic(UV.x, lanes.x) * ((code.w & 12) == 12 ? 1.0 : 0.3) + traffic(UV.y, lanes.y) * ((code.w & 3) == 3 ? 1.0 : 0.3);
 		float corner = length(in_from);
 		vec2 turns = traffic(corner, UV2.x - lanes.x) + traffic(corner, UV2.x + lanes.x);
-		use = min(on, 1.0) * 0.8;
-		color *= 1.0 - min(turns.x, 1.0) * (0.1 + fine * 0.3) - turns.y * 0.05;
+		use = min(on, 1.0) * 0.55;
+		color *= 1.0 - min(turns.x, 1.0) * (0.06 + fine * 0.3) - turns.y * 0.03;
 		float edge = min(in_from.x, in_from.y);
 		if (code.y == SLABS) {
 			// Slabs of concrete, each a shade of its own, with tar between them.
@@ -271,7 +271,7 @@ void fragment() {
 	}
 #endif
 	// (Polished in the two tracks of the wheels, oily between them, and more so here than there.)
-	use *= wear * clamp(0.8 + wide * 0.45, 0.3, 1.0);
+	use *= wear * clamp(0.8 + wide * 0.3 + fine * 0.6, 0.3, 1.0);
 	color *= 1.0 + use.x * (0.26 - fine * 0.3) - use.y * 0.26;
 #ifdef STREET
 	// (Paint goes where the tyres go, and where the asphalt under it has gone.)

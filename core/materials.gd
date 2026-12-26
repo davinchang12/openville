@@ -596,28 +596,3 @@ static func _noise(noise_seed: int, frequency: float, octaves: int, fractal := F
 static func _tiled(image: Image) -> ImageTexture:
 	image.generate_mipmaps()
 	return ImageTexture.create_from_image(image)
-
-
-## A noise texture made in the background (the terrain's own).
-func noise_texture(texture_name: String, size: int, frequency: float, normal_map: bool) -> NoiseTexture2D:
-	if _textures.has(texture_name):
-		return _textures[texture_name]
-	var noise := FastNoiseLite.new()
-	noise.seed = texture_name.hash()
-	noise.frequency = frequency
-	noise.fractal_octaves = 5
-	var tex := NoiseTexture2D.new()
-	tex.width = size
-	tex.height = size
-	tex.seamless = true
-	tex.noise = noise
-	if normal_map:
-		tex.as_normal_map = true
-		tex.bump_strength = 6.0
-	else:
-		var ramp := Gradient.new()
-		ramp.set_color(0, Color(0.72, 0.72, 0.72))
-		ramp.set_color(1, Color(1, 1, 1))
-		tex.color_ramp = ramp
-	_textures[texture_name] = tex
-	return tex

@@ -188,9 +188,9 @@ static func _fronds(dice: RandomNumberGenerator, leaflet: Stamp) -> Image:
 
 ## Many sprays as one from afar, each with its tips outward: the lower ones darker, as they are lit.
 static func _lobe(dice: RandomNumberGenerator, spray: Image) -> Image:
-	const MANY := 20
+	const MANY := 14
 	var small: Image = spray.duplicate()
-	small.resize(48, 48, Image.INTERPOLATE_BILINEAR)
+	small.resize(58, 58, Image.INTERPOLATE_BILINEAR)
 	var turned: Array[Image] = [small]
 	for k in 3:
 		var next: Image = turned[k].duplicate()
@@ -200,9 +200,9 @@ static func _lobe(dice: RandomNumberGenerator, spray: Image) -> Image:
 	for k in MANY:
 		var share := (k + 0.5) / MANY
 		var turn := k * 2.39996 + dice.randf_range(-0.2, 0.2)
-		var at := Vector2.from_angle(turn) * 33.0 * sqrt(1.0 - share * 0.96)
+		var at := Vector2.from_angle(turn) * 30.0 * sqrt(1.0 - share * 0.96)
 		var one: Image = turned[posmod(roundi(turn / (PI * 0.5)) + 1, 4)].duplicate()
-		one.adjust_bcs(clampf(0.9 - at.y / 33.0 * 0.3 + dice.randf_range(-0.2, 0.2), 0.45, 1.35), 1.0, 1.0)
+		one.adjust_bcs(clampf(0.88 - at.y / 30.0 * 0.32 + dice.randf_range(-0.27, 0.27), 0.4, 1.4), 1.0, 1.0)
 		_lay(out, one, CELL * 0.5 + at.x, CELL * 0.5 + at.y)
 	return out
 
