@@ -3,7 +3,9 @@ extends RefCounted
 ## steps small enough to spread over frames (step() until it says it is done): what it looks
 ## like, into one mesh for what is seen from down the street, one for the small things and
 ## one for the shadows. Each of the three can be asked for by itself: the small things of
-## most blocks are never near enough to be seen. (What is solid: core/city_solids.gd.)
+## most blocks are never near enough to be seen. They are found out about with the walls all the
+## same, and kept for when they are (make_small()): that is most of the work there is with them.
+## (What is solid: core/city_solids.gd.)
 
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
@@ -22,6 +24,8 @@ const LAMPS := [Color("ff3b2f"), Color("ffc21a"), Color("2ee86a")]
 ## A strip of green down the middle of a street this wide.
 const AVENUE := 16.0
 const MEDIAN := 1.7
+## So many parts of a building are put together in one step.
+const PARTS := 40
 
 var block: Dictionary
 ## What has been made so far: in the world once it is done.
@@ -32,6 +36,7 @@ var _kit: StreetKit
 var _batch := _sorting()
 var _steps: Array[Callable] = []
 var _next := 0
+var _asked := 0  # the layers that are to be made of it now
 var _verges := false
 var _turns := []  # (what one of the steps has left to be done bit by bit: StreetKit.turns)
 
@@ -41,8 +46,10 @@ func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable, layers: int
 	block = p_block
 	_plan = lots.plan
 	_verges = (lots.cfg.get("streets", {}).get("verges", []) as Array).has(block["district"])
-	_batch.layers = layers
+	_asked = layers
+	_batch.layers = layers | (1 << MeshBatcher.FINE if layers & 1 << MeshBatcher.MAIN else 0)
 	_batch.most = most
+	_batch.notes = true
 	root.name = "Block_%d_%d" % [block["at"].x, block["at"].y]
 	_kit = kit_for(lots, block, _batch, null, root, ground_at)
 	_kit.with_solids = false
@@ -57,13 +64,27 @@ func _init(lots: CityLots, p_block: Dictionary, ground_at: Callable, layers: int
 	for piece: Dictionary in block["pieces"]:
 		_steps.append(Pieces.build.bind(_kit, piece))
 	_steps.append(_down_the_middle)
-	if _batch.takes(MeshBatcher.MAIN):
+	if layers & 1 << MeshBatcher.MAIN:
 		_steps.append(_hide)
 		_steps.append(_mesh.bind("Detail", MeshBatcher.MAIN))
-	if _batch.takes(MeshBatcher.FINE):
+	if layers & 1 << MeshBatcher.FINE:
 		_steps.append(_mesh.bind("Fine", MeshBatcher.FINE))
-	if _batch.takes(MeshBatcher.SHADE):
+	if layers & 1 << MeshBatcher.SHADE:
 		_steps.append(_mesh.bind("Shade", MeshBatcher.SHADE))
+
+
+## It is done and in the world, and what was found out about its small things is kept.
+func put_away() -> void:
+	for layer: int in [MeshBatcher.MAIN, MeshBatcher.SHADE]:
+		_batch.forget(layer)
+
+
+## Those are wanted now: another `root`, with nothing but them.
+func make_small() -> void:
+	_asked = 1 << MeshBatcher.FINE
+	root = Node3D.new()
+	_steps = [_mesh.bind("Fine", MeshBatcher.FINE)]
+	_next = 0
 
 
 ## Never to be finished.
@@ -81,7 +102,10 @@ static func kit_for(lots: CityLots, b: Dictionary, batch: MeshBatcher, body: Sta
 
 ## The next bit of it. True once there is no more.
 func step() -> bool:
-	if not _turns.is_empty():
+	var noted := _noted_layer()
+	if noted >= 0:
+		_batch.put_noted(noted, PARTS)
+	elif not _turns.is_empty():
 		var turn: Array = _turns.pop_front()
 		_kit.push(turn[0])
 		(turn[1] as Callable).call()
@@ -89,7 +113,15 @@ func step() -> bool:
 	elif _next < _steps.size():
 		_steps[_next].call()
 		_next += 1
-	return _next >= _steps.size() and _turns.is_empty()
+	return _next >= _steps.size() and _turns.is_empty() and _noted_layer() < 0
+
+
+## A layer that is wanted and of which parts are waiting to be put together, or -1.
+func _noted_layer() -> int:
+	for layer in 4:
+		if _asked & 1 << layer and _batch.has_noted(layer):
+			return layer
+	return -1
 
 
 # --- What stands on it ---------------------------------------------------------------------

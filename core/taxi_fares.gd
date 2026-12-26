@@ -96,7 +96,7 @@ class Ride extends Objective.Step:
 
 func setup(p_world: Node) -> void:
 	world = p_world
-	_rng.randomize()
+	_rng.seed = randi()
 	_objective.ended.connect(_over)
 
 

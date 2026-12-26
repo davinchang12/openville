@@ -27,14 +27,17 @@ const MOVING: Array[StringName] = [&"player", &"npc", &"animal", &"vehicle", &"o
 const STANDS_FAR := 70.0
 ## Seconds between two looks at what is near.
 const LOOK := 0.4
-## So many of a block's boxes in one picture. Put down this far from where you were (m), or with
+## So many of a block's boxes in one step. Put down this far from where you were (m), or with
 ## nobody playing, it is as many as go into this much of a picture's time, until the blocks in
 ## reach have theirs.
-const SOME := 24
+const SOME := 8
 const ELSEWHERE := 90.0
 const IN_THE_DARK := 0.5
 ## The camera has jumped this far (m): look again at once.
 const JUMP := 8.0
+## The share of a picture's time that goes to it, and on average where there is little left of it.
+const SLICE := 0.06
+const SLICE_LEAST := 0.02
 const HIDDEN := Transform3D(Basis.IDENTITY, Vector3(0, -1e6, 0))
 
 const SHADER := """
@@ -195,11 +198,11 @@ func _shade_on(eye: Vector3) -> void:
 			_put_at = Vector3.INF
 	elif _unshaded.is_empty():
 		return
-	elif Screen.has_room(_waited):
-		_shade_next()
-		_waited = 0
 	else:
-		_waited += 1
+		var slice := Screen.share(SLICE, SLICE_LEAST, _waited)
+		_waited = 0 if slice > 0.0 else _waited + 1
+		while Time.get_ticks_usec() - began < slice and not _unshaded.is_empty():
+			_shade_next()
 	Screen.spend(Time.get_ticks_usec() - began)
 
 
@@ -262,7 +265,8 @@ func _feet(body: StaticBody3D, from := 0, count := 1 << 20) -> PackedFloat32Arra
 	var shops: Variant = body.get_parent().get_meta("shops", 0)  # (a town's is a number, the city's a list)
 	var above := 0.14 if shops is int and shops > 0 else 0.03
 	var rooms: Array = body.get_meta(&"rooms", [])
-	for node in body.get_children().slice(from, from + count):
+	for k in range(from, mini(from + count, body.get_child_count())):
+		var node := body.get_child(k)
 		if not (node is CollisionShape3D and node.shape is BoxShape3D):
 			continue
 		var box: BoxShape3D = node.shape

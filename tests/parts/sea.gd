@@ -666,6 +666,12 @@ func _going_about(main: Node) -> void:
 	var boats: Array[Node3D] = []
 	for i in ids.size():
 		boats.append(traffic.send(ids[i], where[i], i * 1.3))
+	# (These five and nobody else: the system itself, which sends and takes away, does not look.)
+	traffic.set_process(false)
+	traffic.process_mode = Node.PROCESS_MODE_INHERIT
+	var came_from := {}
+	for boat in boats:
+		came_from[boat] = boat.global_position
 	var went := {}
 	var shallowest := INF
 	for step in 3600:
@@ -673,11 +679,12 @@ func _going_about(main: Node) -> void:
 		if step % 20 == 0:
 			main.player.global_position = eye + Vector3(0, -1.3, 0)
 			for boat in boats:
-				went[boat] = maxf(went.get(boat, 0.0), boat.global_position.distance_to(eye))
+				went[boat] = maxf(went.get(boat, 0.0), boat.global_position.distance_to(came_from[boat]))
 				shallowest = minf(shallowest, main.water.over_ground(boat.global_position.x, boat.global_position.z) - boat.draws())
 	var afloat := boats.all(func(boat: Node3D) -> bool: return not boat.sunk and not boat.aground and boat.health > 80.0)
-	_t.check(afloat and shallowest > 0.0, "five skippers go about for a minute and none runs aground (%.1f m to spare)" % shallowest)
-	_t.check(boats.any(func(boat: Node3D) -> bool: return boat.global_position.distance_to(eye) > 40.0), "they get somewhere")
+	_t.check(afloat and shallowest > 0.0, "five skippers go about for a minute and none runs aground (%.1f m to spare; %s)" % [shallowest,
+			", ".join(boats.map(func(boat: Node3D) -> String: return "%s %.0f health%s%s" % [boat.def["id"], boat.health, ", sunk" if boat.sunk else "", ", aground" if boat.aground else ""]))])
+	_t.check(went.values().max() > 40.0 and went.values().all(func(far: float) -> bool: return far > 5.0), "they get somewhere (%s m)" % [went.values().map(func(far: float) -> int: return int(far))])
 	# One of them taken.
 	var boat: Node3D = boats[3]
 	boat.speed = 0.0
@@ -685,7 +692,10 @@ func _going_about(main: Node) -> void:
 	_t.check(main.player.vehicle == boat and boat.pilot == null, "stop one and it is yours")
 	_t.check(main.get_children().any(func(one: Node) -> bool: return one is Node3D and one.get("body") != null and one.has_method("_look_for_land")), "its skipper swims")
 	traffic._look_in = 0.0
-	traffic.process_mode = Node.PROCESS_MODE_INHERIT
-	await _t.frames(3)
+	traffic.set_process(true)
+	# (It looks once a picture, and as fast as this runs three steps can go by in one.)
+	for i in 2:
+		await main.get_tree().process_frame
+	await _t.frames(1)
 	_t.check(boat.get_parent() == main.dynamic_root and main.player.vehicle == boat, "and it stays when they are gone")
 	main.player.exit_vehicle()

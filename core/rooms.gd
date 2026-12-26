@@ -15,7 +15,8 @@ const FAR := 68.0
 ## (core/room.gd: seen_from). So round the back of one by more than this it is not begun: come
 ## round to it, you have as far to go as from NEAR.
 const BACK := NEAR - 26.0
-## Microseconds of a frame for building, and with you at the door of one that is not there yet.
+## Microseconds of a frame for building, and where there is that much left of it with you at the door
+## of one that is not there yet.
 const BUDGET := 1500
 const HURRY := 7000
 const AT_THE_DOOR := 11.0
@@ -255,7 +256,7 @@ func _work(eye: Vector3, delta: float) -> void:
 	var began := Time.get_ticks_usec()
 	var spend := BUDGET
 	if nearest < (FAR + GOING_IN if next.ready_now else AT_THE_DOOR):
-		spend = HURRY
+		spend = clampi(int(Screen.left(Screen.FILLED_IN_FRONT)), BUDGET, HURRY)
 	elif (nearest > OUT_OF_SIGHT and not next.ready_now) or (_world.city.has_method("wanting") and _world.city.wanting()):
 		if _step_in > 0.0:
 			return

@@ -699,6 +699,7 @@ func _keys_and_phone() -> void:
 	await _as(JUN)
 	await _put(HERE)
 	main.day_night.set_time(15.2)
+	await t.frames(60)  # (where the others are is looked at every 0.4 s: not where she was before the clock was put on)
 	var phone: Control = main.phone
 	phone.toggle()
 	phone._open_app("people")

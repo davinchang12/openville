@@ -53,10 +53,10 @@ const DRAWS := &"draws"
 ## A sapling that is run down lies there in so long (s).
 const FALLS := 0.4
 
-## Where there are no threads: how long a frame may work on a tile, and when pictures come
-## late as it is.
-const SLICE_USEC := 4000
-const SLICE_LEAST := 1000
+## Where there are no threads: how much of the time between two pictures may go to working on a
+## tile, and how much does on average where pictures are long as it is (Screen.share).
+const SLICE := 0.12
+const SLICE_LEAST := 0.03
 ## So many tiles that were worked out are kept, the nine that are there among them: whoever
 ## crosses a tile's edge and comes back (all over the city that is every few streets) finds
 ## the ground they left. (Some 0.6 MB each.)
@@ -92,9 +92,7 @@ var _tile: Tile  # the one being worked out
 var _kept: Dictionary = {}  # Vector2i -> Tile, worked out before, the latest last
 var _task_id := -1
 var _ground: StaticBody3D  # of the tile that is being put in the world, until it is
-var _slice := SLICE_USEC
-var _last_frame := 0
-var _waited := 0  # so many pictures there was no room for the next plants
+var _waited := 0  # so many pictures there was no room for it
 var _swap := PLANTS_NEAR
 var _reach := PLANTS_FAR
 var _undergrowth: Undergrowth
@@ -103,6 +101,7 @@ var _falling: Array[Array] = []  # [who draws it, which of them, how it stood, h
 
 func setup(p_gen: RefCounted) -> void:
 	gen = p_gen
+	process_priority = 2  # (after the city: core/screen.gd)
 	add_to_group("terrain")
 	Trunks.clear()
 	tiles_per_side = int(ceil(gen.size / TILE))
@@ -176,14 +175,13 @@ func _process(delta: float) -> void:
 	var subject := _subject()
 	if subject:
 		_update_wanted(subject.global_position)
-		var until := Time.get_ticks_usec() + _next_slice()
-		# (Trees can wait for a picture nobody else builds much in; the ground cannot.)
-		if _tile or _left.is_empty():
-			_work(until)
-		elif Screen.has_room(_waited):
+		var slice := Screen.share(SLICE, SLICE_LEAST, _waited)
+		if _tile == null and _queue.is_empty() and _left.is_empty():
+			_waited = 0
+		elif slice > 0.0 or _task_id != -1:  # (what a thread does takes nothing of the picture)
 			_waited = 0
 			var began := Time.get_ticks_usec()
-			_work(until)
+			_work(began + int(slice))
 			Screen.spend(Time.get_ticks_usec() - began)
 		else:
 			_waited += 1
@@ -192,15 +190,6 @@ func _process(delta: float) -> void:
 		var eye := camera.global_position
 		RenderingServer.global_shader_parameter_set("eye_now", Vector4(eye.x, eye.y, eye.z, camera.global_rotation.y))
 		_undergrowth.look_from(eye, delta)
-
-
-## Half as long after a picture that came late, and then a little longer with each that did not.
-func _next_slice() -> int:
-	var now := Time.get_ticks_usec()
-	var late := now - _last_frame > Screen.between * 1.2e6
-	_last_frame = now
-	_slice = maxi(SLICE_LEAST, _slice / 2) if late else mini(SLICE_USEC, _slice + 100)
-	return _slice
 
 
 func _physics_process(_delta: float) -> void:
@@ -234,6 +223,8 @@ func _subject() -> Node3D:
 func _work(until: int) -> void:
 	if not _left.is_empty():
 		(_left.pop_front() as Callable).call()
+		while not _left.is_empty() and Time.get_ticks_usec() < until:
+			(_left.pop_front() as Callable).call()
 		return
 	if _task_id != -1:
 		if WorkerThreadPool.is_task_completed(_task_id):
@@ -283,6 +274,7 @@ func _finish_tile() -> void:
 	_left.append(_install.bind(_tile))
 	_left.append(_plant_from_afar.bind(_tile))
 	for kind: String in _tile.plants:
+		_left.append(Plants.mesh.bind(kind, true))  # (the first of its kind has to grow)
 		_left.append(_plant.bind(_tile, kind))
 
 

@@ -11,6 +11,7 @@ extends Node
 const Humanoid := preload("res://core/humanoid.gd")
 const Places := preload("res://core/places.gd")
 const Plants := preload("res://core/plants.gd")
+const Screen := preload("res://core/screen.gd")
 ## What there is to draw, one after the other, each of which leaves the world as it found it or
 ## is cleared up after (`_clear_up`): a function here, or a file look_<name>.gd. Beside each,
 ## how long it takes on "low" and on "high" (s, about: STAGE_TOOK in the log), by which they are
@@ -199,6 +200,7 @@ func _whose(node: Node) -> String:
 
 func _run() -> void:
 	RenderingServer.render_loop_enabled = false
+	Screen.by_the_clock = false
 	var from := Time.get_ticks_msec()
 	_main = load("res://scenes/main.tscn").instantiate()
 	get_tree().root.add_child(_main)

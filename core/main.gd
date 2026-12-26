@@ -268,6 +268,7 @@ func _choose_region() -> String:
 ## (core/quality.gd, once the world stands), and what of its edges to stay clear of.
 func _apply_device_profile() -> void:
 	Screen.pace(Screen.fastest())
+	Screen.watch(get_tree())
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		# With fewer than 20 pictures a second the game goes slower. Were it to catch up, the
 		# steps it has to catch up with would themselves cost it more pictures.
