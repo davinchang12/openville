@@ -296,6 +296,7 @@ func _by_the_road() -> void:
 	var count := {"solid": 0, "marker": 0, "rail_fence": 0, "bend_sign": 0, "mailbox": 0}
 	var beside := {"lay_by": 0, "stall": 0, "bales": 0, "trail": 0, "gate": 0, "culvert": 0, "stone": 0}
 	var overgrown := 0
+	var least_bank := INF
 	var by_town := {}  # town -> what there is within 600 m of it to stand by
 	var on_road := 0
 	var on_rail := 0
@@ -320,6 +321,11 @@ func _by_the_road() -> void:
 			for one: Dictionary in root.get_meta("beside", []):
 				var what: String = one["what"]
 				beside[what] += 1
+				if what == "culvert":
+					var mouth: Transform3D = one["at"]
+					var bank := mouth * Vector3(0, 0, float(one["out"]) - 0.9)
+					var foot := mouth * Vector3(0, 0, float(one["out"]) + 0.8)
+					least_bank = minf(least_bank, gen.height(bank.x, bank.z) - gen.height(foot.x, foot.z))
 				if what in ["lay_by", "stall"]:
 					var at: Transform3D = one["at"]
 					var room: Vector2 = Roadside.Things.ROOM[what]
@@ -365,6 +371,7 @@ func _by_the_road() -> void:
 	t.check(count["solid"] > 100 and count["marker"] > 100 and count["rail_fence"] > 100, "along the roads stand rails and poles, posts and fences (%s)" % count)
 	t.check(on_road == 0 and on_rail == 0 and in_the_way == 0, "none of it on a road (%d), by the rails (%d) or before a ramp, a gate or a bus stop (%d)" % [on_road, on_rail, in_the_way])
 	t.check(beside.values().all(func(many: int) -> bool: return many >= 2) and count["bend_sign"] >= 2 and count["mailbox"] >= 2, "and what people put there: gates, stalls, lay-bys, bales, culverts, stones, signs before bends, mailboxes (%s, %s)" % [beside, count])
+	t.check(least_bank > 0.4, "a culvert opens at the foot of a bank (the lowest falls %.2f m there)" % least_bank)
 	t.check(overgrown == 0, "no tree has come up through a lay-by or a stall (%d)" % overgrown)
 	t.check(["Redcliff", "Ashby"].all(func(town: String) -> bool: return by_town.get(town, []).size() >= 2), "outside Redcliff and Ashby there is something to stand by (%s)" % [by_town])
 	t.check(off_ground == 0, "and it stands on the ground (%d do not)" % off_ground)

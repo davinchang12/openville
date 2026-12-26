@@ -198,6 +198,7 @@ static func _later(world: Node) -> Array[Material]:
 	if world.terrain:
 		out.append_array(world.terrain.looks())
 		out.append_array(world.terrain.undergrowth().looks())
+		out.append(Materials.track_material())
 	# (And what is seen only at sea and under it.)
 	for name: String in ["diving", "sea_life", "wakes"]:
 		out.append_array(world.systems[name].looks())

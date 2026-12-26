@@ -483,6 +483,7 @@ func _nobody_parks_there() -> void:
 			no_go["stop"].append([(stop["at"] as Transform3D).origin, 8.0])
 	var narrow: int = parked._bays.filter(func(bay: Dictionary) -> bool: return _main.lanes.street_width(_main.lanes.nearest_lane(bay["at"].origin)) < 14.0).size()
 	_t.check(narrow > 400 and no_go["drive"].size() > 40 and no_go["hydrant"].size() > 40, "people park in the narrow streets too (%d bays, %d of them there; %d drives, %d hydrants)" % [parked._bays.size(), narrow, no_go["drive"].size(), no_go["hydrant"].size()])
+	_of_many_colors(parked)
 	for what: String in no_go:
 		var before := 0
 		for one: Array in no_go[what]:
@@ -501,6 +502,24 @@ func _nobody_parks_there() -> void:
 	theirs.free()
 	other.city.free()
 	other.free()
+
+
+## Of the cars along the kerbs few are white, silver or grey, and no street has them all alike.
+func _of_many_colors(parked: Node3D) -> void:
+	var all := {}
+	var streets := {}  # lane -> paint -> how many
+	for bay: Dictionary in parked._bays:
+		var paint: String = bay["paint"]
+		all[paint] = all.get(paint, 0) + 1
+		var street: Dictionary = streets.get_or_add(_main.lanes.nearest_lane(bay["at"].origin), {})
+		street[paint] = street.get(paint, 0) + 1
+	var pale := func(paints: Dictionary) -> float:
+		var sum: int = paints.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+		return float(paints.get("white", 0) + paints.get("silver", 0) + paints.get("wall_grey", 0)) / maxi(sum, 1)
+	var long: Array = streets.values().filter(func(paints: Dictionary) -> bool: return paints.values().reduce(func(a: int, b: int) -> int: return a + b, 0) >= 8)
+	var alike: int = long.filter(func(paints: Dictionary) -> bool: return paints.size() < 3).size()
+	var mostly: int = long.filter(func(paints: Dictionary) -> bool: return pale.call(paints) > 0.6).size()
+	_t.check(pale.call(all) < 0.33 and long.size() > 5 and alike == 0, "parked cars are of many colors (%.0f%% pale of %s; of %d long streets %d with fewer than three, %d mostly pale; %s)" % [pale.call(all) * 100.0, all, long.size(), alike, mostly, long.slice(0, 4)])
 
 
 ## Does anyone stand at the kerb there, `half` to either side?

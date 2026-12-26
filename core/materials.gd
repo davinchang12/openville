@@ -253,7 +253,8 @@ func car_glass() -> Material:
 
 
 ## The asphalt of a road outside the city (and, not `worn`, the paint on it): for a mesh
-## whose UV.x is meters from the road's middle. It is lifted where only far terrain is.
+## whose UV.x is meters from the road's middle and UV.y meters along it. It is lifted where only
+## far terrain is.
 func road_material(color: Color, worn := 1.0) -> Material:
 	var key := "%s|road|%.1f" % [color.to_html(), worn]
 	if not _cache.has(key):
@@ -279,6 +280,13 @@ func land_material(sea: float) -> ShaderMaterial:
 			_cache["land"].set_shader_parameter("relief", _relief())
 	_cache["land"].set_shader_parameter("sea", sea)
 	return _cache["land"]
+
+
+## Ground that wheels and feet have laid bare, on the land and of its gravel (core/track.gdshader).
+func track_material() -> ShaderMaterial:
+	if not _cache.has("track"):
+		_cache["track"] = _shaded("track", [], {"grain": _grain(), "strewn": Leaves.ground()})
+	return _cache["track"]
 
 
 ## What a room you walk into is made of, and its light (core/room.gdshader): one for each
@@ -319,7 +327,7 @@ func _dress_streets() -> void:
 
 func _road(values: Dictionary, defines: Array = []) -> ShaderMaterial:
 	var m := _shaded("road", defines, values)
-	m.set_shader_parameter("sheet", _asphalt())
+	m.set_shader_parameter("sheet", _asphalt(values.get("ribbon", false)))
 	_textured(m)
 	return m
 
@@ -548,11 +556,13 @@ func _grain() -> Texture2D:
 	return _textures["grain"]
 
 
-## What years of wheels, diggers and tar have made of the asphalt (core/street_sheet.gd).
-func _asphalt() -> Texture2D:
-	if not _textures.has("asphalt"):
-		_textures["asphalt"] = _tiled(StreetSheet.new().draw(_soft(8, 0.03, 4)))
-	return _textures["asphalt"]
+## What years of wheels, diggers and tar have made of the asphalt (core/street_sheet.gd), in a
+## city or in the `country`.
+func _asphalt(country := false) -> Texture2D:
+	var key := "country asphalt" if country else "asphalt"
+	if not _textures.has(key):
+		_textures[key] = _tiled(StreetSheet.new().draw(_soft(8, 0.03, 4), country))
+	return _textures[key]
 
 
 func _fine() -> Image:

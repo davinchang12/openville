@@ -33,7 +33,7 @@ uniform sampler2D sheet : filter_linear_mipmap, repeat_enable;
 #endif
 uniform float worn = 1.0;  // 0 for the paint on the road (as is a point whose UV.y is -1)
 uniform float lane = 2.8;  // from the middle of the road to the middle of a lane
-uniform bool ribbon = false;  // a road of its own: UV.x is meters from its middle
+uniform bool ribbon = false;  // a road of its own: UV.x is meters from its middle, UV.y along it (0: not known)
 uniform float near_distance = 260.0;
 uniform float far_distance = 520.0;
 uniform float far_lift = 0.0;
@@ -127,9 +127,19 @@ void fragment() {
 	if (code.x == STRIP) {
 		on_sheet = vec2((code.z & 1) == 0 ? UV.x : -UV.x, UV2.x) + vec2(6.0, own * 96.0);
 	}
+#else
+	// (Along the road, there and back, and here more of it and there less: nobody sees it repeat.)
+	float told = 1.0;
+	if (ribbon && UV.y > 0.5) {
+		on_sheet = vec2(UV.x + 6.0, abs(mod(UV.y, 48.0) - 24.0));
+		told = 0.65 + 0.35 * sin(UV.y * 0.047 + 1.6 * sin(UV.y * 0.019));
+	}
 #endif
 	float fine = texture(grain, at * 1.4).r - 0.5;
 	vec3 past = texture(sheet, on_sheet * SHEET, -0.6).rgb;
+#ifndef STREET
+	past.r = mix(0.5, past.r, told);
+#endif
 	float wide = past.b - 0.5;
 	float blur = fwidth(at.x) + fwidth(at.y) + 0.004;
 	vec3 color = to_light(tint.rgb) * COLOR.rgb * (1.0 + (fine * mix(0.5, 0.85, clamp(0.02 / blur, 0.0, 1.0))) * mix(0.35, 1.0, wear) + (past.r - 0.5) * wear);

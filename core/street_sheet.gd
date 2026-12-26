@@ -5,6 +5,9 @@ extends RefCounted
 ## shader of the roads (core/road.gdshader) reads all of that in one go, where working it out
 ## for each pixel took longer the more there was of it.
 ##
+## A road in the country has a sheet of its own, laid along it with its middle on the road's:
+## nothing runs under it, so there are no lids and no trenches, and few have ever mended it.
+##
 ## Red is how pale the asphalt is there (a half: as it always is), green how far paint on it is
 ## worn off, blue how high it lies (water stands where that is low).
 
@@ -26,8 +29,8 @@ var _dice := RandomNumberGenerator.new()
 
 
 ## `marks`: wide soft marks that repeat, of any size, one channel.
-func draw(marks: Image) -> Image:
-	_dice.seed = 1187
+func draw(marks: Image, country := false) -> Image:
+	_dice.seed = 2203 if country else 1187
 	# (How high it lies is wide and soft, and only water shows it. How pale it is runs along the street,
 	# as wheels and rain do, and no more than one sees of that.)
 	var pale: Image = marks.duplicate()
@@ -39,10 +42,14 @@ func draw(marks: Image) -> Image:
 	_sheet.convert(Image.FORMAT_RGBA8)
 	_pen = Image.create(SIZE.x, SIZE.y, false, Image.FORMAT_RGBA8)
 	_stains()
-	_mended()
-	_seams()
-	_cracks()
-	_lids()
+	if country:
+		_resurfaced()
+		_cracks()
+	else:
+		_mended()
+		_seams()
+		_cracks()
+		_lids()
 	_sheet.convert(Image.FORMAT_RGB8)
 	return _sheet
 
@@ -99,6 +106,14 @@ func _mended() -> void:
 			size = Vector2(_dice.randf_range(2.4, 4.0), _dice.randf_range(0.8, 1.4))
 		var tone := _dice.randf_range(0.7, 0.8) if k % 3 == 0 else _dice.randf_range(0.14, 0.32)
 		_framed(_anywhere(), size, Color(tone, 0.78, _dice.randf_range(0.4, 0.6), _dice.randf_range(0.7, 0.92)), _dice.randf_range(0.45, 0.95))
+
+
+## Out of town: a lane laid anew for a few metres, an edge that had broken away, and the joint
+## down the middle. (Clear of both ends: there the shader turns the sheet round.)
+func _resurfaced() -> void:
+	_framed(Vector2(6.1, 3.4), Vector2(4.2, 8.6), Color(0.33, 0.7, 0.52, 0.6), 0.5)
+	_framed(Vector2(1.7, 15.2), Vector2(1.5, 6.1), Color(0.68, 0.78, 0.48, 0.5), 0.45)
+	_lay(Vector2(5.98, 0), Vector2(0.04, LONG), Color(CRACK, 0.7))
 
 
 ## A square of it with a line of tar round it.

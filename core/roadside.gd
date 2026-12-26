@@ -65,10 +65,14 @@ const LEVEL := 0.75
 ## And no more wooded than this, if it is deeper than that: a tree may stand two metres off a road.
 const WOODED := 0.05
 const IN_A_WOOD := 2.1
-## Under a road runs a ditch where the land so far off its edge is so much lower on both sides,
-## and no more: at most one for each piece of it (m).
-const DITCH := Vector2(0.45, 2.8)
+## Water goes under a road where the land so far off its edge is so much lower, and no more, and
+## falls so much within a step or two: its bank. One piece of road in so many has a culvert at the
+## foot of that, if there is a place after so many looks (m).
+const DITCH := Vector2(0.8, 4.0)
 const DITCH_AT := 6.0
+const BANK := 0.5
+const DITCH_EVERY := 2
+const LOOKS := 3
 const GATE := 4.0  # half the gap it stands in
 ## A sign says so before a bend that turns this much in 16 m (rad; 0.16 is a curve of 100 m),
 ## so many points before it.
@@ -442,29 +446,53 @@ func _things(root: Node3D, batch: MeshBatcher, body: StaticBody3D, points: Packe
 				foot.y = _gen.height(foot.x, foot.z) - IN_THE_GROUND
 				boxes.append(Transform3D(made.frame.basis, foot))
 		_loose(root, "mailbox", boxes)
-	var dug := false
+	var looks := LOOKS if hash([edge, from, "ditch"]) % DITCH_EVERY == 0 else 0
 	for i in last:
 		var k := from + i
 		if k % STONE_EVERY == 0 and k > 0 and _making.clear[side][i] and not _making.railed[side][i] and not _is_taken(i, side):
 			made.frame = _frame(points[k], points, k, side)
 			made.stone(k / STONE_EVERY)
 			there.append({"what": "stone", "at": made.frame})
-		elif i > 1 and not dug and not _is_taken(i, side) and _is_over_a_ditch(points, k, i):
-			dug = true
-			for bank: float in [-1.0, 1.0]:
+		elif i > 1 and looks > 0 and _making.clear[side][i] and _making.clear[-side][i] and not _is_taken(i, side):
+			var down := [-1.0, 1.0].filter(_falls_off.bind(points, k))
+			looks -= mini(down.size(), 1)
+			for bank: float in down:
+				if k % POLE_EVERY == 0 or (bank == side and _making.field[i] and _is_fenced(edge, from)):
+					continue  # (a pole or a fence stands there)
 				made.frame = _frame(points[k], points, k, bank)
-				made.culvert()
-			there.append({"what": "culvert", "at": made.frame})
+				var out := _foot_of_the_bank(made.frame)
+				if out > 0.0:
+					looks = 0
+					made.dice.seed = hash([edge, k, bank])
+					made.culvert(out)
+					there.append({"what": "culvert", "at": made.frame, "out": out})
+	var worn := made.worn_ground()
+	if worn:
+		worn.visibility_range_end = SEEN
+		root.add_child(worn)
 
 
-## Is the land low on both sides of the road there, and no rail along it?
-func _is_over_a_ditch(points: PackedVector3Array, k: int, i: int) -> bool:
-	for side: float in [-1.0, 1.0]:
-		var low := _beside(points, k, side, DITCH_AT)
-		var down: float = points[k].y - _gen.height(low.x, low.z)
-		if not _making.clear[side][i] or _making.railed[side][i] or down < DITCH.x or down > DITCH.y:
-			return false
-	return true
+func _falls_off(side: float, points: PackedVector3Array, k: int) -> bool:
+	var low := _beside(points, k, side, DITCH_AT)
+	var down: float = points[k].y - _gen.height(low.x, low.z)
+	return down > DITCH.x and down < DITCH.y
+
+
+## How far off the road's edge its bank is steepest, if it falls enough there and the land goes no
+## higher again after it, so that water runs off; 0 if not.
+func _foot_of_the_bank(frame: Transform3D) -> float:
+	var most := BANK
+	var out := 0.0
+	var high := PackedFloat32Array()
+	for n in 24:  # (every 40 cm from 1.4 m)
+		var at := frame * Vector3(0, 0, 1.4 + n * 0.4)
+		high.append(_gen.height(at.x, at.z))
+	for n in range(2, 14):
+		var falls := high[n - 2] - high[n + 2]
+		if falls > most and high[n + 9] < high[n + 2] + 0.1 and high[n + 2] > _gen.sea_level + 0.3:
+			most = falls
+			out = 1.4 + n * 0.4
+	return out
 
 
 ## Is that point of the piece where a thing stands?

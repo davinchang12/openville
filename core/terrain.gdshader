@@ -33,12 +33,6 @@ vec2 dice(vec2 p) {
 	return fract((q.xx + q.yz) * q.zy);
 }
 
-// How much is seen of something with pieces so high (0 to 1), where a share of it lies. `soft`: from
-// nearby a piece is there or not; from afar they run together.
-float laid(float share, float high, float soft) {
-	return smoothstep(0.0, 1.0, (share * (1.0 + soft) - (1.0 - high)) / soft);
-}
-
 void fragment() {
 	vec3 n = normalize(facing);
 	bool steep = n.y < 0.55;

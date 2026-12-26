@@ -12,8 +12,6 @@ const StreetKit := preload("res://core/street_kit.gd")
 const Pieces := preload("res://core/city_pieces.gd")
 const Yard := preload("res://core/yard.gd")
 
-const GRAVEL := Color("a3957c")
-const EARTH := Color("8a7358")
 const WOOD := Color("8c7861")
 const DARK_WOOD := Color("665544")
 const STONE := Color("a7a194")
@@ -30,6 +28,8 @@ var body: StaticBody3D
 var gen: RefCounted
 var frame := Transform3D()
 var dice := RandomNumberGenerator.new()
+var _bare := PackedVector3Array()
+var _tones := PackedColorArray()
 
 
 func _init(p_gen: RefCounted, p_batch: MeshBatcher, p_body: StaticBody3D) -> void:
@@ -74,41 +74,58 @@ static func _plank(long: float, wide: float, thick: float) -> Array:
 
 
 ## Ground that wheels and feet have laid bare, as drawn over a sheet of `long` by 4: lies(u, v),
-## each 0 to 1, says where on the ground it is (x, z). No two edges of it are the same, it lies
-## as the land does, and its last row goes under the grass (its first as well, if both).
-func _worn(long: int, lies: Callable, color: Color, both := false) -> void:
+## each 0 to 1, says where on the ground it is (x, z). It lies as the land does, and runs out into
+## the grass at its last row (at its first as well, if `both`) and, if it `ends`, at its far end.
+func _worn(long: int, lies: Callable, both := false, ends := false) -> void:
 	const DOWN := 4
-	var v := PackedVector3Array()
-	var c := PackedColorArray()
 	var rows: Array[PackedVector3Array] = []
 	var tones: Array[PackedColorArray] = []
 	for i in long + 1:
 		var row := PackedVector3Array()
 		var tone := PackedColorArray()
-		var frayed := dice.randf_range(-0.05, 0.03)
+		var goes_on := 1.0 - smoothstep(0.6, 1.0, float(i) / long) if ends else 1.0
 		for k in DOWN + 1:
-			var edge := k == DOWN or (both and k == 0)
-			var at: Vector2 = lies.call(float(i) / long, float(k) / DOWN + (frayed if k == DOWN else -frayed if edge else 0.0))
-			row.append(Vector3(at.x, _ground(at.x, at.y) + (-0.04 if edge else 0.045), at.y))
-			tone.append(color.darkened(0.1 * dice.randf()))
+			var at: Vector2 = lies.call(float(i) / long, float(k) / DOWN)
+			var inside := mini(DOWN - k, k if both else DOWN)
+			row.append(frame * Vector3(at.x, _ground(at.x, at.y) + 0.045, at.y))
+			tone.append(Color(1.0 - 0.12 * dice.randf(), 0, 0, minf(inside * 0.6, 1.0) * goes_on))
 		rows.append(row)
 		tones.append(tone)
 	for i in long:
 		for k in DOWN:
 			for one: Vector2i in [Vector2i(i, k), Vector2i(i + 1, k + 1), Vector2i(i, k + 1), Vector2i(i, k), Vector2i(i + 1, k), Vector2i(i + 1, k + 1)]:
-				v.append(rows[one.x][one.y])
-				c.append(tones[one.x][one.y])
-	var n := PackedVector3Array()
-	n.resize(v.size())
-	n.fill(Vector3.UP)
-	batch.put([v, n, c], frame, Color.WHITE, "paint")
+				_bare.append(rows[one.x][one.y])
+				_tones.append(tones[one.x][one.y])
+
+
+## All of that there is so far, to be drawn over the land; null if there is none.
+func worn_ground() -> MeshInstance3D:
+	if _bare.is_empty():
+		return null
+	var normals := PackedVector3Array()
+	normals.resize(_bare.size())
+	normals.fill(Vector3.UP)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _bare
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = _tones
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, Materials.track_material())
+	var out := MeshInstance3D.new()
+	out.name = "Worn"
+	out.mesh = mesh
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return out
 
 
 ## Beside the road, `half` to either side and `deep` in the middle, going in as gently as cars do.
-func _pulled_in(half: float, deep: float, color: Color) -> void:
+## (Its edge is lost among the grass, so it reaches a little further than that.)
+func _pulled_in(half: float, deep: float) -> void:
 	_worn(roundi(half * 1.4), func(u: float, v: float) -> Vector2:
 		var x := lerpf(-half, half, u)
-		return Vector2(x, lerpf(-0.3, deep * smoothstep(0.0, 0.62, 1.0 - absf(x) / half), v)), color)
+		return Vector2(x, lerpf(-0.3, (deep + 0.6) * smoothstep(0.0, 0.62, 1.0 - absf(x) / half), v)))
 
 
 # --- One of each ---------------------------------------------------------------------------
@@ -117,7 +134,7 @@ func _pulled_in(half: float, deep: float, color: Color) -> void:
 ## bench and its bin are things of their own, core/roadside.gd: they give way, and one sits on
 ## the one.)
 func lay_by() -> void:
-	_pulled_in(12.0, 4.6, GRAVEL)
+	_pulled_in(12.0, 4.6)
 	# Where they stop: stones that say so far and no further.
 	for k in 5:
 		var x := -5.4 + k * 1.9 + dice.randf_range(-0.3, 0.3)
@@ -176,7 +193,7 @@ func stall() -> void:
 	var kit: RefCounted = load("res://core/street_kit.gd")
 	var sells: Array = SELLS[dice.randi() % SELLS.size()]
 	var which: int = sells[1]
-	_pulled_in(7.0, 4.0, GRAVEL.lerp(EARTH, 0.15))
+	_pulled_in(7.0, 4.0)
 	var at := _stand(1.2, 3.4, dice.randf_range(-0.08, 0.08))
 	at.origin.y -= 0.05
 	_put(CityShapes.keep(["stall", which], func() -> Array: return Pieces._stall_shape(kit, which)), at, Color.WHITE)
@@ -193,27 +210,29 @@ func stall() -> void:
 		_put(_plank(0.56, 0.4, 0.3), at * Transform3D(Basis(Vector3.UP, 0.2 * k), Vector3(2.1 + 0.1 * (k % 2), 0.16 + 0.31 * (k / 2), -0.3 + 0.52 * (k % 2))), WOOD.lightened(0.08 * k))
 
 
-## Where a path begins: a post that points to the nearest town, and a log to sit on. There is
+## Where a path begins: a post that points to the towns, and a log to sit on. There is
 ## room for it in a wood as well.
 func trail() -> void:
 	var post := _stand(-1.3, 1.7, dice.randf_range(-0.12, 0.12))
 	_post(post, 2.05, 0.1, DARK_WOOD)
 	_solid(Vector3(0.24, 2.0, 0.24), post * Transform3D(Basis(), Vector3(0, 1.0, 0)))
-	var nearest := {}
-	var least := INF
-	for town: Dictionary in gen.roads.settlements:
-		var off: float = (town["center"] as Vector2).distance_to(Vector2(frame.origin.x, frame.origin.z))
-		if off < least:
-			least = off
-			nearest = town
-	var text := String(nearest["name"]).to_upper()
-	var long := CityShapes.letters_wide(text, 20) + 0.34
-	var to := 1.0 if (frame.affine_inverse() * Vector3(nearest["center"].x, 0, nearest["center"].y)).x > 0.0 else -1.0
+	# A finger for the nearest town either way, and none where there is no town.
+	var fingers: Array[Dictionary] = []
+	for goes: float in [1.0, -1.0]:
+		var nearest := {"off": INF}
+		for town: Dictionary in gen.roads.settlements:
+			var there := frame.affine_inverse() * Vector3(town["center"].x, frame.origin.y, town["center"].y)
+			if there.x * goes > 0.0 and there.length() < nearest["off"]:
+				nearest = {"off": there.length(), "goes": goes, "name": String(town["name"]).to_upper()}
+		if nearest.has("name"):
+			fingers.append(nearest)
+	fingers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["off"] < b["off"])
 	var upright := Basis(Vector3.RIGHT, -PI * 0.5)
-	for one: Array in [[1.78, to, long], [1.46, -to, 0.62]]:
-		var goes: float = one[1]
-		var finger: float = one[2]
-		var at := post * Transform3D(Basis(Vector3.UP, dice.randf_range(-0.2, 0.2)), Vector3(0, one[0], -0.1))
+	for n in fingers.size():
+		var goes: float = fingers[n]["goes"]
+		var text: String = fingers[n]["name"]
+		var finger := CityShapes.letters_wide(text, 20) + 0.34
+		var at := post * Transform3D(Basis(Vector3.UP, dice.randf_range(-0.2, 0.2)), Vector3(0, 1.78 - 0.32 * n, -0.1))
 		_put(CityShapes.keep(["finger", snappedf(finger, 0.01), goes], func() -> Array:
 			var points := PackedVector2Array()
 			var out := PackedVector2Array()
@@ -224,13 +243,19 @@ func trail() -> void:
 				points.reverse()
 				out.reverse()
 			return CityShapes.extrude([points, out], -0.018, 0.018, true, true)), at * Transform3D(upright, Vector3.ZERO), WOOD.lightened(0.12))
-		if finger == long:
-			_put(CityShapes.letters(text, 20), at * Transform3D(Basis(), Vector3(goes * (long * 0.5 - 0.1), 0, -0.024)), PALE, "paint")
+		_put(CityShapes.letters(text, 20), at * Transform3D(Basis(), Vector3(goes * (finger * 0.5 - 0.1), 0, -0.024)), PALE, "paint")
 	var log_ := _stand(0.75, 1.65, dice.randf_range(-0.15, 0.15))
 	var lies := log_ * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(0, 0.27, 0))
-	_put(CityShapes.keep(["a log"], func() -> Array: return CityShapes.tube(PackedVector3Array([Vector3(0, -0.95, 0), Vector3(0.02, -0.3, 0.01), Vector3(0, 0.95, 0)]), PackedFloat32Array([0.25, 0.235, 0.22]), 11, true)), lies, DARK_WOOD)
+	# It tapers and bulges, with the stump of a branch, and was sawn by hand: neither end is round.
+	_put(CityShapes.keep(["a log"], func() -> Array: return CityShapes.tube(PackedVector3Array([Vector3(0, -0.95, 0), Vector3(0.015, -0.7, 0), Vector3(0.03, -0.15, 0.02), Vector3(0.0, 0.4, 0.03), Vector3(-0.02, 0.95, 0)]), PackedFloat32Array([0.29, 0.25, 0.225, 0.235, 0.185]), 11)), lies, DARK_WOOD)
+	_put(CityShapes.keep(["a log's branch"], func() -> Array: return CityShapes.tube(PackedVector3Array([Vector3(0.1, 0.3, 0), Vector3(0.33, 0.42, -0.05)]), PackedFloat32Array([0.075, 0.05]), 6, true)), lies, DARK_WOOD.lightened(0.06))
 	for end: float in [-1.0, 1.0]:
-		_put(CityShapes.keep(["a log's end", end], func() -> Array: return CityShapes.extrude(CityShapes.circle(0.46 if end < 0.0 else 0.4, 11), 0.94 * end - 0.02, 0.94 * end + 0.02, true, true)), lies, STRAW.lerp(WOOD, 0.45))
+		_put(CityShapes.keep(["a log's end", end], func() -> Array:
+			var sawn := CityShapes.circle(1.0, 11)
+			var points: PackedVector2Array = sawn[0]
+			for k in points.size():
+				points[k] *= (0.555 if end < 0.0 else 0.35) * (1.0 + 0.06 * sin(k * 2.6 + end))
+			return CityShapes.extrude([points, sawn[1]], 0.94 * end - 0.025, 0.94 * end + 0.025, true, true)), lies * Transform3D(Basis(Vector3.BACK, 0.05 * end), Vector3.ZERO), STRAW.lerp(WOOD, 0.45))
 	_solid(Vector3(1.9, 0.5, 0.46), log_ * Transform3D(Basis(), Vector3(0, 0.25, 0)))
 
 
@@ -239,8 +264,8 @@ func gate(half: float, deep: float) -> void:
 	# (Wide where they turn in, and two wheels wide where they are through.)
 	_worn(9, func(u: float, v: float) -> Vector2:
 		var z := lerpf(-0.3, deep + 4.5, u)
-		var wide := (1.35 + 2.3 * exp(-maxf(z, 0.0) / 1.5)) * (1.0 - smoothstep(0.8, 1.0, u) * 0.75)
-		return Vector2(lerpf(wide, -wide, v), z), GRAVEL.lerp(EARTH, 0.3), true)
+		var wide := 1.85 + 2.3 * exp(-maxf(z, 0.0) / 1.5)
+		return Vector2(lerpf(wide, -wide, v), z), true, true)
 	const OPEN := 1.75
 	for side: float in [-1.0, 1.0]:
 		var post := _stand(side * OPEN, deep)
@@ -263,22 +288,30 @@ func gate(half: float, deep: float) -> void:
 		_put(_plank(1.05, 0.045, 0.1), hung * Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(x, 0.76, 0)), WOOD.darkened(0.12))
 
 
-## Where a ditch goes under the road: a wall of stone with a pipe through it, where the land
-## has fallen off beside it.
-func culvert() -> void:
-	var out := 2.4
-	while out < 5.6 and _ground(0.0, out) > -0.45:
-		out += 0.4
-	var top := _ground(0.0, out - 1.0) + 0.3
+## Where water goes under the road: a wall of stone with a pipe through it at the foot of the
+## bank, so far `out`, two lower walls that hold the bank to either side, and what it washed out.
+func culvert(out: float) -> void:
+	var top := _ground(0.0, out - 0.9) + 0.12
 	var foot := _ground(0.0, out + 0.7)
-	var tall := snappedf(clampf(top - foot, 0.9, 2.4), 0.2)
+	var tall := snappedf(clampf(top - foot, 0.9, 2.6), 0.2)
 	_put(CityShapes.keep(["culvert", tall], func() -> Array:
-		return CityShapes.extrude(CityShapes.plan(2.6, 0.42, [0.16, 0.16, 0.16, 0.16], 3), -tall - 0.5, 0.0)), Transform3D(Basis(), Vector3(0, top, out)), STONE, "paint")
-	_put(_plank(2.8, 0.56, 0.13), Transform3D(Basis(), Vector3(0, top + 0.03, out)), STONE.lightened(0.1), "paint")
-	var pipe := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, top - tall + 0.42, out + 0.2))
+		return CityShapes.extrude(CityShapes.plan(2.2, 0.42, [0.1, 0.1, 0.1, 0.1], 2), -tall - 0.5, 0.0)), Transform3D(Basis(), Vector3(0, top, out)), STONE, "paint")
+	_put(_plank(2.4, 0.56, 0.13), Transform3D(Basis(), Vector3(0, top + 0.03, out)), STONE.lightened(0.1), "paint")
+	for side: float in [-1.0, 1.0]:
+		var wing := Transform3D(Basis(Vector3.UP, -side * 0.75) * Basis(Vector3.BACK, -side * 0.3), Vector3(side * 1.5, top - 0.32, out + 0.5))
+		_put(CityShapes.keep(["culvert's wing", tall], func() -> Array:
+			return CityShapes.extrude(CityShapes.plan(1.5, 0.3, [0.1, 0.1, 0.1, 0.1], 2), -tall - 0.3, 0.0)), wing, STONE.darkened(0.06), "paint")
+	var pipe := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, foot + 0.36, out + 0.2))
 	_put(StreetKit.unit("drum"), pipe * StreetKit.sized(Vector3(0.84, 0.16, 0.84), Vector3.ZERO), STONE.darkened(0.12), "paint")
 	_put(StreetKit.unit("drum"), pipe * StreetKit.sized(Vector3(0.62, 0.18, 0.62), Vector3(0, 0.02, 0)), Color("191a18"), "paint")
-	_solid(Vector3(2.6, tall + 0.3, 0.5), Transform3D(Basis(), Vector3(0, top - tall * 0.5, out)))
+	_worn(5, func(u: float, v: float) -> Vector2:
+		var wide := 0.95 + 0.3 * sin(u * 5.0)
+		return Vector2(lerpf(wide, -wide, v) + 0.35 * sin(u * 4.0), out + 0.2 + u * 5.0), true, true)
+	for k in 5:
+		var at := _stand((-1.0 if k % 2 else 1.0) * dice.randf_range(0.45, 0.95), out + 0.9 + k * 0.55, dice.randf() * TAU)
+		var wide := dice.randf_range(0.2, 0.42)
+		_put(StreetKit.unit("bush"), at * StreetKit.sized(Vector3(wide * 1.25, wide * 0.7, wide), Vector3(0, wide * 0.1, 0)), STONE.darkened(dice.randf() * 0.2), "paint")
+	_solid(Vector3(2.4, tall + 0.3, 0.5), Transform3D(Basis(), Vector3(0, top - tall * 0.5, out)))
 
 
 ## Rolled up and left to dry, a few of them, the field they were cut from round them.

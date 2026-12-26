@@ -81,7 +81,7 @@ core/
   main.gd          boots a region, environment, spawns everything, builds/applies save deltas
   city_plan.gd     where a city's streets and blocks lie: a grid, or a plan with bent lines, streets of different widths, merged blocks and shores; everyone who asks about a street asks this
   street_mesh.gd   a city's streets as one mesh and one draw, each piece told what it is; road.gdshader paints the lanes, arrows, bays and crossings of region "city.streets" on it
-  street_sheet.gd  what years have done to the asphalt (patches, tar, cracks, manholes), drawn once at the start as a picture that repeats
+  street_sheet.gd  what years have done to the asphalt (patches, tar, cracks, manholes), drawn once at the start as a picture that repeats; a road in the country has one of its own, laid along it
   plates.gd        what is on a vehicle's number plate, by what the vehicle is, and how plates look there
   parked.gd        the cars people have parked, by district and hour: vehicles near you, their stand-ins further off
   city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
@@ -153,7 +153,7 @@ core/
   limp.gd          a falling body: fourteen points and the lengths between them, joints that bend as real ones do, and what is under them; the nearest few at a time, and nothing once it lies still
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
   roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes, and by the region's "world.roadsides" what people put there
-  roadside_things.gd  how those look: a lay-by with a bench, a stall, a trail post, a field gate, bales, a culvert, a kilometre stone
+  roadside_things.gd  how those look: a lay-by with a bench, a stall, a trail post, a field gate, bales, a culvert at the foot of a bank, a kilometre stone; the ground worn bare there is drawn over the land, of the same gravel as the road's edge (track.gdshader)
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
   water.gd         the sea (rivers and swamps are carved below sea level and share it)

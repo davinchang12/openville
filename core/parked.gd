@@ -37,8 +37,11 @@ const CLOSE := 9.0
 ## How many bays of a hundred are taken, where a region does not say.
 const TAKEN := [58]
 const KINDS: Array[String] = ["base.hatchback", "base.sedan", "base.hatchback", "base.suv", "base.sedan", "base.pickup", "base.coupe"]
-## Of each kind so many paints: more are more draws.
-const PAINTS := 2
+## Of each kind a few paints, for each is a draw: such that one car in four is white, silver or grey.
+const PAINTS := {
+	"base.hatchback": ["red", "silver", "awning_blue"], "base.sedan": ["navy", "wall_grey", "brick"], "base.suv": ["teal_dark", "white"],
+	"base.pickup": ["brick", "dark"], "base.coupe": ["yellow", "dark"],
+}
 ## Kept clear: around where buses stop, doors that cars come out of, and what a region puts
 ## somewhere (m).
 const OFF_STOPS := 20.0
@@ -88,8 +91,7 @@ func _lay() -> void:
 		var id := KINDS[(luck / 100) % KINDS.size()]
 		if not Content.vehicles.has(id):
 			continue
-		var paints: Array = Content.vehicles[id].get("paints", [])
-		var paint := "" if paints.is_empty() else String(paints[(KINDS.find(id) + (luck / 1000) % PAINTS * 3) % paints.size()])
+		var paint := String(PAINTS[id][(luck / 1000) % PAINTS[id].size()])
 		# (Nobody parks to the centimetre.)
 		var sloppy := Transform3D(Basis(Vector3.UP, ((luck / 7) % 100 - 50) * 0.0006), Vector3(((luck / 11) % 100 - 50) * 0.0014, 0.0, ((luck / 13) % 100 - 50) * 0.009))
 		add_bay(bay * sloppy, id, paint, key, luck % 100)
