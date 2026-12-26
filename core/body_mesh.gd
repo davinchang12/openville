@@ -755,7 +755,7 @@ static func _even_wrists(out: Loft) -> void:
 static func _worn(woman: bool, top: String, tucked: bool, under := false) -> Array:
 	var how: Dictionary = TOPS[top]
 	var rows: Array = TRUNKS[woman].duplicate(true)
-	var ease: Array = how["ease"] if not under else [0.004, 0.006, 0.002]
+	var ease: Array = how["ease"] if not under else [0.009, 0.008, 0.002]
 	var sizes := [ease[0], ease[1], ease[2], float(ease[2]) * 0.8, float(ease[2]) * 0.45]
 	for row: Array in rows:
 		var more := _along(row[0], EASED_AT, sizes)
@@ -854,6 +854,11 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 			ring.push_front(ring.pop_back())
 		for one in ring:
 			rim.append(first + (low + one.y) * around + posmod(at + one.x, around))
+		if how["sleeves"] == "none":
+			# (Skin on the shoulder too: from here on nothing of the shirt's.)
+			for k in rim.size():
+				var n := rim[k]
+				rim[k] = out.point(out.points[n], SKIN, 1.0, [out.bones.slice(n * 4, n * 4 + 4), out.weights.slice(n * 4, n * 4 + 4)])
 		var many := 8 * fine
 		var began := out.tube(worn, many, SKIN if how["sleeves"] == "none" else TOP, ARM[i], {"side": -1.0 if i == 0 else 1.0, "in": NARROWER if woman else 0.0, "low": "hollow"})
 		var last := began + (worn.size() - 1) * many

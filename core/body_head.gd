@@ -293,7 +293,7 @@ static func scarf(near: bool, part: float) -> RefCounted:
 			var low := smoothstep(1.53, 1.42, p.y)
 			if low > 0.0:
 				var round_it := atan2(p.x, -p.z)
-				var fold := 0.0045 * sin(round_it * 9.0 + p.y * 40.0) + 0.003 * sin(round_it * 5.0 - p.y * 55.0)
+				var fold := 0.0050 * sin(round_it * 8.0 + p.y * 16.0) + 0.002 * sin(round_it * 3.0 - p.y * 34.0)
 				out.points[i] = p + Vector3(sin(round_it), 0.0, -cos(round_it)) * fold * low
 		out.swell(0, Vector3(0.0, 1.420, -0.110), Vector3(0.050, 0.070, 0.05), Vector3(0, 0, -0.010), false)
 	out.smooth()

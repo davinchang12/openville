@@ -438,6 +438,8 @@ func _reach(body: Node3D, which: int) -> float:
 
 func _hands() -> void:
 	var body := _made()
+	body._way = Motion.LOOSE
+	body._choose_stand()
 	body.set_pose("stand")
 	body.settle()
 	var open := _reach(body, 1)

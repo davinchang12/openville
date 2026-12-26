@@ -30,12 +30,14 @@ const HANDS := {
 	BEHIND: [Vector3(0.018, 0.960, 0.195), Vector3(0.012, 0.935, 0.215), Vector3(1.0, 0.0, 0.3)],
 	BELT: [Vector3(0.118, 1.000, -0.155), Vector3(0.118, 1.000, -0.155), Vector3(0.8, 0.0, 1.0)],
 	LEANING: [Vector3(-0.075, 1.150, -0.215), Vector3(-0.095, 1.195, -0.185), Vector3(1.0, -0.8, 0.2)],
-	CROSSED: [Vector3(-0.075, 1.150, -0.215), Vector3(-0.095, 1.195, -0.185), Vector3(1.0, -0.8, 0.2)],
+	CROSSED: [Vector3(-0.140, 1.165, -0.205), Vector3(-0.150, 1.215, -0.190), Vector3(1.0, -0.8, 0.2)],
 	ON_HIP: [null, Vector3(0.212, 1.005, -0.030), Vector3(1.0, 0.0, 0.25)],
 	POCKETS: [Vector3(0.152, 0.940, -0.045), Vector3(0.152, 0.940, -0.045), Vector3(1.0, 0.0, 0.9)],
 	ONE_POCKET: [Vector3(0.152, 0.940, -0.045), null, Vector3(1.0, 0.0, 0.9)],
-	HOLDS_ARM: [null, Vector3(-0.140, 1.090, -0.135), Vector3(1.0, -0.7, 0.3)],
+	HOLDS_ARM: [null, Vector3(-0.108, 1.095, -0.140), Vector3(1.0, -0.7, 0.3)],
 }
+## How far their hands are closed then, round an arm or in a pocket.
+const FOLDED := {CROSSED: [0.55, 0.60], HOLDS_ARM: [0.2, 0.65], LEANING: [0.4, 0.4], FRONT: [0.35, 0.45], BEHIND: [0.45, 0.35], BELT: [0.6, 0.6], ON_HIP: [0.2, 0.45]}
 ## The leg that carries most of the weight all the time (-1: the left), in the ways to stand
 ## that have one. In the others it goes from one to the other.
 const CARRIES := {EASY_LEFT: -1.0, EASY_RIGHT: 1.0, CROSSED: 1.0, ON_HIP: 1.0, POCKETS: -1.0, ONE_POCKET: 1.0, HOLDS_ARM: -1.0}

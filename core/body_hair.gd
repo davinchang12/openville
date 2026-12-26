@@ -179,7 +179,7 @@ const STYLES := {
 	"braids": {"cap": "crop", "far": ["gathered", "long"], "combs": [
 		{"rows": [[0.05, 62, 298, 15], [0.26, 34, 326, 16], [0.50, 0, 360, 14], [0.72, 0, 360, 10], [0.92, 0, 360, 6]], "go": Vector3(1.0, -0.05, 0.55), "long": 0.40, "wide": 0.0135, "thick": 0.010, "drop": 0.60, "lift": 0.010, "wild": 0.12, "steps": 7, "loose": true, "low": true, "blunt": true}]},
 	"tail": {"cap": "gathered", "far": ["gathered", "tail"], "combs": [DRAWN,
-		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "wild": 0.30, "steps": 8, "loose": true, "low": true}]},
+		{"rows": [[0, 0, 360, 11]], "from": Vector3(0.0, 1.712, 0.106), "round": 0.012, "go": Vector3(0.0, 0.25, 1.0), "long": 0.29, "wide": 0.026, "thick": 0.011, "drop": 0.42, "wild": 0.14, "steps": 7, "loose": true, "low": true}]},
 	"bun": {"cap": "gathered", "far": ["gathered", "bun"], "combs": [DRAWN]},
 	"plait": {"cap": "gathered", "far": ["gathered", "braid"], "combs": [
 		{"rows": [[0.0, 0, 360, 30], [0.34, 0, 360, 18]], "to": Vector3(0.0, 1.622, 0.104), "long": 0.22, "wide": 0.030, "thick": 0.0045, "lift": 0.003, "steps": 6, "low": true}]},
@@ -278,7 +278,7 @@ static func _bundle(out: RefCounted, comb: Dictionary, from: Vector3, round_it: 
 	var wide: float = comb["round"]
 	var aside := Vector3(sin(round_it), cos(round_it), 0.0) * wide
 	if comb.has("go"):
-		_lock(out, comb, from + aside, dice, part_of_body, aside * 5.0)
+		_lock(out, comb, from + aside, dice, part_of_body, aside * 3.0)
 		return
 	# (Wound round a knot.)
 	var p := from + Vector3(sin(round_it), 0.0, cos(round_it)) * wide
@@ -449,11 +449,11 @@ static func beard(part_of_body: float) -> RefCounted:
 				var across := down.cross(n).normalized()
 				var held := Loft.hold(TRUNK, 2.0)
 				var first: int = out.points.size()
-				var long := dice.randf_range(0.022, 0.034)
+				var long := dice.randf_range(0.018, 0.038)
 				for k in 3:
 					var on := k / 2.0
 					var at := p + down * long * on + n * (0.001 + 0.007 * sin(PI * minf(1.0, on + 0.25)))
-					var wide := 0.021 * (1.0 - 0.80 * on * on)
+					var wide := 0.021 * (1.0 - 0.96 * on * on)
 					for edge: float in [-0.5, 0.0, 0.5]:
 						out.point(at + across * edge * wide + n * (0.0025 if edge == 0.0 else -0.0015), part_of_body, 0.92, held)
 						out.normals.append((n + across * edge).normalized())
