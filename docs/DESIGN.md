@@ -146,6 +146,7 @@ core/
   plants.gd        what grows on the island, from content/base/plants: a kind of tree is one mesh close by, and from afar all kinds together are one draw
   trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets
   fallen.gd        who lies on the ground, and a way round them for whoever walks there
+  limp.gd          a falling body: fourteen points and the lengths between them, joints that bend as real ones do, and what is under them; the nearest few at a time, and nothing once it lies still
   undergrowth.gd   grass, ferns, palmettos, flowers, reeds and stones about you: a fixed number of each in a window that goes with the eye, put in their places by the graphics card
   roadside.gd      beside the roads out of town: rails at bends and drops, reflector posts, a power line, fences along fields, boards that say where a road goes
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take

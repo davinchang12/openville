@@ -5,6 +5,7 @@ extends RefCounted
 const Humanoid := preload("res://core/humanoid.gd")
 const Limp := preload("res://core/limp.gd")
 const Body := preload("res://core/body_mesh.gd")
+const HitVolumes := preload("res://core/hit_volumes.gd")
 const Injury := preload("res://core/injury.gd")
 const Screen := preload("res://core/screen.gd")
 const STEP := 1.0 / 60.0
@@ -35,6 +36,7 @@ func run(t: Node) -> void:
 	await _gets_up()
 	_keep_their_feet()
 	await _costs()
+	await _on_a_car()
 	camera.free()
 
 
@@ -297,6 +299,69 @@ func _by_a_wall() -> void:
 		through = maxf(through, most[0])
 		body.free()
 	_t.check(through < 0.03, "nobody is thrown into a wall: no joint gets further than its face (%.3f m)" % through)
+
+
+## A car that stands there bears them as it is drawn; it drives off, and they are on the road.
+func _on_a_car() -> void:
+	await _clear()
+	var main: Node = await _t.world()
+	var camera := Camera3D.new()
+	main.add_child(camera)
+	camera.global_position = HERE + Vector3(0, 2, 6)
+	camera.make_current()
+	_box(Vector3(0, -1, 0), Vector3(60, 2, 60))
+	await _t.frames(2)
+	var car: Node3D = main.spawn_vehicle("base.hatchback", HERE + Vector3(0, 0.05, 0), 0.0, "test:lain_on")
+	await _t.frames(60)
+	var stood := car.global_position
+	var hull: AABB = car.hull
+	var lay := 0
+	var inside := 0.0
+	var wrong: Array[String] = []
+	var low := INF
+	var after := 0.0
+	for k in 4:
+		car.global_position = stood
+		await _t.frames(2)
+		var body := _made(k)
+		body.global_position = stood + Vector3(0.1 * k - 0.15, hull.end.y + 0.05, hull.get_center().z)
+		body.rotation.y = k * 1.3
+		body.fall(Vector3(0.6, 0.4, 0), &"blow")
+		body.set_process(false)
+		_until_rests(body)
+		var at := _joints(body)
+		lay += 1 if _middle(body).y > stood.y + 0.6 else 0
+		for i in Limp.TRUNK:
+			var top := HitVolumes.vehicle(car, (at[i] as Vector3) + Vector3.UP * 1.5, Vector3.DOWN, 3.0)
+			if not top.is_empty():
+				inside = maxf(inside, float((top["at"] as Vector3).y) - (at[i] as Vector3).y)
+		var what := _wrong(body)
+		if what != "":
+			wrong.append("%d: %s" % [k, what])
+		car.global_position = stood + Vector3(0, 0, 20)
+		await _t.frames(2)
+		body.global_position.y = HERE.y
+		for i in 300:
+			if not body.is_limp():
+				break
+			body._process(STEP)
+		at = _joints(body)
+		for i in Limp.TRUNK:
+			after = maxf(after, (at[i] as Vector3).y - HERE.y)
+			low = minf(low, (at[i] as Vector3).y - HERE.y)
+		body.free()
+	_t.check(lay == 4 and inside < 0.12 and wrong.is_empty(), "on the roof of a car that stands there they lie on it (%d of 4), not in it (%.2f m), joints as they should be (%s)" % [lay, inside, wrong])
+	_t.check(after < 0.5 and low > 0.0, "and once it drives off they are on the road (%.2f to %.2f m over it)" % [low, after])
+	camera.free()
+	await _clear()
+
+
+## (Whoever lies on a car is kept for as long as they lie there: it may drive off.)
+func _until_rests(body: Node3D) -> void:
+	for i in 480:
+		if not body.is_limp() or body._limp.rests:
+			return
+		body._process(STEP)
 
 
 # --- Not all of them ----------------------------------------------------------------------------------
