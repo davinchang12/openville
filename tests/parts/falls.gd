@@ -249,7 +249,7 @@ func _over_a_kerb() -> void:
 	var over := 0.0
 	for k in 8:
 		var body := _made(k)
-		body.global_position = HERE + Vector3(-0.8 - 0.05 * k, 0, 0)
+		body.global_position = HERE + Vector3(-0.35 - 0.04 * k, 0, 0)
 		body.rotation.y = PI * 0.5 if k % 2 else -PI * 0.5
 		body.fall(Vector3(2.0, 0.5, 0), &"blow")
 		_until_still(body, Vector3.ZERO, 0.0)
