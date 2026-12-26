@@ -1,7 +1,7 @@
-name: Scout lighter
+name: Scout lighter engine
 on:
   push:
-    branches: [scout/lighter]
+    branches: [scout/lighter-engine]
 permissions:
   contents: read
 jobs:
@@ -33,7 +33,7 @@ jobs:
           pip install -q --only-binary :all: --require-hashes -r scons.txt
           mkdir -p template
           lscpu | grep "Model name"; free -g | head -2
-          time sh tools/build_template.sh "$PWD/template/web_nothreads_release.zip" ${{ matrix.options }} > build.txt 2>&1 || { tail -60 build.txt; exit 1; }
+          time bash tools/build_template.sh "$PWD/template/web_nothreads_release.zip" ${{ matrix.options }} > build.txt 2>&1 || { tail -60 build.txt; exit 1; }
           tail -8 build.txt
       - run: |
           unzip -l template/*.zip; mkdir x; unzip -q -d x template/*.zip; gzip -9 -k x/godot.wasm; brotli -k x/godot.wasm 2>/dev/null || true; ls -l x
@@ -42,15 +42,16 @@ jobs:
           name: template-${{ matrix.name }}
           path: template
           retention-days: 7
-  code:
-    name: code ${{ matrix.n }}
+  engine:
+    name: engine ${{ matrix.n }}
+    needs: template
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix: {n: [1, 2, 3]}
-    env: {ARMS: "now=d93e25c1:official:- step30=d93e25c1:official:step30 empty=d93e25c1:official:empty400"}
-    steps: &play
+      matrix: {n: [1, 2, 3, 4]}
+    env: {ARMS: "official=d93e25c1:official:- same=d93e25c1:same:- speed=d93e25c1:speed:- full=d93e25c1:full:-"}
+    steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: actions/download-artifact@v4
@@ -83,13 +84,3 @@ jobs:
           name: ab-${{ github.job }}-${{ matrix.n }}
           path: pace/ab.json
           retention-days: 7
-  engine:
-    name: engine ${{ matrix.n }}
-    needs: template
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix: {n: [1, 2, 3, 4]}
-    env: {ARMS: "official=d93e25c1:official:- same=d93e25c1:same:- speed=d93e25c1:speed:- full=d93e25c1:full:-"}
-    steps: *play
