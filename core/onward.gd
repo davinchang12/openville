@@ -23,7 +23,7 @@ var _from := Vector3.ZERO  # where they stood before the last step
 var _stepped := false
 var _went := Vector3.ZERO  # in that step
 var _usual := 0.0
-var _looks: Array = []  # what of them is moved on now
+var _looks := {}  # what of them is moved on now -> where it rests
 
 
 func setup(rig: Node3D) -> void:
@@ -70,26 +70,30 @@ func _on_picture() -> void:
 			continue
 		var look: Node3D = one._model
 		var on: Vector3 = one.get_global_basis().inverse() * by
-		look.position.x = on.x
-		look.position.z = on.z
 		if not _looks.has(look):
-			_looks.append(look)
+			_looks[look] = look.position
+		look.position.x = _looks[look].x + on.x
+		look.position.z = _looks[look].z + on.z
 
 
-## Whoever the camera follows, if they go by steps and with one of them to a picture.
+## Whoever the camera follows, if they go by steps and with one of them to a picture: you on your own
+## feet, or what you drive on wheels. (Not what carries you: that has its own way of going, and you
+## would shake in your seat.)
 func _whom() -> Node3D:
 	if Screen.steps != Screen.STEPS_HALVED or not is_instance_valid(_rig):
 		return null
 	var target: Variant = _rig.target
-	if not is_instance_valid(target) or not (target.is_in_group("player") or target.get("handling")):
+	if not is_instance_valid(target):
 		return null
-	return target
+	if target.is_in_group("player"):
+		return null if target._collider.disabled else target
+	return target if target.get("handling") and is_instance_valid(target.driver) and target.driver.is_in_group("player") else null
 
 
 func _put_back() -> void:
 	by = Vector3.ZERO
 	for look: Variant in _looks:
 		if is_instance_valid(look):
-			look.position.x = 0.0
-			look.position.z = 0.0
+			look.position.x = _looks[look].x
+			look.position.z = _looks[look].z
 	_looks.clear()

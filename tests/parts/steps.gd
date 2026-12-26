@@ -160,19 +160,27 @@ func _drive(id: String, out: Dictionary) -> void:
 func _evenly() -> void:
 	var car := await _take("base.sedan", Vector3(0, 0.1, 200), 15.0)
 	Input.action_press("move_forward")
-	Engine.max_fps = 20 * FASTER
+	# (Without a screen there are sixty pictures a second and no other number, whatever is asked for.)
+	Engine.max_fps = 60
+	Engine.time_scale = 3.0
+	Engine.physics_ticks_per_second = 90
 	var eye := Eye.new()
 	eye.process_priority = 1000
 	eye.car = car
 	eye.rig = main.camera_rig
 	main.add_child(eye)
 	await _for(4.0)
+	Engine.time_scale = FASTER
+	Engine.physics_ticks_per_second = Screen.steps * FASTER
 	Engine.max_fps = 0
+	var pictures := eye.seen.size()
+	var metres: float = eye.seen[0][1].distance_to(eye.seen[-1][1]) if pictures > 0 else 0.0
+	t.check(pictures > 50 and metres > 40.0, "the car is seen in %d pictures, over %.0f m" % [pictures, metres])
 	var off: Array[float] = []
 	for what: int in [1, 2, 3]:
 		var sum := 0.0
 		var many := 0
-		for i in range(eye.seen.size() / 3, eye.seen.size() - 2):
+		for i in range(pictures / 3, pictures - 2):
 			var went := func(k: int) -> float: return Vector2(eye.seen[k][what].x - eye.seen[k - 1][what].x, eye.seen[k][what].z - eye.seen[k - 1][what].z).length()
 			var way := 0.0
 			var time := 0.0
@@ -183,8 +191,7 @@ func _evenly() -> void:
 			many += 1
 		off.append(sqrt(sum / maxi(many, 1)))
 	eye.free()
-	t.check(off[0] > 0.2 and off[1] < 0.1 and off[2] < 0.1, "with three steps to two pictures the car is %.2f off its speed from one to the next, what is seen of it %.2f and the camera %.2f (rms)" % off)
-	Engine.max_fps = 0
+	t.check(off[0] > 0.2 and off[1] < 0.1 and off[2] < 0.1, "with three steps to two pictures the car goes %.2f off its speed from one to the next, what is seen of it %.2f and the camera %.2f (rms)" % off)
 	await _leave(car)
 	t.check(main.player._model.position.x == 0.0 and main.player._model.position.z == 0.0, "and out of it you are drawn where you stand")
 
