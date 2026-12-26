@@ -109,7 +109,7 @@ func setup(p_world: Node) -> void:
 	world = p_world
 	_gen = world.world_gen
 	_plan = CityPlan.of(world.city_cfg)
-	_dice.randomize()
+	_dice.seed = randi()
 	Animal.land = self
 	for def: Dictionary in Content.kinds("animals").values():
 		for life: Dictionary in def["lives"]:

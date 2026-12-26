@@ -74,7 +74,7 @@ func _init(p_car: Node3D, p_seat: int, p_who: Node3D, id: String, p_skill := 0.3
 	weapon = Weapon.new(id)
 	_world = car.get_tree().get_first_node_in_group("world_root")
 	_side = _world._driving_side()
-	dice.randomize()
+	dice.seed = randi()
 
 
 ## Can someone with this fire it with one hand, out of a window?

@@ -52,6 +52,7 @@ var _dice := RandomNumberGenerator.new()
 
 
 func setup(world: Node) -> void:
+	_dice.seed = randi()
 	_world = world
 	_player = world.player
 	_air = 1000.0 * fposmod(world.day_night.time_of_day, 1.7)

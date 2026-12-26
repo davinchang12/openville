@@ -91,6 +91,7 @@ var _sky_rng := RandomNumberGenerator.new()  # lightning; _rng is reseeded by sc
 
 func setup(p_day_night: Node, region: Dictionary) -> void:
 	add_to_group("weather")
+	_sky_rng.seed = randi()
 	day_night = p_day_night
 	climate = region.get("climate", ANY_CLIMATE)
 	world_seed = int(region.get("world", {}).get("seed", 1))
