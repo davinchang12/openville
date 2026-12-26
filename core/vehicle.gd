@@ -295,12 +295,17 @@ func _update_engine_sound(max_speed: float) -> void:
 	elif not running and _engine.playing:
 		_engine.stop()
 	var load_factor := absf(speed) / maxf(1.0, max_speed)
+	var note := 0.75 + load_factor * 1.1
+	var loud := -8.0 + load_factor * 6.0
 	if gears:
-		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * gears.note()
-		_engine.volume_db = -9.0 + clampf(gears.revs, 0.0, 1.0) * 6.0
-	else:
-		_engine.pitch_scale = float(def.get("engine_pitch", 1.0)) * (0.75 + load_factor * 1.1)
-		_engine.volume_db = -8.0 + load_factor * 6.0
+		note = gears.note()
+		loud = -9.0 + clampf(gears.revs, 0.0, 1.0) * 6.0
+	note *= float(def.get("engine_pitch", 1.0))
+	# (A browser is told of every change, and these are too small to hear.)
+	if absf(note - _engine.pitch_scale) > 0.005:
+		_engine.pitch_scale = note
+	if absf(loud - _engine.volume_db) > 0.2:
+		_engine.volume_db = loud
 
 
 ## What a practised driver gets out of the same tyres (core/skills.gd).

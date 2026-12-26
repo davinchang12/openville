@@ -1279,13 +1279,14 @@ func _process(delta: float) -> void:
 		target = _ring[_index]
 
 	var was := get_position()
+	var here := was
 	var pace := speed * (3.2 if state == "flee" else 1.0)
 	_body.animate(pace, delta)
-	var to_target := target - get_position()
+	var to_target := target - was
 	to_target.y = 0.0
 	var step := pace * delta
 	if to_target.length() <= step:
-		position = Vector3(target.x, get_position().y, target.z)
+		position = Vector3(target.x, was.y, target.z)
 		if is_crossing():
 			if _wait_axis == "":
 				_path.pop_front()
@@ -1310,10 +1311,12 @@ func _process(delta: float) -> void:
 				var options := _crossings_at(corner)
 				if not options.is_empty() and randf() < cross_chance:
 					plan_crossing(options[randi() % options.size()])
+		here = get_position()
 	else:
-		position += to_target.normalized() * step
+		here += to_target.normalized() * step
 		rotation.y = atan2(-to_target.x, -to_target.z)
-	position.y = _ground_y(get_position())
+	here.y = _ground_y(here)
+	position = here
 	# (Left out of town, by a chase or a fight or a throw or a car, the way home is over
 	# the ground that is there, not at the height of the city's streets; and where it is
 	# over water, or off the side of a bridge, it ends at the edge.)

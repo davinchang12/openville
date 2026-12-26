@@ -152,8 +152,11 @@ func animate(body_y: float, delta: float) -> void:
 		_bounce = signf(_bounce) * BODY_TRAVEL  # bump stops
 		_bounce_speed = 0.0
 	var rate := minf(1.0, 10.0 * delta)
-	_model.rotation.x = lerp_angle(_model.get_rotation().x, pitch + lean.x, rate)
-	_model.rotation.z = lerp_angle(_model.get_rotation().z, roll + lean.y, rate)
+	# (One turn, not one round each axis: all that is on the model is told of each.)
+	var turned := _model.get_rotation()
+	turned.x = lerp_angle(turned.x, pitch + lean.x, rate)
+	turned.z = lerp_angle(turned.z, roll + lean.y, rate)
+	_model.rotation = turned
 	_model.position.y = _bounce + _reared()
 	_place_wheels(body_y)
 
