@@ -612,6 +612,14 @@ static func _measured(face: Array) -> void:
 		face[4] = Shapes.outward(face[0]).normalized()
 
 
+## From where to where a mark goes along the skin it is on.
+static func span_of(mark: Dictionary) -> Vector2:
+	var span := Vector2(INF, -INF)
+	for at: Array in mark["shape"]:
+		span = Vector2(minf(span.x, at[0]), maxf(span.y, at[0]))
+	return span
+
+
 ## Two points are the corners of a rectangle. Always counter-clockwise.
 static func _outline(raw: Array) -> PackedVector2Array:
 	var out := PackedVector2Array()

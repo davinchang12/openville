@@ -63,8 +63,6 @@
 					{"from": "side", "shape": [[-1.1, 0.42], [1.1, 0.5]], "color": "dark", "material": "plastic", "sunk": -0.014},
 					{"from": "back", "shape": [[0.82, 0.7], [1.2, 0.7], [1.2, 1.32], [0.84, 1.32]], "color": "ketchup", "material": "gloss", "mirror": true, "depth": [2.5, 9]},
 					{"from": "back", "shape": [[0.835, 0.88], [1.2, 0.88], [1.2, 1.12], [0.84, 1.12]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.5, 9]},
-					{"from": "back", "shape": [[0.845, 1.24], [1.2, 1.24], [1.2, 1.3], [0.85, 1.3]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.5, 9]},
-					{"from": "back", "shape": [[0.84, 0.78], [1.2, 0.85]], "color": "white", "material": "plastic", "mirror": true, "depth": [2.5, 9]},
 					{"from": "back", "shape": [[-1.2, 0.32], [1.2, 0.56]], "color": "dark", "material": "plastic", "depth": [2.5, 9]},
 					{"from": "back", "shape": [[-0.006, 0.58], [0.006, 0.58], [0.006, 2.38], [-0.006, 2.38]], "color": "dark", "material": "plastic"},
 					{"from": "back", "shape": [[-0.76, 0.6045], [-0.76, 0.5955], [0.76, 0.5955], [0.76, 0.6045]], "color": "dark", "material": "plastic"},

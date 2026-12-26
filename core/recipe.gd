@@ -21,6 +21,10 @@ const AT_ONCE := 150
 ## (m) is less than the few pixels of the viewport's `mesh_lod_threshold`. About 7 m off on a
 ## phone, 20 on a large screen.
 const FINEST := 0.026
+## While marks are painted on a skin from one side its faces lie in so many heaps, one behind
+## the other along it, and those too long for one in a heap of their own: a mark looks only
+## through those it reaches.
+const HEAPS := 7
 ## A number plate lower than this (m) has small letters: a motorbike's.
 const SMALL_PLATE := 0.075
 ## How far a cover (a lit signal, a broken window) stands off the faces it covers (m).
@@ -35,6 +39,9 @@ var _skin: Material  # what the whole of it is finished with, null if each part 
 var _todo: Array[Callable] = []
 var _faces: Array = []  # of the part being worked on
 var _aside: Array = []  # those of them that look another way than the marks being painted
+var _heaps: Array[Array] = []  # and those that look that way (none: they are in _faces)
+var _heaps_from := 0.0
+var _heap_long := 1.0
 var _bare := {}  # part -> its faces before anything is painted on it, where they are wanted again
 var _simple := {}  # part -> its faces as seen from afar, where they were needed before
 var _further := {}  # part -> what stands in for it from further off
@@ -117,16 +124,50 @@ func _skin_over(index: int, part: Dictionary, points: Array[PackedVector3Array],
 
 ## The next marks are from this side: the faces that look another way wait ("": all are back).
 func _turn_to(side: String) -> void:
-	_faces = _faces + _aside
+	for heap in _heaps:
+		_faces += heap
+	_heaps = []
+	_faces += _aside
 	_aside = []
-	if side != "":
-		var split := ModelFaces.looking(_faces, side)
-		_faces = split[0]
-		_aside = split[1]
+	if side == "":
+		return
+	var split := ModelFaces.looking(_faces, side)
+	_faces = []
+	_aside = split[1]
+	var along: int = ModelFaces.SEEN_FROM[side][2]
+	var least := INF
+	var most := -INF
+	for face: Array in split[0]:
+		var box: AABB = face[3]
+		least = minf(least, box.position[along])
+		most = maxf(most, box.end[along])
+	_heaps_from = least
+	_heap_long = maxf((most - least) / HEAPS, 0.01)
+	for i in HEAPS + 1:
+		_heaps.append([])
+	for face: Array in split[0]:
+		var box: AABB = face[3]
+		var first := _heap_at(box.position[along])
+		_heaps[first if first == _heap_at(box.end[along]) else HEAPS].append(face)
+
+
+func _heap_at(place: float) -> int:
+	return clampi(int((place - _heaps_from) / _heap_long), 0, HEAPS - 1)
 
 
 func _mark(mark: Dictionary, far: bool) -> void:
-	_faces = ModelFaces.paint(_faces, mark, far)
+	if _heaps.is_empty():
+		_faces = ModelFaces.paint(_faces, mark, far)
+		return
+	var span := ModelFaces.span_of(mark)
+	var first := _heap_at(span.x)
+	var last := _heap_at(span.y)
+	var mirrored: bool = mark.get("mirror", false)
+	for i in _heaps.size():
+		if _heaps[i].is_empty():
+			continue
+		if i == HEAPS or (i >= first and i <= last) or (mirrored and i >= _heap_at(-span.y) and i <= _heap_at(-span.x)):
+			_heaps[i] = ModelFaces.paint(_heaps[i], mark, far)
 
 
 func _sort(index: int) -> void:

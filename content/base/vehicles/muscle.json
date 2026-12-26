@@ -47,7 +47,7 @@
 					{"from": "front", "shape": [[-0.52, 0.275], [0.52, 0.385]], "color": "dark", "material": "net", "sunk": 0.008},
 					{"from": "front", "shape": [[-0.18, 0.288], [0.18, 0.368]], "color": "white", "material": "plate", "sunk": -0.01},
 					{"from": "front", "shape": [[0.6, 0.3], [0.76, 0.31], [0.76, 0.37], [0.62, 0.37]], "color": "dark", "material": "plastic", "mirror": true, "sunk": 0.015},
-					{"from": "back", "shape": [[-0.86, 0.66], [0.86, 0.66], [0.84, 0.885], [-0.84, 0.885]], "color": "dark", "material": "gloss", "depth": [2.12, 9], "sunk": 0.015},
+					{"from": "back", "shape": [[-0.765, 0.66], [0.765, 0.66], [0.765, 0.885], [-0.765, 0.885]], "color": "dark", "material": "gloss", "depth": [2.12, 9], "sunk": 0.015},
 					{"from": "back", "shape": [[0.27, 0.695], [0.4, 0.695], [0.4, 0.85], [0.27, 0.85]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.12, 9]},
 					{"from": "back", "shape": [[0.445, 0.695], [0.575, 0.695], [0.575, 0.85], [0.445, 0.85]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.12, 9]},
 					{"from": "back", "shape": [[0.62, 0.695], [0.75, 0.695], [0.75, 0.85], [0.62, 0.85]], "color": "ketchup", "material": "light", "mirror": true, "role": "tail_lamp", "depth": [2.12, 9]},
