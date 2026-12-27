@@ -132,16 +132,23 @@ func _straight_from_the_title() -> void:
 	var anew := _laid_out()
 	var car: Variant = _world.dynamic_root.get_children().filter(func(one: Node) -> bool: return one.is_in_group("vehicle"))[0]
 	await _t.frames(60)
-	_world.untouched = _world.dynamic_root.get_child_count()
+	_world.untouched = _world.laid_out()
 	_saving.start_new(3)
-	_t.check(is_instance_valid(car) and car.is_inside_tree() and _world.untouched == -1, "a new game from the title a start opens with goes into what is laid out already")
+	_t.check(is_instance_valid(car) and car.is_inside_tree() and _world.untouched.is_empty(), "a new game from the title a start opens with goes into what is laid out already")
 	var kept := _laid_out()
 	var moved := anew.keys().filter(func(key: String) -> bool: return not kept.has(key) or kept[key][0] != anew[key][0] or (kept[key][1] as Vector2).distance_to(anew[key][1]) > 0.1)
 	_t.check(kept.size() == anew.size() and anew.size() > 50 and moved.is_empty(), "and all is there, and where it is when it is laid out anew (%d things %s)" % [kept.size(), moved])
-	_world.untouched = _world.dynamic_root.get_child_count()
+	_world.untouched = _world.laid_out()
 	car.global_position.x += 1.0
 	_saving.start_new(3)
 	_t.check(_laid_out() == anew, "after one was pushed under the title everything is laid out anew")
+	_world.untouched = _world.laid_out()
+	var gone: Node3D = _world.dynamic_root.get_children().filter(func(one: Node) -> bool: return one.is_in_group("vehicle"))[0]
+	_world.dynamic_root.remove_child(gone)
+	_world.spawn_vehicle(gone.vehicle_id, gone.home.origin, 0.0, "taken:1")
+	gone.queue_free()
+	_saving.start_new(3)
+	_t.check(_laid_out() == anew, "and so it is after one drove off and another came for it")
 	_saving.load_from(1)
 
 

@@ -40,6 +40,12 @@ func run(t: Node) -> void:
 		radio._air += 1.0
 	await t.frames(10)
 	t.check(radio._inside.playing and not radio._outside.playing, "and heard inside it")
+	main.city.set("unseen", true)
+	await t.frames(2)
+	var silent: bool = not radio._inside.playing and not radio._outside.playing
+	main.city.set("unseen", false)
+	await t.frames(3)
+	t.check(silent and radio._inside.playing, "silent while the dark is spent on long pictures, in which it would break up, and on again after them")
 	player.exit_vehicle()
 	await t.frames(10)
 	t.check(radio._outside.playing and not radio._inside.playing and radio._outside.global_position.distance_to(car.global_position) < 2.0, "got out, it plays on where the car stands")

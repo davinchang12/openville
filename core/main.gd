@@ -125,8 +125,9 @@ var _sun: DirectionalLight3D
 var _environment: Environment
 var _dynamic_counter := 0
 var _respawn_queue: Array[Dictionary] = []  # {key, spawn, time}
-## So much has been laid out, and nobody has played in it yet (core/menu.gd: the title a start opens with). -1: somebody has.
-var untouched := -1
+## What has been laid out (`laid_out`) for as long as nobody has played in it (core/menu.gd: the title a
+## start opens with), and then nothing.
+var untouched := PackedInt64Array()
 
 
 func _ready() -> void:
@@ -689,10 +690,18 @@ func spawn_region_state() -> void:
 	Systems.populate(systems)
 
 
+## Every thing and vehicle there is, by the number the engine knows it by.
+func laid_out() -> PackedInt64Array:
+	var out := PackedInt64Array()
+	for child in dynamic_root.get_children():
+		out.append(child.get_instance_id())
+	return out
+
+
 ## Has nobody played in what was laid out, and has the town's traffic, which goes on under the title,
 ## left it as it was? Then it need not be laid out again.
 func _is_as_laid_out() -> bool:
-	if untouched != dynamic_root.get_child_count() or not _respawn_queue.is_empty():
+	if untouched.is_empty() or untouched != laid_out() or not _respawn_queue.is_empty():
 		return false
 	for child in dynamic_root.get_children():
 		if child.is_in_group("vehicle") and not String(child.key).begins_with("own:"):
@@ -1062,7 +1071,7 @@ func apply(data: Dictionary) -> void:
 		_put_back_own_cars()
 	else:
 		spawn_region_state()
-	untouched = -1
+	untouched.clear()
 	var world: Dictionary = data.get("world", {})
 	for gone in world.get("removed", []):
 		var node := _find_by_key(String(gone))

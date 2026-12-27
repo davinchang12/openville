@@ -92,7 +92,7 @@ func setup(world: Node) -> void:
 		Row.by_finger = true
 	if get_tree().current_scene == world:
 		world.ready.connect(func() -> void:
-			world.untouched = world.dynamic_root.get_child_count()
+			world.untouched = world.laid_out()
 			open_title(), CONNECT_ONE_SHOT)
 
 
@@ -235,7 +235,8 @@ func _through_the_dark(change: Callable) -> void:
 	await _until_it_is_there(true)
 	_busy = false
 	_seen_again()
-	_get_light()
+	if _dark == 0:  # (or it stays dark for you to wake up elsewhere, which sees to the light itself)
+		_get_light()
 
 
 ## In GETS_DARK by the clock, however few pictures that is. (A tween's time is the game's, which counts
