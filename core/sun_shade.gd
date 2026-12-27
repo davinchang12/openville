@@ -50,7 +50,7 @@ const PICTURES := 2
 ## A tile's draw is about so long (µs), for core/screen.gd.
 const TAKES := 150.0
 ## What throws shade on a tile is gathered for so long in a picture (µs), and kept until the sun has gone on
-## so far (a cosine): nine times in ten there is nothing to do for a tile but to draw it.
+## so far (a cosine): near you a tile is drawn some twenty times meanwhile.
 const GATHER := 100.0
 const KEEPS := 0.9962  # 5 degrees
 ## The middle tile is another one once you are so far into that (m, of the fine map's).
