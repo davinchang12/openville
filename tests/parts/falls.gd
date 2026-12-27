@@ -335,6 +335,7 @@ func _by_a_wall() -> void:
 	await _t.frames(2)
 	var through := -INF
 	var at_rest := -INF
+	var nearest := ""  # who that is, and with what of them
 	var feet := 0.0
 	var whose := ""
 	var high := 0
@@ -355,8 +356,11 @@ func _by_a_wall() -> void:
 				if x > most[0]:
 					most[0] = x
 					most[1] = "%d: %d after %.2f s, its own at %.2f" % [k, i, body._limp.time if body._limp else -1.0, body._limp._p[i].x - HERE.x - 1.2 if body._limp else 0.0])
-		for at: Vector3 in _joints(body):
-			at_rest = maxf(at_rest, at.x - HERE.x - 1.2)
+		var lying := _joints(body)
+		for i in lying.size():
+			if (lying[i] as Vector3).x - HERE.x - 1.2 > at_rest:
+				at_rest = (lying[i] as Vector3).x - HERE.x - 1.2
+				nearest = "%d: %d" % [k, i]
 		var up := _foot_up(_joints(body), func(_p: Vector3) -> float: return 0.0)
 		high += 1 if up > FOOT_LIES else 0
 		if up > feet:
@@ -368,7 +372,7 @@ func _by_a_wall() -> void:
 			through = most[0]
 			which = most[1]
 		body.free()
-	_t.check(at_rest < 0.0 and through < 0.3 and longest <= 6, "nobody lies in the wall they are thrown at (%.3f m), nor is a foot in it on the way for more than a moment (%.3f m, %s; more than %.2f m for %d pictures at the longest)" % [at_rest, through, which, GRAZES, longest])
+	_t.check(at_rest < 0.0 and through < 0.3 and longest <= 6, "nobody lies in the wall they are thrown at (%.3f m, %s), nor is a foot in it on the way for more than a moment (%.3f m, %s; more than %.2f m for %d pictures at the longest)" % [at_rest, nearest, through, which, GRAZES, longest])
 	_t.check(feet < FOOT_LIES, "and their feet come down it before they lie still (%.2f m at the most, %d of 16 up; %s)" % [feet, high, whose])
 
 

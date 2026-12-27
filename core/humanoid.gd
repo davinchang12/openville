@@ -14,6 +14,7 @@ const Body := preload("res://core/body_mesh.gd")
 const Motion := preload("res://core/body_motion.gd")
 const Screen := preload("res://core/screen.gd")
 const Wardrobe := preload("res://core/wardrobe.gd")
+const Sheet := preload("res://core/people_sheet.gd")
 const Limp := preload("res://core/limp.gd")
 
 var shirt := "blue"
@@ -395,7 +396,11 @@ func _put_on() -> void:
 	var bald: bool = _how["head"] in ["shaved", "thin", "hijab"]
 	_paint.set_shader_parameter(&"looks", Vector4(_how["style"], _how["beard"], 1.0 if woman else 0.25, _how["clipped"]))
 	_paint.set_shader_parameter(&"hairline", 0.0 if bald else 1.0)
-	_paint.set_shader_parameter(&"figure", _how["figure"])
+	_paint.set_shader_parameter(&"hair", Vector4(Body.Hair.STYLES.get(_how["head"], {}).get("lies", 0.0), 1.0 if _how["head"] == "thin" else float(_how.get("temples", 0.0)), 1.0, 1.0 if _how["head"] == "hijab" else 0.0))
+	_paint.set_shader_parameter(&"cloth", Vector4(Body.folds(_how["top"]), Body.FOLDS_BELOW.get(_how["legs"], 1.0), Body.STUFF.get(_how["top"], 0), Body.STUFF.get(_how["legs"], 0)))
+	_paint.set_shader_parameter(&"sheet", Sheet.texture())
+	var figure: Vector4 = _how["figure"]
+	_paint.set_shader_parameter(&"figure", Vector4(figure.x, figure.y, figure.z, 1.0 if hangs else 0.0))
 	_paint.set_shader_parameter(&"cut", Vector4(top["hem"], Body.SLEEVES[top["sleeves"]][0][0], 0.085 if top["collar"] == "" and top["style"] == 0 and _how["head"] != "hijab" else 0.0, 1.0 if top.get("open", false) else 0.0))
 	var colors: Dictionary = _how["colors"]
 	for color: String in colors:
