@@ -1430,9 +1430,10 @@ func _shift() -> void:
 func _somebody_stands(way: int) -> bool:
 	if not is_inside_tree():
 		return false
+	way = Motion.LIKE.get(way, way)
 	var here := get_global_position()
 	for one: Node3D in get_tree().get_nodes_in_group(&"bodies"):
-		if one != self and one._way == way and one._pace == 0.0 and one.pose in SHIFTING and here.distance_squared_to(one.get_global_position()) < BESIDE * BESIDE:
+		if one != self and Motion.LIKE.get(one._way, one._way) == way and one._pace == 0.0 and one.pose in SHIFTING and here.distance_squared_to(one.get_global_position()) < BESIDE * BESIDE:
 			return true
 	return false
 
@@ -1618,7 +1619,7 @@ func _go_over(here: Transform3D) -> void:
 		ahead = (here.basis * Vector3(ahead.x, 0.0, ahead.z)).normalized()
 		var over := Motion.rolled(tip)
 		var to := here * at.origin - ahead * over.x * _size
-		to.y = Body.ANKLE + at.origin.y / _size - over.y
+		to.y = maxf(Body.ANKLE, Body.ANKLE + at.origin.y / _size - over.y)
 		var points := atan2(-ahead.x, -ahead.z)
 		if _gone[i] < 0.0:
 			_gone[i] = 0.0
@@ -1629,7 +1630,7 @@ func _go_over(here: Transform3D) -> void:
 			_gone[i] = 1.0 if down else smoothstep(0.0, 1.0, (on - _left_at[i]) / maxf(0.05, 0.97 - _left_at[i]))
 			var left := 1.0 - _gone[i]
 			to += _off_by[i] * left
-			to.y = maxf(to.y, Body.ANKLE) + CLEARS * sin(PI * _gone[i])
+			to.y += CLEARS * sin(PI * _gone[i])
 			points += _off_turn[i].x * left
 			tip += _off_turn[i].y * left
 		all = all and _gone[i] >= 1.0

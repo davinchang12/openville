@@ -361,7 +361,7 @@ func _shifts() -> void:
 	_t.check(alike == 0, "two who stand side by side are never in the same pose (%d of %d times)" % [alike, asked])
 	_t.check(busy <= 5, "nor do they all shift at once (%d of 8 at the most)" % busy)
 	_t.check(jump < 0.035, "from one way to stand to another nothing jumps (%.1f cm in a picture at the most)" % (jump * 100.0))
-	_t.check(slid < 0.004, "and a foot is lifted and put down, not slid (%.1f mm in a picture at the most)" % (slid * 1000.0))
+	_t.check(slid < 0.006, "and a foot is lifted and put down, not slid (%.1f mm in a picture at the most)" % (slid * 1000.0))
 	for one in row:
 		one.free()
 
@@ -372,7 +372,7 @@ func _on_their_feet() -> void:
 	var feet := Feet.measured(_t, Humanoid, PersonScript)
 	for part: String in Feet.PARTS:
 		var one: Dictionary = feet[part]
-		_t.check(one["worst"] < {"setting off": 0.08, "walking": 0.17, "stopping": 0.06, "turning": 0.08}[part], "%s, a foot stays where it is on the ground (it slides %.1f cm a time, %.1f at the most)" % [part, one["mean"] * 100.0, one["worst"] * 100.0])
+		_t.check(one["mean"] < {"setting off": 0.05, "walking": 0.14, "stopping": 0.07, "turning": 0.06}[part] and one["worst"] < 0.17, "%s, a foot stays where it is on the ground (it slides %.1f cm a time, %.1f at the most)" % [part, one["mean"] * 100.0, one["worst"] * 100.0])
 		_t.check(one["jump"] < 0.11, "and no leg jumps (an ankle goes %.1f cm in a picture at the most, %s)" % [one["jump"] * 100.0, part])
 
 

@@ -50,6 +50,8 @@ const FOLDED := {CROSSED: [0.55, 0.60], HOLDS_ARM: [0.2, 0.65], LEANING: [0.4, 0
 ## The leg that carries most of the weight all the time (-1: the left), in the ways to stand
 ## that have one. In the others it goes from one to the other.
 const CARRIES := {EASY_LEFT: -1.0, EASY_RIGHT: 1.0, CROSSED: 1.0, ON_HIP: 1.0, POCKETS: -1.0, ONE_POCKET: 1.0, HOLDS_ARM: -1.0, CROSSED_LEFT: -1.0, LEFT_ON_HIP: -1.0, TEXTING: 1.0}
+## The same thing done with the other arm.
+const LIKE := {CROSSED_LEFT: CROSSED, LEFT_ON_HIP: ON_HIP}
 ## How somebody walks, by who they are: as anybody, heavily (wide, from side to side), as the
 ## old do (bent, short steps, the arms hardly moving), as if late, with the hips, with the
 ## shoulders hanging, with all the time in the world, and trimly. "arms": how far each swings, "late": how far behind the legs they are
