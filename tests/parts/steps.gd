@@ -331,7 +331,8 @@ func _others_evenly(sparing: bool) -> void:
 ## From sixty steps to thirty and back at the wheel, thirty pictures a second: nothing seen jumps.
 ## (Where the machine itself held a picture up meanwhile that would be seen too: once more, then. And
 ## where the engine left out a step before the change: it does now and then at sixty steps, with or
-## without a change to come, and that is not what is asked here. What jumps from the change on fails.)
+## without a change to come, and that is not what is asked here. Left out in the very last picture
+## before it, one in 540 times, it shows in the first after it as well.)
 func _at_the_change(quarters: int) -> void:
 	Screen.steps = Screen.STEPS
 	Engine.max_fps = 60
