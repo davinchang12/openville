@@ -296,7 +296,7 @@ func _storey(f: int, bays: Array) -> void:
 	if look.get("bands", false):
 		for k in 3:
 			var y := y0 + 2.98 + k * 0.13
-			upper.pane(0.0, upper.length, y, y + 0.055, -SKIN - 0.04, accent if k != 1 else trim)
+			upper.pane(0.0, upper.length, y, y + 0.055, -SKIN - 0.04, accent if k != 1 else trim, "paint", FINE)
 	if storey["balcony"]:
 		if f == 1:
 			for bay: Array in bays:

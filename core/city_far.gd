@@ -203,10 +203,9 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -
 			_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2(SHOPS if shops else 0.0, first)))
 		if flat:
 			var on_top := foot * Transform3D(Basis(), Vector3(0, size.y, 0))
-			if m.has("brim"):
-				_shape(_cover(size, m["brim"]), on_top, m["roof"], roof_code)
-			else:
-				_shape(_top(size), on_top, m["roof"], roof_code)
+			_shape(_cover(size, m.get("brim", 0.0)), on_top, m["roof"], roof_code)
+			if not m.has("brim"):  # (a roof on a roof has no low wall round it up close either)
+				_shape(_edge(size), on_top, m["roof"], roof_code, Transform2D(), _trees)
 	if m.has("lid"):
 		var lid := Buildings.lid_of(m, false)
 		var on := foot * Transform3D(Basis(), Vector3(0, size.y, 0))
@@ -215,22 +214,22 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -
 			_shape(lid[2], on, m.get("ends", color), MeshBatcher.face_code(PLAIN, own, number))
 
 
-## A flat roof x by z. UV.x: how far in from its edge a point is, for the
-## low wall drawn there; no further than EDGE, or the shader draws machines on it, and those that
-## stand there up close are other ones.
+## How far in from its edge a point of a roof is, in UV.x, for the low wall drawn there; no further
+## than EDGE, or the shader draws machines on it, and those that stand there up close are other ones.
 const EDGE := 1.39
+## So far (m) over a roof its edge comes on the way in, or the two flicker.
+const CLEAR := 0.25
 
-static func _top(size: Vector3) -> Array:
+## What goes round a flat roof x by z just inside its walls: from very far away it is less than a pixel.
+static func _edge(size: Vector3) -> Array:
 	var x := size.x * 0.5
 	var z := size.z * 0.5
 	var inner := minf(EDGE, minf(x, z) * 0.5)
 	var out := [Vector3(-x, 0, -z), Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z)]
-	var on := [Vector3(inner - x, 0, inner - z), Vector3(x - inner, 0, inner - z), Vector3(x - inner, 0, z - inner), Vector3(inner - x, 0, z - inner)]
-	var v := PackedVector3Array([on[0], on[1], on[2], on[0], on[2], on[3]])
+	var on := [Vector3(inner - x, CLEAR, inner - z), Vector3(x - inner, CLEAR, inner - z), Vector3(x - inner, CLEAR, z - inner), Vector3(inner - x, CLEAR, z - inner)]
+	var v := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var in_there := Vector2(inner, 0)
-	for k in 6:
-		uv.append(in_there)
 	for k in 4:
 		var j := (k + 1) % 4
 		v.append_array([out[k], out[j], on[j], out[k], on[j], on[k]])
@@ -241,7 +240,7 @@ static func _top(size: Vector3) -> Array:
 	return [v, n, uv]
 
 
-## The roof of what stands on another roof, which has no low wall round it up close either.
+## A flat roof x by z, so much wider all round.
 static func _cover(size: Vector3, brim: float) -> Array:
 	var x := size.x * 0.5 + brim
 	var z := size.z * 0.5 + brim

@@ -311,7 +311,7 @@ func _kerbside() -> void:
 	if _kit.takes(StreetKit.FINE):
 		for one: Array in block["scooters"]:
 			_kit.in_turn(_scooter.bind(one[0], one[1]))
-	if _kit.takes(StreetKit.MAIN):
+	if _kit.takes(StreetKit.MAIN) or _kit.takes(StreetKit.FINE):
 		_kit.in_turn(_signals)
 
 
@@ -457,7 +457,7 @@ func _down_the_middle() -> void:
 		var frame := Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), (strip[0] + strip[1]) * 0.5)
 		var r := MEDIAN * 0.5 - 0.01
 		_kit.put(CityShapes.rim(CityShapes.plan(MEDIAN, long, [r, r, r, r], 3), 0.2, 0.0, 0.15, [Color("b9b4a8")]), frame, Color("b9b4a8"))
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2], 3), 0.1, 0.16), frame, CityLots.GRASS, "foliage")
+		_kit.put(CityShapes.level(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2], 3), 0.16), frame, CityLots.GRASS, "foliage")
 		for tree: Array in palms_on(strip):
 			_kit.in_turn(_tree.bind(tree[0], tree[1]))
 
