@@ -142,6 +142,19 @@ func _the_world_kept(t: Node) -> void:
 			var other: Color = here.colors[i]
 			worst[2] = maxf(worst[2], maxf(maxf(absf(one.r - other.r), absf(one.g - other.g)), maxf(absf(one.b - other.b), absf(one.a - other.a))))
 	t.check(others == 0 and seen > 100 and worst[0] < 0.2 and worst[1] < 0.03 and worst[2] < 0.01, "from afar it is what it was (%d tiles, %d of them others; at worst %.2f m, normals %.3f, colors %.3f off)" % [seen, others, worst[0], worst[1], worst[2]])
+	# (Whoever changes any of it, and has the old file yet, is not given the old land.)
+	for what: String in ["hills", "towns", "railway", "gates", "streets"]:
+		var settings: Dictionary = region["world"].duplicate(true)
+		var city: Dictionary = region["city"].duplicate(true)
+		match what:
+			"hills": settings["mountain_height"] = float(settings.get("mountain_height", 260.0)) + 5.0
+			"towns": settings["settlements"]["changed"] = 1
+			"railway": settings["railway"]["changed"] = 1
+			"streets": city["sidewalk_width"] = float(city.get("sidewalk_width", 3.0)) + 0.5
+		var other: RefCounted = CityPlan.of(city)
+		WorkedOut.missed.clear()
+		var gen := WorldGen.new(settings, other.bounds(), other.gates.slice(1) if what == "gates" else other.gates, other)
+		t.check(gen.about != before[0].about and WorkedOut.missed.has(&"roads") and WorkedOut.missed.has(&"rails"), "with other %s nothing of the old land is taken (%s worked out anew)" % [what, WorkedOut.missed])
 	KeptShapes.open(KeptShapes.FILE)
 	DirAccess.remove_absolute(FILE)
 	t.small_bayport()

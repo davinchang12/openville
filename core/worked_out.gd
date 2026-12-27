@@ -6,6 +6,9 @@ extends RefCounted
 ## of the models are in (core/kept_shapes.gd). A game run from its source, or in a region the file
 ## says nothing of, works it out as it starts.
 ##
+## It cannot be an old one: every export makes the file anew, and what is in it is found by a number
+## for all it depends on (`about`). Where that is not the same, it is worked out, and says so.
+##
 ## Whoever has such a thing asks for it here, says how it is made, and puts its name in ALL: an export
 ## in which one of those was not asked for fails.
 
@@ -28,6 +31,9 @@ static func of(name: StringName, about: int, make: Callable) -> Variant:
 	if not kept.is_empty():
 		return bytes_to_var(kept)
 	missed.append(name)
+	if KeptShapes.is_there():
+		# (Made with another land than this one: tests/web_pace.py and tests/web_look.py fail by it.)
+		print("WORKED OUT ANEW, though it should have come with the game: ", name)
 	var out: Variant = make.call()
 	if is_exported:
 		made[number] = var_to_bytes(out)

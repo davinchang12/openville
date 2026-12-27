@@ -46,6 +46,8 @@ var blocks: Array[Vector2i] = []
 var gates: Array = []
 ## True for a city laid out by a "plan": built block by block as you come near.
 var streamed := false
+## A number for the settings it is laid out by (core/worked_out.gd).
+var about := 0
 var _wide_x := PackedFloat32Array()  # each line's street, 0 where there is none
 var _wide_z := PackedFloat32Array()
 var _nodes := PackedVector2Array()
@@ -95,6 +97,7 @@ static func _keep(cfg: Dictionary, plan: RefCounted) -> void:
 
 func _lay(cfg: Dictionary) -> void:
 	walk = float(cfg.get("sidewalk_width", 3.0))
+	about = hash([walk, cfg.get("plan", cfg)])
 	if cfg.has("plan"):
 		_lay_plan(cfg["plan"])
 	else:

@@ -20,7 +20,7 @@ static func of(model: Dictionary, side: float) -> PackedByteArray:
 
 static func bytes_of(number: int) -> PackedByteArray:
 	if not _looked:
-		open(FILE)
+		open("" if OS.has_feature("editor") else FILE)  # (one that lies about there is of who knows when)
 	var place: Array = _places.get(number, [])
 	if place.is_empty():
 		return PackedByteArray()
@@ -30,6 +30,11 @@ static func bytes_of(number: int) -> PackedByteArray:
 
 static func number_of(model: Dictionary, side: float) -> int:
 	return hash([model, side])
+
+
+## A file of them came with the game.
+static func is_there() -> bool:
+	return _file != null
 
 
 static func open(path: String) -> void:

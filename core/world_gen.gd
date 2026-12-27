@@ -39,7 +39,7 @@ var roads: RefCounted
 var rails: RefCounted
 ## The city's plan (core/city_plan.gd) where it is no plain rectangle.
 var _plan: RefCounted
-## A number for the settings it is made from (core/worked_out.gd).
+## A number for all it is made from: its settings, and the city it lies about (core/worked_out.gd).
 var about := 0
 
 # Where the city meets the sea: how far out a beach reaches the water, how deep the water at
@@ -59,7 +59,7 @@ const UNDER_QUAY := 9.0
 func _init(settings := {}, p_city_rect := Rect2(), gates: Array = [], city_plan: RefCounted = null) -> void:
 	if settings.is_empty():
 		return  # (around() fills it in)
-	about = hash(settings)
+	about = hash([settings, p_city_rect, gates, city_plan.about if city_plan else 0])
 	var seed_value := int(settings.get("seed", 1))
 	sea_level = float(settings.get("sea_level", -1.0))
 	size = float(settings.get("size", 6144.0))
