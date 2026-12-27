@@ -649,9 +649,9 @@ func _between_the_towers() -> void:
 	# (Nor a patrol car: its officers shoot you down where you stand, and with nobody to look for
 	# any more the helicopter goes home, now and then before it was over you.)
 	_main.traffic.set_process(false)
-	for car: Node3D in _main.traffic.cars():
+	for car: Node3D in _t.get_tree().get_nodes_in_group("on_wheels"):  # (one out on the country roads comes back for you too)
 		if car.police:
-			_main.traffic.retire(car)
+			car.traffic.retire(car)
 	# (And whoever else of them is on foot: out of a patrol car, or from a roadblock before.)
 	for one: Node in _still_there(_t.get_tree().get_nodes_in_group("police")):
 		if one.is_in_group("npc"):
