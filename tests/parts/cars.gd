@@ -42,6 +42,7 @@ func run(p_t: Node) -> void:
 	await _stopped_on_its_way_out()
 	await _road_shut()
 	await _boxed_in()
+	await _boxed_in_by_two()
 	await _boxed_in_at_a_light()
 	await _junction()
 	await _queue()
@@ -608,6 +609,30 @@ func _boxed_in() -> void:
 	t.check(ahead.global_position.distance_to(spot) > 0.5 and ahead.health == 100.0 and ahead._model.body.dents.is_empty() and absf(ahead.global_position.y - spot.y) < 0.4,
 			"which is moved over and none the worse for it (%.1f m, health %.0f, %.2f m up)" % [ahead.global_position.distance_to(spot), ahead.health, ahead.global_position.y - spot.y])
 	for one: Variant in [car, ahead, beside, behind]:
+		if is_instance_valid(one):
+			one.free()
+	await t.frames(2)
+
+
+## Two of them side by side ahead, each half in the lane: leaning on the one it does not stop for
+## the other, and by turns for good.
+func _boxed_in_by_two() -> void:
+	var two: Array[Node3D] = [_parked("base.hatchback", 24.0), _parked("base.hatchback", 24.0, "test:the_other")]
+	for k in 2:
+		two[k].global_position += two[k].global_basis.x * (1.15 if k == 0 else -1.15)
+	var beside := _parked("base.van", 24.0, "test:beside")
+	beside.global_position -= beside.global_basis.x * 6.6 * main._driving_side()
+	beside.rotation.y += PI * 0.5
+	var behind := _parked("base.van", 10.5, "test:behind")
+	await t.frames(20)
+	var car := _driver("base.hatchback", 17.5)
+	var steps := 0
+	while is_instance_valid(car) and steps < 4800 and _along(car) < 36.0:
+		await t.get_tree().physics_frame
+		steps += 1
+	t.check(steps > 1200 and steps < 60 * 50, "boxed in by two left side by side, they go over together (after %.0f s, %s)" % [steps / 60.0, [_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
+	t.check(two.all(func(one: Node3D) -> bool: return one.health == 100.0 and one._model.body.dents.is_empty()), "and neither is the worse for it")
+	for one: Variant in [car, beside, behind] + two:
 		if is_instance_valid(one):
 			one.free()
 	await t.frames(2)
