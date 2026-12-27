@@ -225,6 +225,15 @@ func _dressed() -> void:
 							nearest = minf(nearest, p.distance_to(met))
 					off = maxf(off, nearest)
 	_t.check(straps > 50 and off < 0.030, "the strap of a bag lies on what is worn (%.0f mm from it at the most, %d places)" % [off * 1000.0, straps])
+	var gap := 0.0
+	for woman: bool in [false, true]:
+		for top: String in ["shirt", "polo", "palm"]:
+			var kind: String = Body.TOPS[top]["collar"]
+			var collar: RefCounted = Body._collar(woman, top, kind)
+			# (Five lines round the neck, from what stands at it to the edge of what is folded down; the fold is the third.)
+			for end: int in [0, 24]:
+				gap = maxf(gap, maxf(collar.points[end].distance_to(collar.points[3 * 25 + end]), collar.points[25 + end].distance_to(collar.points[2 * 25 + end])))
+	_t.check(gap < 0.004, "nobody looks into the fold of a collar at its ends (%.1f mm open)" % (gap * 1000.0))
 	var worn := {}
 	for where: String in ["street", "work", "office", "jakarta"]:
 		worn[where] = {}

@@ -135,6 +135,9 @@ void vertex() {
 			full *= vec3(smoothstep(0.055, -0.075, rest.z), smoothstep(0.02, -0.07, rest.z), smoothstep(-0.01, 0.07, rest.z));
 			VERTEX += NORMAL * (full.x + full.y + full.z);
 			NORMAL = normalize(NORMAL + vec3(0.0, 2.0 * dot(full, off / vec3(0.120, 0.075, 0.085)), 0.0));
+			if (hair.w > 0.5 && what == SHOE && UV.y < 0.5 && rest.z < 0.0 && rest.y > 1.25) {
+				VERTEX -= NORMAL * 0.016; // (from afar a strap is a few long pieces: in under the headscarf with them)
+			}
 		}
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -247,7 +250,7 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 	}
 	float lash = inside(abs(y - lid) - mix(0.0008, 0.0013, woman) - 0.10 * fine, fine) * (1.0 - smoothstep(0.98, 1.10, abs(across)));
 	// (Hers go on past the corner, and up.)
-	lash = max(lash, woman * (1.0 - 0.8 * shut) * fold(e, vec2(0.0118, 0.0018), vec2(0.0172, 0.0046), max(0.0011, fine)));
+	lash = max(lash, woman * (1.0 - 0.8 * shut) * fold(e, vec2(0.0118, 0.0018), vec2(0.0150, 0.0034), max(0.0011, fine)));
 	color = mix(color, to_screen(vec3(0.010, 0.006, 0.005)), 0.85 * lash);
 	color *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.0014, abs(y - lid - 0.0036 * (1.0 - 0.7 * shut)))) * smoothstep(1.05, 0.7, abs(across));
 	color *= 1.0 - 0.16 * (1.0 - smoothstep(0.0, 0.0012, abs(y - under))) * smoothstep(1.0, 0.8, abs(across));
@@ -348,7 +351,8 @@ void fragment() {
 	float pixel = max(length(vec2(px.y, py.y)) + length(vec2(px.x, py.x)), 0.0002);
 	vec2 front = vec2(abs(p.x), p.y);
 	bool ahead = p.z < 0.0;
-	if (hair.w > 0.5 && (part == TOP || (part == SHOE && ahead)) && p.y > scarf_ends(front.x) + 0.024) {
+	// (In front it hangs lower, the further ahead of the neck: there a strap goes in under it.)
+	if (hair.w > 0.5 && (part == TOP || (part == SHOE && ahead)) && p.y > scarf_ends(front.x) + (part == SHOE ? 0.26 * p.z + 0.006 : 0.024)) {
 		part = CLOTH; // (what of the top or of a strap comes through a headscarf, as they move, is of the scarf)
 		sleeve = false;
 	}
@@ -669,8 +673,8 @@ void fragment() {
 					float collar = p.y - (ahead ? 1.428 + 0.85 * abs(front.x - 0.036) : 1.466);
 					float low = style == 7.0 ? 1.385 : 1.412;
 					if (ahead) {
-						// (No wider than the collar is open; close by it goes on under the points of that.)
-						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : near ? 0.95 : 0.62), 0.0, (near ? 0.048 : 0.0325) - 0.004 * woman);
+						// (No wider than the collar is open; close by it goes on under the points of that, but not behind them.)
+						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : near ? 0.95 : 0.62), 0.0, (near ? 0.048 - clamp((p.y - 1.466) * 1.5, 0.0, 0.013) : 0.0325) - 0.004 * woman);
 						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5) * (folded ? 0.0 : 1.0));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;

@@ -926,10 +926,11 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 			var p := out.points[n]
 			if p.y > 1.445 and p.z < 0.0 and absf(p.x) < 0.058:
 				# (Behind the skin of the neck, which is round.)
-				# Only as wide as it is open there: beside that the cloth lies before the neck.
+				# Only as wide as it is open there: beside that, under the points of the collar, the
+				# cloth comes up before the neck.
 				var throat := minf(0.0, 10.5 * p.x * p.x - 0.028)
 				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.412) * 0.95, 0.048 - 0.004 * float(woman))
-				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(wide + 0.001, wide - 0.009, absf(p.x)))
+				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(wide + 0.014, wide - 0.002, absf(p.x)))
 				out.points[n] = p
 	if open:
 		_opened(out, first, rows.size(), around, how["collar"] == "lapel")
@@ -1145,13 +1146,19 @@ static func _folded(out: Loft, neck: Array, kind: String) -> void:
 		var to_front := absf(wrapf(turn, -PI, PI))
 		var tip := smoothstep(1.25, 0.30, to_front) if kind != "lapel" else 0.35 * smoothstep(1.4, 0.7, to_front)
 		var side := signf(wrapf(turn, -PI, PI))
-		# (Its ends lie against the neck: nobody looks in behind them.)
+		# (In front it lies against the neck.)
 		var close := Vector3(0, 0, 0.011) * smoothstep(1.05, 0.55, to_front)
 		lines[0].append(_at_neck(neck, turn, 0.95, lerpf(-0.006, -0.022, tip)) + close)
 		lines[1].append(_at_neck(neck, turn, 0.93, stands * lerpf(1.0, 0.75, tip)) + close)
 		lines[2].append(_at_neck(neck, turn, 1.03, stands * lerpf(1.10, 0.82, tip)) + close * 0.6)
-		lines[3].append(_at_neck(neck, turn, 1.24, lerpf(-0.002, -0.006, tip)) + Vector3(side * 0.010, -0.004, -0.004) * tip)
-		lines[4].append(_at_neck(neck, turn, 1.34, lerpf(-0.012, -0.030, tip)) + Vector3(side * 0.024, -0.012, -0.012) * tip)
+		lines[3].append(_at_neck(neck, turn, 1.24, lerpf(-0.002, -0.006, tip)) + Vector3(side * 0.010, -0.004, -0.008) * tip)
+		lines[4].append(_at_neck(neck, turn, 1.34, lerpf(-0.012, -0.030, tip)) + Vector3(side * 0.024, -0.012, -0.019) * tip)
+		if kind != "lapel" and (i == 0 or i == many):
+			# (There it is sewn together: what stands comes out to what is folded down, and nobody
+			# looks in between the two. Not as far as the edge, or the one comes through the other.)
+			var inside := Vector3(-side * 0.0015, 0.0, 0.002)
+			lines[0][i] = lines[3][i] + inside
+			lines[1][i] = lines[2][i] + inside
 	out.sheet(lines, TOP, 0.98, Loft.hold(TRUNK, 1.06), true)
 
 
