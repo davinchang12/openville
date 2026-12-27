@@ -847,8 +847,9 @@ func power_pole(pos: Vector3) -> void:
 		add("box", Vector3(1.2, 0.1, 0.1), pos + Vector3(0, 7.1, 0), "#6b6f75", "metal", Vector3.ZERO, FINE)
 		return
 	put(CityShapes.keep(["column"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 8)),
-		Transform3D(Basis(), pos), COLUMN, "plastic")
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 6.25, 0)]), PackedFloat32Array([0.07, 0.05]), 8)), Transform3D(Basis(), pos), COLUMN, "plastic")
+	put(CityShapes.keep(["column's foot"], func() -> Array:
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0)]), PackedFloat32Array([0.13, 0.115, 0.07]), 8)), Transform3D(Basis(), pos), COLUMN, "plastic", FINE)
 	add("box", Vector3(0.25, 6.4, 0.25), pos + Vector3(0, 3.2, 0), "white", "paint", Vector3.ZERO, SHADE)
 
 
