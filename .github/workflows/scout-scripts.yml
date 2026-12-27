@@ -26,7 +26,7 @@ jobs:
           key: godot-4.7.2-stable-editor
           fail-on-cache-miss: true
       - name: It can be read at all
-        run: mv tests/bad .. ; GODOT=~/godot-cache/godot sh tools/check_scripts.sh; mv ../bad tests/
+        run: mkdir -p ~/empty; mv tests/bad .. ; mv scout/reload ~/reload; GODOT=~/godot-cache/godot sh tools/check_scripts.sh; mv ../bad tests/
       - uses: actions/cache/restore@v4
         id: engine
         with:
@@ -76,13 +76,19 @@ jobs:
       - name: A script that is another one by now
         if: ${{ !cancelled() }}
         run: |
-          cp -r scout/reload ~/reload; cd ~/reload; rm .gdignore
+          cd ~/reload; rm .gdignore
           ~/godot-cache/godot --headless --path . --import > /dev/null 2>&1 || true
           ~/godot-cache/godot --headless --path . --export-pack "Web" ~/one.pck > /dev/null 2>&1
           bash second.sh
           ~/godot-cache/godot --headless --path . --export-pack "Web" ~/two.pck > /dev/null 2>&1
           strings ~/one.pck | grep "gdc" | head -3
           cd ~/empty; ~/linux/godot --headless --main-pack ~/one.pck -- ~/two.pck 2>&1 | grep -vE "^Godot|^$"
+      - name: What is freed twice at the end
+        if: ${{ !cancelled() }}
+        run: |
+          cd ~/empty; which gdb || sudo apt-get install -qq -y gdb > /dev/null 2>&1
+          timeout 600 gdb -batch -ex run -ex bt --args ~/linux/godot --headless --main-pack ~/game.pck res://tests/parts.tscn -- --part=ready > gdb.txt 2>&1 || true
+          grep -n "double free\|corrupt\|SIGABRT\|^#" gdb.txt | cut -c1-260 | head -40
       - name: Every script of the game by itself
         if: ${{ !cancelled() }}
         run: |
