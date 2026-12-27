@@ -928,7 +928,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 				# (Behind the skin of the neck, which is round.)
 				# Only as wide as it is open there: beside that the cloth lies before the neck.
 				var throat := minf(0.0, 10.5 * p.x * p.x - 0.028)
-				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.412) * 0.62 + maxf(0.0, p.y - 1.452) * 1.3, 0.048 - 0.004 * float(woman))
+				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.412) * 0.95, 0.048 - 0.004 * float(woman))
 				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(wide + 0.001, wide - 0.009, absf(p.x)))
 				out.points[n] = p
 	if open:
@@ -1007,7 +1007,8 @@ static func _belt(near: bool) -> Loft:
 # --- Bags -----------------------------------------------------------------------------------------
 
 ## What is carried on the back: a tube, and the way its straps go over the right shoulder ("both":
-## and the left): [x, y, which side: 1 in front, 0 over the shoulder, -1 behind].
+## and the left): [x, y, which side: 1 in front, 0 over the shoulder, -1 behind, true: there it goes
+## round the side, under the arm].
 const BAGS := {
 	"pack": {"rows": [
 			[1.060, 0, 0.128, 0.105, 0.030, 0.060, 1.0, 2],
@@ -1015,7 +1016,7 @@ const BAGS := {
 			[1.260, 0, 0.126, 0.130, 0.030, 0.098, 1.0, 1],
 			[1.370, 0, 0.120, 0.118, 0.030, 0.080, 1.0, 0],
 			[1.420, 0, 0.114, 0.085, 0.025, 0.045, 1.0, 2]],
-		"both": true, "wide": 0.021, "slant": 0.0, "way": [[0.150, 1.130, 1], [0.122, 1.260, 1], [0.101, 1.385, 1], [0.098, 1.440, 1], [0.098, 1.483, 0], [0.092, 1.435, -1], [0.085, 1.385, -1]]},
+		"both": true, "wide": 0.021, "slant": 0.0, "way": [[0.112, 1.105, -1, true], [0.150, 1.120, -1, true], [0.160, 1.150, 1, true], [0.134, 1.235, 1], [0.101, 1.385, 1], [0.098, 1.440, 1], [0.098, 1.483, 0], [0.092, 1.435, -1], [0.085, 1.385, -1]]},
 	"sling": {"rows": [
 			[1.135, 0.020, 0.124, 0.098, 0.015, 0.030, 1.0, 2, 0.0, 1.0, 0.25],
 			[1.200, 0.020, 0.124, 0.106, 0.015, 0.042, 1.0, 0, 0.0, 1.0, 0.25],
@@ -1063,7 +1064,7 @@ static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
 		# (Half-way places too: it lies close, and what is round comes through a long straight piece.)
 		var closer: Array = [way[0]]
 		for k in range(1, way.size()):
-			if way[k][2] == way[k - 1][2]:
+			if way[k][2] == way[k - 1][2] and way[k].size() < 4 and way[k - 1].size() < 4:
 				closer.append([(float(way[k][0]) + float(way[k - 1][0])) * 0.5, (float(way[k][1]) + float(way[k - 1][1])) * 0.5, way[k][2]])
 			closer.append(way[k])
 		way = closer
@@ -1075,10 +1076,11 @@ static func _bag(woman: bool, top: String, which: String, near: bool) -> Loft:
 		var lines: Array[PackedVector3Array] = []
 		for p: Array in way:
 			var line := PackedVector3Array()
+			var wide := across if p.size() < 4 else Vector2(0.0, float(bag["wide"]) * side)
 			for edge: float in [-1.0, 1.0]:
-				var x: float = float(p[0]) * side + across.x * edge
-				var y: float = float(p[1]) + across.y * edge
-				line.append(Vector3(x, float(p[1]) - 0.10 * absf(edge * across.x), 0.004) if p[2] == 0 else _on_top(on, x, y, p[2] == 1, (0.010 if near else 0.021) + (_chest(woman, x, y) if p[2] == 1 else 0.0)))
+				var x: float = float(p[0]) * side + wide.x * edge
+				var y: float = float(p[1]) + wide.y * edge
+				line.append(Vector3(x, float(p[1]) - 0.10 * absf(edge * wide.x), 0.004) if p[2] == 0 else _on_top(on, x, y, p[2] == 1, (0.010 if near else 0.021) + (_chest(woman, x, y) if p[2] == 1 else 0.0)))
 			lines.append(line)
 		var first := out.sets[0].size()
 		out.sheet(lines, SHOE, 0.95, held)
