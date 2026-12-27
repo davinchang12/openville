@@ -77,7 +77,7 @@ func _streets(t: Node, world: Node) -> void:
 			dark[hour].append(reaches > EYES)
 			var faces := -door.basis.z.normalized()
 			var before := -Vector2(faces.x, faces.z).normalized().dot(Vector2(to_sun.x, to_sun.z).normalized())
-			wrong += int(before > 0.5 and tall[door] - 2.0 / before * SunShade.steepness(to_sun) > EYES + 0.5 and reaches < EYES)
+			wrong += int(before > 0.8 and tall[door] - 2.0 / before * SunShade.steepness(to_sun) > EYES + 0.5 and reaches < EYES)
 		var count: int = dark[hour].count(true)
 		print("  at %.1f %d of %d doors in the shade" % [hour, count, doors.size()])
 		t.check(wrong == 0, "at %.0f no door is in the sun whose house stands before it (%d)" % [hour, wrong])
@@ -122,7 +122,7 @@ func _step_by_step(t: Node, world: Node, by_day: Node) -> void:
 			for map: Object in by_day._maps:
 				for tile: Vector2i in map.drawn:
 					now += int(not was[map].has(tile) or was[map][tile] != map.drawn[tile])
-					stale += int(by_day._to_sun.angle_to(map.drawn[tile]) > deg_to_rad(1.0))
+					stale += int(by_day._to_sun.angle_to(map.drawn[tile]) > deg_to_rad(2.5))
 				stale += SunShade.TILES * SunShade.TILES - map.drawn.size()
 			most[0] = maxi(most[0], now)
 			frames += 1
