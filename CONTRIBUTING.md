@@ -213,7 +213,7 @@ A room needs a lamp, a way through it to everything there is to use (`tests/part
 
 A piece of clothing is a file in `content/<pack>/clothes/`: its `part` (`top`, `jacket`, `bottom`, `shoes`, `hat`, `glasses`), `price`, the `colors` of `content/palette.json` it comes in, and by part a `cut` (`tee`, `shirt`), `sleeves`, a `print` (`stripes`, `dots`, `checks`, `sunset`, `leaves`), `legs` or `shape`. Shops name what they have in `"clothes"`. Every colour needs a `color_<name>` line in `content/ui/strings.json`.
 
-Tattoos are drawn by `tools/make_motifs.py`, which writes `content/base/motifs.json`.
+Tattoos are drawn by `tools/make_motifs.py`, which writes `content/base/motifs.json`. The folds of clothes, the strands of hair and the relief of a face are drawn by `tools/make_people_sheet.py`, which writes `content/base/people.sheet`: change the tool and run it, never the file.
 
 ## Add or improve sounds
 
@@ -253,6 +253,8 @@ The radio's songs are `content/radio/*.mp3`, made by `tools/make_radio.py` (it n
 `world` (optional) puts the city on a generated island: `seed`, `size` (meters), `island_center` (`[x, z]`, the city is around `[80, 80]`), `island_radius`, `sea_level`, `mountain_height` and `small_islands`. Without it the city is a standalone district with invisible walls.
 
 `traffic` sets the cars on the streets: `count` (the most the streets hold; where a road leads into the city, cars change places with the road's one for one), `vehicles` (vehicle ids), `variants` (for one of those ids, a list of vehicles it may turn out to be, which one by where it sets out from: more kinds of car without moving the dice) and `speed` (`[min, max]` m/s). Cars keep to the region's `driving_side`, and `traffic_light_compliance` (0 to 1) is the share of drivers who stop on red.
+
+`npc_wardrobe` (optional) is what the people on foot wear, one of `WEARS` in `core/wardrobe.gd` (`street`, `office`, `night`, `beach`, `work`, `home`, `jakarta`); a planned city says it by district (`dress`, `style`).
 
 `plates` (optional) is what the number plates look like: `form`, up to seven signs (`A` a letter, `0` a digit, `*` a sun, `#` a leaf: `"AA*0000"`), and the `"#rrggbb"` colors `ink`, `field` and `band` (along the lower edge). Every vehicle has a number of its own, by what it is; a respray gives it another.
 
