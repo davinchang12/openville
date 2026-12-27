@@ -299,22 +299,27 @@ func roof_near(at: Vector3, metres: float) -> float:
 	for block in plan.blocks_near(Vector2(at.x, at.z), metres):
 		if _highest(block) <= high:
 			continue
-		for lot: Dictionary in lots.blocks[block]["lots"]:
-			if float(lot["tall"]) <= high:
+		var all: Array = lots.blocks[block]["lots"]
+		for n in all.size():
+			var lot: Dictionary = all[n]
+			var top: float = _tops[block][n]
+			if top <= high:
 				continue
 			var half := Vector2(float(lot["w"]), float(lot["d"])) * 0.5
 			var middle: Vector3 = lot["at"] * Vector3(0, 0, 0.0 if lot["kind"] in ["spire", "wheel"] else half.y)
 			if Vector2(middle.x - at.x, middle.z - at.z).length() < metres + half.length():
-				high = float(lot["tall"])
+				high = top
 	return high
 
 
-var _tallest := {}  # block -> how high its highest building is
+var _tops := {}  # block -> how high each of its buildings is
+var _tallest := {}  # block -> how high the highest of them is
 
 
 func _highest(block: Vector2i) -> float:
 	if not _tallest.has(block):
-		_tallest[block] = lots.blocks[block]["lots"].reduce(func(most: float, lot: Dictionary) -> float: return maxf(most, float(lot["tall"])), 0.0)
+		_tops[block] = lots.blocks[block]["lots"].map(CityBlock.Buildings.top)
+		_tallest[block] = _tops[block].reduce(func(most: float, high: float) -> float: return maxf(most, high), 0.0)
 	return _tallest[block]
 
 

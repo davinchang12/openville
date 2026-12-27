@@ -16,6 +16,8 @@ const ShopWindow := preload("res://core/shop_window.gd")
 const Tower := preload("res://core/tower.gd")
 const Cottage := preload("res://core/cottage.gd")
 const SideWall := preload("res://core/side_wall.gd")
+const Rooftops := preload("res://core/rooftops.gd")
+const StreetTrees := preload("res://core/street_trees.gd")
 const MAIN := MeshBatcher.MAIN
 const FINE := MeshBatcher.FINE
 const FAR := MeshBatcher.FAR
@@ -249,6 +251,19 @@ func solid(size: Vector3, pos: Vector3, turn := Basis()) -> void:
 	collision.add_child(node)
 
 
+## The same of a roof that rises on a mass (core/city_masses.gd, humps).
+func solid_lid(m: Dictionary) -> void:
+	if dry or not with_solids:
+		return
+	for hump in Rooftops.humps(m):
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = hump
+		var node := CollisionShape3D.new()
+		node.shape = shape
+		node.transform = _stack[-1] * Transform3D(Basis(), (m["at"] as Vector3) + Vector3(0, (m["size"] as Vector3).y, 0))
+		collision.add_child(node)
+
+
 ## There is a floor to walk on in here, `width` by `depth` from the facade: what stands
 ## round it throws no shade of the street's over it (core/ground_shade.gd).
 func _indoors(width: float, depth: float) -> void:
@@ -354,14 +369,16 @@ const TILL := Vector3(0.3, 0.25, 0.4)
 func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", trade := "") -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
+	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	if not with_looks and not interior and home_plate.is_empty() and front not in ["hall", "room"]:
 		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
+		_firm_roof(width, h, corner)
 		return
 	var dice := _shophouse_dice(floors, width, left_exposed, right_exposed, interior)
 	if dry:
 		return
 	var wall: Color = dice["wall"]
-	var corner := -1 if left_exposed else (1 if right_exposed else 0)
+	_firm_roof(width, h, corner)
 	var house := Shophouse.new()
 	if with_looks:
 		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, ShopWindow.sold_at(style, trade if trade != "" else shop_name), dice)
@@ -392,12 +409,21 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 	_built.append({"at": here(), "width": width, "height": h, "corner": corner, "wall": wall, "accent": house.accent})
 
 
+## What is solid of what stands on a shophouse (core/rooftops.gd).
+func _firm_roof(width: float, h: float, corner: int) -> void:
+	if dry or not with_solids:
+		return
+	var where := here().origin
+	var top := Rooftops.shop(Shophouse.look_at_place(style, where)["top"], where, width, h, corner)
+	Rooftops.firm(self, top["masses"], top["things"])
+
+
 ## Everything the city's dice say of a shophouse, drawn in one place and always in this
 ## order, whatever is then built with it: a draw more or fewer here and every building
 ## after it is another one.
 func _shophouse_dice(floors: int, width: float, left_exposed: bool, right_exposed: bool, interior: bool) -> Dictionary:
 	var out := {"wall": color_of(_pick("wall_colors", ["wall_cream"])), "glass": String(style.get("shopfront", "shutter")) == "glass",
-		"crates": [], "storeys": [], "side_lit": [], "door_side": 1.0, "front_lit": true, "tank": "", "antenna": false}
+		"crates": [], "storeys": [], "side_lit": [], "door_side": 1.0, "front_lit": true}
 	var half := width * 0.5
 	if interior:
 		for k in 42:  # (what once stood on its shelves: thrown still, or all that comes after is another)
@@ -430,9 +456,12 @@ func _shophouse_dice(floors: int, width: float, left_exposed: bool, right_expose
 			rng.randf()  # (a side window's light, once)
 		for k in (floors - 1) * 3:
 			out["side_lit"].append(rng.randf() < 0.5)
+	# (A water tank and an aerial once. What stands on a roof is core/rooftops.gd's now, but these are
+	# thrown still, or all that comes after is another. The streets the long run knows by heart,
+	# tests/small_bayport.json, had fewer tanks: no region says so any more.)
 	if rng.randf() < float(style.get("water_tank_chance", 0.75)):
-		out["tank"] = "tank_orange" if rng.randf() < 0.5 else "tank_blue"
-	out["antenna"] = rng.randf() < 0.5
+		rng.randf()
+	rng.randf()
 	return out
 
 
@@ -476,6 +505,8 @@ func tower(size: Vector3) -> void:
 	if dry:
 		return
 	solid(size, Vector3(0, size.y * 0.5, 0))
+	if with_solids:
+		Rooftops.firm(self, [], Tower.on_top(Tower.look_at_place(style, here().origin), here().origin, size, wall))
 	if with_looks:
 		Tower.new().build(self, size, wall, lit)
 
@@ -820,8 +851,9 @@ func power_pole(pos: Vector3) -> void:
 		add("box", Vector3(1.2, 0.1, 0.1), pos + Vector3(0, 7.1, 0), "#6b6f75", "metal", Vector3.ZERO, FINE)
 		return
 	put(CityShapes.keep(["column"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 10)),
-		Transform3D(Basis(), pos), COLUMN, "plastic")
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 6.25, 0)]), PackedFloat32Array([0.07, 0.05]), 8)), Transform3D(Basis(), pos), COLUMN, "plastic")
+	put(CityShapes.keep(["column's foot"], func() -> Array:
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0)]), PackedFloat32Array([0.13, 0.115, 0.07]), 8)), Transform3D(Basis(), pos), COLUMN, "plastic", FINE)
 	add("box", Vector3(0.25, 6.4, 0.25), pos + Vector3(0, 3.2, 0), "white", "paint", Vector3.ZERO, SHADE)
 
 
@@ -864,9 +896,6 @@ func pole_cables(a: Vector3, b: Vector3, across: Vector3) -> void:
 		cable(a + across * d + Vector3(0, 7.15, 0), b + across * d + Vector3(0, 7.15, 0), 0.75, 0.035)
 
 
-const LEAF_DARK := Color("2c5a2a")
-const LEAF_LIGHT := Color("6da545")
-
 ## A tree in a ring of earth: a palm or a shade tree, by where it stands. lean: along a
 ## street ("street_trees"), which way a palm bends, toward the light over the road; none in
 ## a park ("park_trees").
@@ -880,81 +909,23 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 	if with_looks:
 		grow(lean)
 		if SunShade.wanted:
-			SunShade.add_tree(pos, _is_palm(own_dice("tree"), lean))
+			var one := StreetTrees.at_place(style, here().origin, lean)
+			SunShade.add_tree(here().origin, StreetTrees.room_of(one), one["kind"] == "palm")
 	pop()
 
 
 ## What a tree looks like, where the building being made stands.
 func grow(lean := Vector3.ZERO) -> void:
-	var own := own_dice("tree")
 	if lean != Vector3.ZERO:
 		put(CityShapes.keep(["tree pit"], _tree_pit), at(Vector3.ZERO, rad_to_deg(atan2(lean.x, lean.z))), Color.WHITE)
-	if _is_palm(own, lean):
-		_palm(own, lean)
-	else:
-		_shade_tree(own)
-
-
-func _is_palm(own: RandomNumberGenerator, lean: Vector3) -> bool:
-	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
-	return String(pick_own(own, kinds, ["shade"])) == "palm"
+	StreetTrees.put(self, StreetTrees.at_place(style, here().origin, lean))
 
 
 ## A square of earth in the pavement with an edge of stone round it.
 static func _tree_pit() -> Array:
-	var edge := CityShapes.rim(CityShapes.plan(1.3, 1.3, [0.22, 0.22, 0.22, 0.22], 2), 0.13, 0.0, 0.07, [Color("d8d0c0")])
-	var earth := CityShapes.extrude(CityShapes.plan(1.1, 1.1, [0.12, 0.12, 0.12, 0.12], 1), 0.0, 0.055)
-	var all := joined([[earth, Transform3D.IDENTITY, Color("6d5a45")]])
+	var edge := CityShapes.rim(CityShapes.plan(1.3, 1.3, [0.22, 0.22, 0.22, 0.22], 1), 0.13, 0.0, 0.07, [Color("d8d0c0")])
+	var all := joined([[unit("slab"), sized(Vector3(1.12, 1, 1.12), Vector3(0, 0.055, 0)), Color("6d5a45")]])
 	return [edge[0] + all[0], edge[1] + all[1], edge[2] + all[2]]
-
-
-## Leaves that go with the trunk they are on (surface.gdshader): their colors say so, and how
-## far out they are, `wide` being the furthest (m; 0: it is all one).
-static func sways(shape: Array, wide := 0.0) -> Array:
-	var colors: PackedColorArray = shape[2]
-	for k in colors.size():
-		colors[k].a = 0.6 - (0.5 * minf(shape[0][k].length() / wide, 1.0) if wide > 0.0 else 0.0)
-	return [shape[0], shape[1], colors] + shape.slice(3)
-
-
-func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:
-	var tall := own.randf_range(6.2, 8.6)
-	var way := lean.rotated(Vector3.UP, own.randf_range(-0.7, 0.7)) * own.randf_range(0.7, 1.5)
-	var trunk := PackedVector3Array()
-	for k in 7:
-		var t := k / 6.0
-		trunk.append(way * t * t + Vector3(0, tall * t, 0))
-	put(CityShapes.tube(trunk, PackedFloat32Array([0.24, 0.17, 0.155, 0.145, 0.135, 0.13, 0.15]), 6), Transform3D.IDENTITY, Color("a08d72"), "trunk")
-	var kind := own.randi() % 3
-	var head := CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, Color("86b34e")), 2.6))
-	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3.ONE * own.randf_range(0.85, 1.05)), trunk[-1])
-	put(head, top, LEAF_LIGHT, "foliage")
-	put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), top, LEAF_LIGHT, "paint", SHADE)
-	put([head[0], head[1]], top, Color(LEAF_DARK.lerp(LEAF_LIGHT, 0.4), 0.6), "foliage", FAR)
-	put(unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), trunk[-1] - Vector3(0, 0.12, 0)), Color("7d5f35"), "trunk", FINE)
-
-
-func _shade_tree(own: RandomNumberGenerator) -> void:
-	var tall := own.randf_range(2.7, 3.3)
-	put(CityShapes.keep(["trunk"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0.03, 0.4, 0), Vector3(-0.04, 0.75, 0.03), Vector3(0.02, 1.25, 0)]), PackedFloat32Array([0.24, 0.16, 0.13, 0.09]), 6)),
-		Transform3D(Basis.from_scale(Vector3(1, tall, 1)), Vector3.ZERO), Color("7a5c42"), "trunk")
-	for side: float in [-1.0, 1.0]:
-		segment(Vector3(0, tall * 0.8, 0), Vector3(side * 1.0, tall + 0.9, side * 0.4), 0.13, "#7a5c42", "trunk")
-	var kind := own.randi() % 4
-	var wide := own.randf_range(4.0, 5.0)
-	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(wide, wide * 1.15, wide)), Vector3(0, tall + wide * 0.4, 0))
-	put(crown(kind), top, LEAF_LIGHT, "foliage")
-	var plain := top * Transform3D(Basis.from_scale(Vector3(0.95, 0.72, 0.95)), Vector3.ZERO)
-	for k in 4:  # (a lump by itself would throw the shade of its few sides)
-		var aside := Vector3.RIGHT.rotated(Vector3.UP, k * PI * 0.5 + kind) * 0.2
-		put(unit("bush"), plain * Transform3D(Basis.from_scale(Vector3(0.68 - k * 0.05, 0.95, 0.68 - k * 0.05)), aside), LEAF_LIGHT, "paint", SHADE)
-	put(CityShapes.keep(["crown from afar", kind], func() -> Array: return sways(CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, 4.5, true))), top, LEAF_LIGHT, "foliage", FAR)
-
-
-## One of four crowns 1 across, to stand `wide` (m).
-static func crown(kind: int, wide := 4.5) -> Array:
-	return CityShapes.keep(["crown", kind, wide], func() -> Array: return sways(CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, wide)))
 
 
 ## Shapes put together as one, each with its own color.

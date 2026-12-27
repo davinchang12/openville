@@ -170,12 +170,17 @@ static func crown(at: Vector3, wide: float, low: float, high: float, palm := fal
 	return _packed(PALM if palm else CROWN, at, Vector3(wide, 0, 0), Vector3(0, 0, wide), low, high, 0.95 if palm else 0.92)
 
 
-static func add_tree(at: Vector3, palm: bool) -> void:
+## A tree of a street or a park: `room` is what its crown takes up over the place it stands on
+## (core/street_trees.gd).
+static func add_tree(at: Vector3, room: AABB, palm: bool) -> void:
+	var middle := at + room.get_center().slide(Vector3.UP)
+	var wide := (room.size.x + room.size.z) * 0.25
 	if palm:
-		_put(_thin, at, 7.6, crown(at, 3.4, 6.4, 7.6, true))
-		add_box(Transform3D(Basis(), at), Vector3(0.45, 7.2, 0.45), 0.0, 0.6)
+		# (Of a palm the map has the leaves with sky between them, and the wind that spreads them.)
+		_put(_thin, middle, room.end.y, crown(middle, wide * 1.25, room.position.y + 0.5, room.end.y, true))
+		add_box(Transform3D(Basis(), at), Vector3(0.45, room.end.y - 0.4, 0.45), 0.0, 0.6)
 	else:
-		_put(_thin, at, 7.2, crown(at, 2.8, 2.9, 7.2))
+		_put(_thin, middle, room.end.y, crown(middle, wide, room.position.y, room.end.y))
 
 
 ## One of a building's big boxes (core/city_buildings.gd, masses).

@@ -13,6 +13,7 @@ const CityShapes := preload("res://core/city_shapes.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Buildings := preload("res://core/city_buildings.gd")
+const Rooftops := preload("res://core/rooftops.gd")
 const Pieces := preload("res://core/city_pieces.gd")
 
 const GROUND := CityPlan.CURB_HEIGHT
@@ -157,6 +158,8 @@ static func put_lot(kit: StreetKit, lot: Dictionary) -> void:
 			for m: Dictionary in Buildings.masses(lot) if not lot.has("room") else []:
 				if m["solid"]:
 					_put_mass(kit, m)
+			if kit.with_solids:
+				Rooftops.firm(kit, [], Buildings.atop(lot))
 	kit.pop()
 
 
@@ -170,19 +173,13 @@ static func _put_mass(kit: StreetKit, m: Dictionary) -> void:
 	kit.solid(size - Vector3(gone * 2.0, 0, 0), at)
 	if gone > 0.0:
 		kit.solid(size - Vector3(0, 0, gone * 2.0), at)
-	if m.has("lid") and kit.with_solids:
-		for hump in Buildings.humps(m):
-			var shape := ConvexPolygonShape3D.new()
-			shape.points = hump
-			var node := CollisionShape3D.new()
-			node.shape = shape
-			node.transform = kit.here() * Transform3D(Basis(), m["at"] + Vector3(0, size.y, 0))
-			kit.collision.add_child(node)
+	if m.has("lid"):
+		kit.solid_lid(m)
 	if m.get("close", false):
 		return
 	if minf(size.x, size.z) - gone * 2.0 > 4.0:
 		kit.occluder(size - Vector3(gone, 0, gone) * 2.0, at, 0.6)
-	if minf(size.x, size.z) > 2.0 and kit.takes(StreetKit.SHADE):
+	if minf(size.x, size.z) > 2.0 and not m.get("over", false) and kit.takes(StreetKit.SHADE):
 		if gone > 0.0:
 			kit.put(CityShapes.extrude(Buildings.outline(m, -0.15, 2), 0.0, size.y), Transform3D(Basis(), m["at"]), Color.WHITE, "paint", StreetKit.SHADE)
 		else:
@@ -223,6 +220,11 @@ static func patch(q: PackedVector2Array, y: float) -> Array:
 	return [v, n]
 
 
+## Over how many others a piece of ground lies, as the nth of a block's.
+static func level(ground: Array, n: int) -> int:
+	return ground[3] if ground.size() > 3 else n
+
+
 static func paving() -> Color:
 	return Content.color("sidewalk").lerp(Color("d8cbb4"), 0.45)
 
@@ -234,10 +236,9 @@ func _floor() -> void:
 	_kit.put(CityShapes.extrude(plan, 0.0, GROUND), at, paving())
 	_kit.put(CityShapes.rim(plan, 0.2, 0.0, GROUND + 0.02, [Content.color("concrete").lightened(0.25)]), at, Color.WHITE)
 	# (Low: the shade in the sun lies on it, and under the floors of the shops.)
-	var lift := 0.012
-	for ground: Array in block["grounds"]:
-		_kit.put(patch(ground[0], GROUND + lift), Transform3D.IDENTITY, ground[1], ground[2])
-		lift += 0.008
+	for n in block["grounds"].size():
+		var ground: Array = block["grounds"][n]
+		_kit.put(patch(ground[0], GROUND + 0.012 + 0.008 * level(ground, n)), Transform3D.IDENTITY, ground[1], ground[2])
 	if block["shore"] == "" and _verges:
 		_verge()
 	if block["shore"] == "" and _kit.takes(StreetKit.FINE):
@@ -314,7 +315,7 @@ func _kerbside() -> void:
 	if _kit.takes(StreetKit.FINE):
 		for one: Array in block["scooters"]:
 			_kit.in_turn(_scooter.bind(one[0], one[1]))
-	if _kit.takes(StreetKit.MAIN):
+	if _kit.takes(StreetKit.MAIN) or _kit.takes(StreetKit.FINE):
 		_kit.in_turn(_signals)
 
 
@@ -339,25 +340,37 @@ func _signals() -> void:
 	for k: int in lights:
 		_kit.push(lights[k])
 		_kit.put(CityShapes.keep(["signal pole"], _signal_pole), Transform3D.IDENTITY, Color("4a4f55"), "metal")
+		_kit.put(CityShapes.keep(["signal foot"], _signal_foot), Transform3D.IDENTITY, Color("4a4f55"), "metal", StreetKit.FINE)
 		_kit.put(CityShapes.keep(["signal head"], _signal_head), Transform3D.IDENTITY, Color("24272b"), "plastic")
+		_kit.put(CityShapes.keep(["signal hoods"], _signal_hoods), Transform3D.IDENTITY, Color("24272b"), "plastic", StreetKit.FINE)
 		for lamp in 3:
 			_batch.put_signal(CityShapes.keep(["signal lens"], _signal_lens), _kit.here() * Transform3D(Basis(), Vector3(0, SIGNAL_AT.y + (1 - lamp) * SIGNAL_EVERY, SIGNAL_AT.z)), LAMPS[lamp], lamp + (3 if k % 2 == 1 else 0))
 		_kit.pop()
 
 
-## A foot, a round pole that gets thinner, a cap on it, and two arms to what hangs in front.
+## A round pole that gets thinner.
 static func _signal_pole() -> Array:
-	var up := CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.34, 0), Vector3(0, 0.44, 0), Vector3(0, 4.12, 0), Vector3(0, 4.18, 0)]), PackedFloat32Array([0.11, 0.105, 0.062, 0.048, 0.012]), 8)
-	var parts := [[up, Transform3D.IDENTITY, Color.WHITE]]
+	return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 4.12, 0)]), PackedFloat32Array([0.062, 0.048]), 8)
+
+
+## Its foot, a cap on it, and two arms to what hangs in front.
+static func _signal_foot() -> Array:
+	var parts := [[CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.34, 0), Vector3(0, 0.44, 0)]), PackedFloat32Array([0.11, 0.105, 0.062]), 8), Transform3D.IDENTITY, Color.WHITE],
+		[CityShapes.tube(PackedVector3Array([Vector3(0, 4.12, 0), Vector3(0, 4.18, 0)]), PackedFloat32Array([0.048, 0.012]), 8), Transform3D.IDENTITY, Color.WHITE]]
 	for y: float in [SIGNAL_AT.y - 0.34, SIGNAL_AT.y + 0.34]:
 		parts.append([StreetKit.unit("rod"), StreetKit.sized(Vector3(0.05, 0.12, 0.05), Vector3(0, y, -0.08), Vector3(90, 0, 0)), Color.WHITE])
 	return StreetKit.joined(parts).slice(0, 2)
 
 
-## Round at the corners, with a hood over each of its lamps.
+## Round at the corners.
 static func _signal_head() -> Array:
 	var case := CityShapes.extrude(CityShapes.plan(0.36, 1.04, [0.15, 0.15, 0.15, 0.15], 3), -SIGNAL_AT.z - 0.19, -SIGNAL_AT.z - 0.01, true, true)
-	var parts := [[case, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, SIGNAL_AT.y, 0)), Color.WHITE]]
+	return StreetKit.joined([[case, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, SIGNAL_AT.y, 0)), Color.WHITE]]).slice(0, 2)
+
+
+## A hood over each of its lamps.
+static func _signal_hoods() -> Array:
+	var parts := []
 	const STEPS := 7
 	for lamp in 3:
 		var hood := CityShapes.Sheet.new()
@@ -379,7 +392,7 @@ static func _signal_head() -> Array:
 
 static func _signal_lens() -> Array:
 	var sheet := CityShapes.Sheet.new()
-	const AROUND := 12
+	const AROUND := 10
 	for k in AROUND:
 		var a := Vector3(cos(TAU * k / AROUND), sin(TAU * k / AROUND), 0)
 		var b := Vector3(cos(TAU * (k + 1) / AROUND), sin(TAU * (k + 1) / AROUND), 0)
@@ -438,6 +451,14 @@ static func palms(strip: Array) -> int:
 	return maxi(1, roundi(strip[0].distance_to(strip[1]) / 11.0))
 
 
+## [Where it stands, which way it leans] of each of them.
+static func palms_on(strip: Array) -> Array:
+	var from: Vector3 = strip[0]
+	var way: Vector3 = strip[1] - from
+	var many := palms(strip)
+	return range(many).map(func(n: int) -> Array: return [from + way * (n + 0.5) / many + Vector3(0, 0.1, 0), way.normalized() * 0.3])
+
+
 func _down_the_middle() -> void:
 	for strip: Array in medians(_plan, block["at"]):
 		var from: Vector3 = strip[0]
@@ -445,10 +466,10 @@ func _down_the_middle() -> void:
 		var long := way.length()
 		var frame := Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), (strip[0] + strip[1]) * 0.5)
 		var r := MEDIAN * 0.5 - 0.01
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.15), frame, Color("b9b4a8"))
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.165), frame, CityLots.GRASS, "foliage")
-		for n in palms(strip):
-			_kit.in_turn(_tree.bind(from + way * (n + 0.5) / palms(strip) + Vector3(0, 0.1, 0), way.normalized() * 0.3))
+		_kit.put(CityShapes.rim(CityShapes.plan(MEDIAN, long, [r, r, r, r], 3), 0.2, 0.0, 0.15, [Color("b9b4a8")]), frame, Color("b9b4a8"))
+		_kit.put(CityShapes.level(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2], 3), 0.16), frame, CityLots.GRASS, "foliage")
+		for tree: Array in palms_on(strip):
+			_kit.in_turn(_tree.bind(tree[0], tree[1]))
 
 
 # --- Into the world -----------------------------------------------------------------------------

@@ -38,7 +38,7 @@ const QUAY_FOOT := -7.5
 static func build(kit: RefCounted, piece: Dictionary) -> void:
 	match String(piece["what"]):
 		"pool": _pool(kit, piece["at"], piece["size"])
-		"paths": _paths(kit, piece["quad"])
+		"paths": _paths(kit, piece["quad"], piece["round"])
 		"bed": _bed(kit, piece["at"])
 		"pond": _pond(kit, piece["at"])
 		"rings": _rings(kit, piece["at"])
@@ -140,9 +140,89 @@ static func _parasol(kit: RefCounted, at: Transform3D, color: Color) -> void:
 		return sheet.shape()), at * _on(Vector3(0.2, 0.06, 0.1)), Color.WHITE, "paint", FINE)
 
 
-## A way in from the middle of each side.
-static func _paths(kit: RefCounted, q: PackedVector2Array) -> void:
+## A piece as it is seen from across the city: [[shape, where, color]], for what lies flat on the
+## ground there. `sides`: of what is round.
+static func from_afar(piece: Dictionary, sides := 10) -> Array:
+	const OVER := 0.25
+	var y := CityPlan.CURB_HEIGHT + OVER
+	match String(piece["what"]):
+		"paths":
+			var q: PackedVector2Array = piece["quad"]
+			var out := []
+			for k in 2:
+				out.append([_strip(q[k].lerp(q[k + 1], 0.5), q[k + 2].lerp(q[(k + 3) % 4], 0.5), 1.4, y + k * 0.02), Transform3D.IDENTITY, GRAVEL])
+			if not (piece["round"] as PackedVector2Array).is_empty():
+				out.append([_round(piece["round"], 1.1, y + 0.04, 2), Transform3D.IDENTITY, GRAVEL])
+			return out
+		"pond":
+			return [[_plate(40.0, OVER + 0.1, sides * 2), piece["at"], GRAVEL], [_plate(32.6, OVER + 0.35, sides * 2), piece["at"], WATER]]
+		"bed":
+			return [[_plate(11.0, OVER + 0.1, sides), piece["at"], GRAVEL], [_plate(3.6, OVER + 0.35, 6), piece["at"], Color("4c8a3d")]]
+		"pool":
+			var size: Vector2 = piece["size"]
+			return [[_plate(1.0, OVER, 4), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(size.x, 1, size.y)), Vector3.ZERO), POOL]]
+		"pitch":
+			var q: PackedVector2Array = piece["quad"]
+			var lines := []
+			for k in 4:
+				lines.append([_strip(_in(q, [0.06, 0.94, 0.94, 0.06][k], [0.08, 0.08, 0.92, 0.92][k]), _in(q, [0.94, 0.94, 0.06, 0.06][k], [0.08, 0.92, 0.92, 0.08][k]), 0.12, y), Transform3D.IDENTITY, WHITE])
+			return lines
+	return []
+
+
+## A flat strip so much to either side of the line between two places.
+static func _strip(from: Vector2, to: Vector2, half: float, y: float) -> Array:
+	var side := (to - from).orthogonal().normalized() * half
+	return _patch([from + side, to + side, to - side, from - side], y)
+
+
+## A flat piece of ground between four places that go round it as the hands of a clock do.
+static func _patch(q: Array, y: float) -> Array:
+	var v := PackedVector3Array()
+	for n: int in [0, 1, 2, 0, 2, 3]:
+		v.append(_flat(q[n], y))
+	var up := PackedVector3Array()
+	up.resize(6)
+	up.fill(Vector3.UP)
+	return [v, up]
+
+
+## A flat way along a line that comes back to where it began, by every `each`th of its places.
+static func _round(line: PackedVector2Array, half: float, y: float, each := 1) -> Array:
+	var middle := Vector2.ZERO
+	for place in line:
+		middle += place / line.size()
+	var out := [PackedVector3Array(), PackedVector3Array()]
+	for n in range(0, line.size(), each):
+		var a := line[n]
+		var b := line[(n + each) % line.size()]
+		var from := (a - middle).normalized() * half
+		var to := (b - middle).normalized() * half
+		var piece := _patch([a - from, a + from, b + to, b - to], y)
+		out[0].append_array(piece[0])
+		out[1].append_array(piece[1])
+	return out
+
+
+## Something flat and round (or square, with four sides).
+static func _plate(across: float, y: float, sides: int) -> Array:
+	var v := PackedVector3Array()
+	var r := across * (0.5 if sides > 4 else 0.7071)
+	for k in sides:
+		var a := (k + 0.5) * TAU / sides
+		var b := (k + 1.5) * TAU / sides
+		v.append_array([Vector3(0, y, 0), Vector3(cos(a) * r, y, sin(a) * r), Vector3(cos(b) * r, y, sin(b) * r)])
+	var up := PackedVector3Array()
+	up.resize(v.size())
+	up.fill(Vector3.UP)
+	return [v, up]
+
+
+## A way in from the middle of each side, and one round the middle by those places, if there are any.
+static func _paths(kit: RefCounted, q: PackedVector2Array, round_it: PackedVector2Array) -> void:
 	var middle := _in(q, 0.5, 0.5)
+	if not round_it.is_empty():
+		kit.put(_round(round_it, 1.1, CityPlan.CURB_HEIGHT + 0.052), Transform3D.IDENTITY, GRAVEL)
 	for k in 4:
 		var from := q[k].lerp(q[(k + 1) % 4], 0.5)
 		var way := middle - from
@@ -150,7 +230,7 @@ static func _paths(kit: RefCounted, q: PackedVector2Array) -> void:
 		var strip := PackedVector2Array([from - side, middle - side, middle + side, from + side])
 		var v := PackedVector3Array()
 		for n: int in [0, 1, 2, 0, 2, 3]:
-			v.append(_flat(strip[n], CityPlan.CURB_HEIGHT + 0.022 + k * 0.002))
+			v.append(_flat(strip[n], CityPlan.CURB_HEIGHT + 0.042 + k * 0.002))
 		var up := PackedVector3Array()
 		up.resize(6)
 		up.fill(Vector3.UP)

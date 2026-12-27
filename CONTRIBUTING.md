@@ -235,7 +235,6 @@ The radio's songs are `content/radio/*.mp3`, made by `tools/make_radio.py` (it n
 | `floors` | `[min, max]` floors per shophouse |
 | `shopfront` | `"glass"` storefronts or `"shutter"` (open front with a rolling shutter) |
 | `balcony_laundry` | Clothes drying on balconies (`true`) or potted plants (`false`) |
-| `water_tank_chance` | How many roofs have a water tank (0 to 1) |
 | `curb` | `"painted"` (black and white) or `"plain"` |
 | `service_drops` | Cables from each power pole to the shops (0 for tidy streets) |
 | `facades` | How shophouses look, listed as often as you want to see each: `"deco"` (rounded, banded, by the sea), `"arcade"` (arches, shutters, a tiled eave), `"loft"` (brick, tall windows, a cornice), `"modern"` (long windows and balconies) or `"ruko"` (grilles, hoods, a wide sign) |

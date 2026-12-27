@@ -4,6 +4,8 @@ extends RefCounted
 ## worked out a small piece at a time.
 
 const SunShade := preload("res://core/sun_shade.gd")
+const CityFar := preload("res://core/city_far.gd")
+const StreetTrees := preload("res://core/street_trees.gd")
 const EYES := 1.6
 
 
@@ -22,8 +24,10 @@ func run(t: Node) -> void:
 	_streets(t, world)
 	_under_cloud(t, world)
 	await _step_by_step(t, world, by_day)
+	_under_trees(t, world)
 	_beside_a_tower(t, world)
 	_on_a_wall(t)
+	_behind_a_ridge(t)
 	SunShade.begin(false)
 
 
@@ -71,6 +75,48 @@ func _on_a_wall(t: Node) -> void:
 	SunShade.add_mass(Transform3D(Basis(), Vector3(300, 0, 0)), {"at": Vector3.ZERO, "size": Vector3(6.0, 2.5, 2.5), "look": 0, "solid": true, "shape": [], "tall": 10.4})
 	var behind := SunShade.reaches(Vector2(300, -4), to_sun)
 	t.check(behind > 7.0 and behind < 8.0, "a stack of containers throws the shade of all of it (%.1f m up)" % behind)
+
+
+## A house with a ridge throws a longer shade than its walls, and one with a flat roof does not.
+func _behind_a_ridge(t: Node) -> void:
+	var to_sun := Vector3(0, 1, 1).normalized()
+	var up := {}
+	for lid: String in ["", "gable_x", "gable_z", "hip", "arch", "dome", "saw_z"]:
+		SunShade.begin(true)
+		var m := {"at": Vector3.ZERO, "size": Vector3(10, 6, 10), "look": 0, "solid": true}
+		if lid != "":
+			m["lid"] = {"kind": lid, "rise": 4.0, "eaves": 0.4}
+		CityFar._throws(Transform3D(), m)
+		up[lid] = SunShade.reaches(Vector2(0, -6), to_sun) + 1.0  # (so far behind the wall)
+	t.check(absf(up[""] - 6.0) < 0.1, "a flat roof throws the shade of its walls (%.1f m)" % up[""])
+	up.erase("")
+	t.check(up.values().max() < 10.0, "no roof throws more than it is high (%s)" % up)
+	SunShade.begin(true)
+	CityFar._throws(Transform3D(), {"at": Vector3.ZERO, "size": Vector3(10, 6, 10), "look": 0, "solid": true, "lid": {"kind": "gable_x", "rise": 6.0, "eaves": 0.4}})
+	var low := Vector3(0, 1, 2).normalized()
+	t.check(SunShade.reaches(Vector2(0, -15), low) > 2.0, "and one far behind a house stands in the shade of its ridge (%.1f m)" % SunShade.reaches(Vector2(0, -15), low))
+
+
+## Each tree of the city throws the shade of its own crown, as wide and as high as one sees it.
+func _under_trees(t: Node, world: Node) -> void:
+	var told := {}
+	for all: PackedFloat32Array in SunShade._thin.values():
+		for i in range(0, all.size(), SunShade.EACH):
+			if int(all[i + 4]) in [SunShade.CROWN, SunShade.PALM]:
+				told[Vector2i(Vector2(all[i + 3], all[i + 11]).round())] = [all[i], all[i + 5]]
+	var many := 0
+	var off: Array[String] = []
+	for b: Dictionary in world.city.lots.by_number:
+		var style: Dictionary = world.city.lots.style_of(b["district"])
+		for tree: Array in b["trees"]:
+			var one := StreetTrees.at_place(style, tree[0], tree[1])
+			var room := StreetTrees.room_of(one)
+			var middle: Vector3 = tree[0] + room.get_center()
+			var its: Variant = told.get(Vector2i(Vector2(middle.x, middle.z).round()))
+			many += 1
+			if its == null or absf(float(its[1]) - room.end.y) > 0.8 or absf(float(its[0]) * 2.0 - room.size.x) > 1.8:
+				off.append("%s at %s: %s, not %s" % [one["kind"], tree[0], its, room])
+	t.check(many > 2000 and off.size() < many / 100, "each tree of the city throws its own shade (%d, not %d: %s)" % [many, off.size(), off.slice(0, 3)])
 
 
 ## Every street of the city, a step out from its houses.

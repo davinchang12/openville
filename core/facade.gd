@@ -65,7 +65,7 @@ func moulding(profile: PackedVector2Array, x0: float, x1: float, color: Color, k
 	var shape := CityShapes.keep(key, func() -> Array:
 		var xs := _cuts(start, x1 - x0 + start) if stripes.is_empty() else PackedFloat32Array()
 		if not stripes.is_empty():
-			var count := maxi(1, roundi((x1 - x0) / 0.32))
+			var count := maxi(1, roundi((x1 - x0) / 0.38))
 			for k in count + 1:
 				xs.append(start + (x1 - x0) * k / count)
 		var made: Array = CityShapes.sweep(profile, xs, smooth, stripes)
@@ -83,6 +83,13 @@ func box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, color
 	var near := maxf(z0, z1)
 	var out := minf(z0, z1)
 	moulding(PackedVector2Array([Vector2(near, y0), Vector2(out, y0), Vector2(out, y1), Vector2(near, y1), Vector2(near, y0)]), x0, x1, color, kind, layer, false, [], glow)
+
+
+## Where a wall that stands out ends, seen along the face: from z0 to z1, at the left end (side -1) or
+## at the right one.
+func end(x: float, side: int, y0: float, y1: float, z0: float, z1: float, color: Color) -> void:
+	var middle := at(x, (y0 + y1) * 0.5, (z0 + z1) * 0.5) * Transform3D(Basis(Vector3.UP, -side * PI * 0.5), Vector3.ZERO)
+	kit.put(kit.unit("pane"), middle * Transform3D(Basis.from_scale(Vector3(absf(z1 - z0), y1 - y0, 1.0)), Vector3.ZERO), color)
 
 
 ## A thin box against the wall (see StreetKit.unit: "stud" upright, "rail" lying), half the

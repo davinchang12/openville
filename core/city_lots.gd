@@ -7,7 +7,7 @@ extends RefCounted
 ## A block is a Dictionary:
 ##   at, number, district, mode, shore, quad (its corners at the kerb), inner (inside the
 ##   pavement), lots (see core/city_buildings.gd), grounds ([corners, color, "foliage" or
-##   "paint"]), trees ([place, which way it leans]), lamps ([place, toward]), props ([{kind,
+##   "paint", and over how many others it lies, where that is not all before it]), trees ([place, which way it leans]), lamps ([place, toward]), props ([{kind,
 ##   pos, yaw}]), scooters ([place, yaw]), pieces ([{what, at, ...}], what core/city_block.gd
 ##   makes besides).
 ##
@@ -47,6 +47,10 @@ const OUT := [Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(0, 0, 1), Vector3(-1,
 
 const GRASS := Color("6f9a4c")
 const GRAVEL := Color("d9c7a0")
+## Ground under trees, a lawn that is let grow, and one that is mown for games.
+const PLANTED := Color("43682f")
+const MEADOW := Color("7d9247")
+const MOWN := Color("5a8a3c")
 const PLAZA := Color("d9d0c0")
 const YARD := Color("8b8983")
 const DECK := Color("a98560")
@@ -216,6 +220,7 @@ func _lay(at: Vector2i) -> void:
 	b["mode"] = "shore" if b["shore"] != "" else String(place.get("blocks", "rows" if not landmark.is_empty() else _weighed(theirs.get("blocks", {"rows": 1}))))
 	if b["shore"] != "":
 		_shore(b, place)
+		_keep_trees_on(b, 0.0)
 		return
 	call(MODES[b["mode"]], b, place, landmark)
 	_pavement(b)
@@ -322,16 +327,33 @@ func _rows(b: Dictionary, place: Dictionary, landmark: Dictionary) -> void:
 	if inside == "tower" and room > 7.5 and _dice.randf() < float(style_of(b["district"]).get("tower_chance", 0.7)) + 0.2:
 		var tall: Array = theirs.get("tall", [14, 34])
 		var up := roundf(_dice.randf_range(float(tall[0]), float(tall[1])) / Tower.FLOOR) * Tower.FLOOR
-		_colored_like_the_kit(b, _lot(b, "tower", core["at"], minf(core["w"], 24.0), minf(core["d"], 24.0), up))
+		_colored_like_the_kit(b, _lot(b, "tower", core["at"], minf(core["w"], 24.0), minf(core["d"], 24.0), up, {"style": style_of(b["district"])}))
 	elif inside == "garden" and room > 6.0:
 		b["grounds"].append([middle, GRASS, "foliage"])
 		for n in 3:
 			b["trees"].append([_flat(_in(middle, _dice.randf_range(0.2, 0.8), _dice.randf_range(0.2, 0.8))), Vector3.ZERO])
+	elif room > 6.0:
+		b["grounds"].append([CityPlan.inset(middle, 0.8, 0.8, 0.8, 0.8), YARD.lerp(GRASS, 0.55), "foliage"])
+		var own := _own_dice(b, "yard")
+		for n in (1 if room < 10.0 else 2):
+			b["trees"].append([_flat(_in(middle, own.randf_range(0.18, 0.42) + n * 0.4, own.randf_range(0.3, 0.7))), Vector3.ZERO])
+
+
+## Dice for one thing of a block that leave the block's others alone.
+func _own_dice(b: Dictionary, what: String) -> RandomNumberGenerator:
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([int(cfg.get("seed", 1)), b["at"], what])
+	return own
 
 
 ## A point of a four-sided piece of ground: across it 0 to 1, and down it.
 static func _in(q: PackedVector2Array, across: float, down: float) -> Vector2:
 	return q[0].lerp(q[1], across).lerp(q[3].lerp(q[2], across), down)
+
+
+## What lies between two such points.
+static func _part_of(q: PackedVector2Array, across: float, down: float, to_across: float, to_down: float) -> PackedVector2Array:
+	return PackedVector2Array([_in(q, across, down), _in(q, to_across, down), _in(q, to_across, to_down), _in(q, across, to_down)])
 
 
 ## The color a shophouse or a tower will have: the first thing its dice say (StreetKit).
@@ -393,7 +415,7 @@ func _stand(b: Dictionary, kind: String, name: String, at: Transform3D, w: float
 	if kind == "shop" or kind == "hall":
 		var floors: Array = style.get("floors", [1, 3])
 		var storeys := maxi(2 if kind == "hall" else 1, _dice.randi_range(int(floors[0]), int(floors[1])))
-		lot = _lot(b, kind, at, w, DEPTH, storeys * Shophouse.FLOOR + 0.5, {"floors": storeys, "name": name, "corner": corner})
+		lot = _lot(b, kind, at, w, DEPTH, storeys * Shophouse.FLOOR + 0.5, {"floors": storeys, "name": name, "corner": corner, "style": style})
 		_colored_like_the_kit(b, lot)
 	else:
 		var spec: Dictionary = IN_ROW[kind]
@@ -497,14 +519,14 @@ func _offices(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 			var lot := _lot(b, "office", room["at"] * Transform3D(Basis(), Vector3((n - (count - 1) * 0.5) * w, 0, 0)), w - 3.0, deep, _dice.randi_range(6, 14) * 3.7 + 0.8,
 				{"look": look, "name": name, "free": true, "color": Buildings.TOWER_GLASS[_dice.randi() % 5] if look == 2 else _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
 			_address(lot)
-	for n in 3:
-		b["trees"].append([_flat(_in(b["inner"], 0.2 + n * 0.3, 0.5)), Vector3.ZERO])
+	for n in 5:
+		b["trees"].append([_flat(_in(b["inner"], 0.1 + n * 0.2, 0.5)), Vector3.ZERO])
 
 
 ## Houses in gardens, along two sides of the block, back to back.
 func _villas(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var q: PackedVector2Array = b["inner"]
-	b["grounds"].append([q, GRASS, "foliage"])
+	b["grounds"].append([q, MOWN, "foliage"])
 	# (Along its longer sides.)
 	var turn := 0 if q[0].distance_to(q[1]) >= q[1].distance_to(q[2]) * 0.8 else 1
 	for side: int in [turn, turn + 2]:
@@ -515,8 +537,21 @@ func _villas(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 		for n in count:
 			var lot := _lot(b, "villa", room["at"] * Transform3D(Basis(), Vector3((n - (count - 1) * 0.5) * w, 0, 0)), w, deep, 7.0)
 			lot["color"] = _color(style_of(b["district"]), "wall_colors", ["wall_white"])
+			var own := _own_dice(b, "garden %d" % b["lots"].size())
+			var along := own.randf_range(-0.42, 0.42)
+			var wanted: Array[float] = []
 			if _dice.randf() < 0.75:
-				b["trees"].append([lot["at"] * Vector3(_dice.randf_range(-0.42, 0.42) * w, 0, deep - 1.5), Vector3.ZERO])
+				along = _dice.randf_range(-0.42, 0.42)
+				wanted.append(along)
+			if own.randf() < 0.7:  # (and another half a garden away from it)
+				wanted.append(along - 0.42 if along > 0.0 else along + 0.42)
+			# (Each where nothing of the house or the garden is, or not at all.)
+			var taken: Array[Rect2] = Buildings.Villas.taken_behind(lot)
+			for share in wanted:
+				var x: float = Buildings.Villas.room_for_a_tree(lot, taken, share * w)
+				if not is_nan(x):
+					b["trees"].append([lot["at"] * Vector3(x, 0, deep - Buildings.Villas.TREES), Vector3.ZERO])
+					taken.append(Rect2(x - 2.0, 0.0, 4.0, deep))
 
 
 ## Warehouses back to back, with a yard between.
@@ -555,15 +590,19 @@ func _yard(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 
 ## Two long blocks of flats with a pool in the garden between them.
 func _slabs(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
-	b["grounds"].append([b["inner"], GRASS, "foliage"])
+	b["grounds"].append([b["inner"], MOWN, "foliage"])
+	for band: Array in [[0.0, 0.12, PLANTED, "foliage"], [0.88, 1.0, PLANTED, "foliage"], [0.24, 0.76, PLAZA.darkened(0.06), "paint"]]:
+		b["grounds"].append([_part_of(b["inner"], band[0], 0.34, band[1], 0.66), band[2], band[3]])
 	var tall: Array = _district(b["district"]).get("tall", [14, 24])
 	for side: int in [0, 2]:
 		var room := _fit(b["inner"], side, 1.0)
 		var deep := 9.5
 		var up := maxf(5.0, roundf(_dice.randf_range(float(tall[0]), float(tall[1])) / 3.3)) * 3.3 + 1.0
 		var name := _named("hotel")
-		var lot := _lot(b, "hotel", room["at"], minf(room["w"], 34.0), deep, up, {"name": name, "color": _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
+		var lot := _lot(b, "hotel", room["at"], minf(room["w"], 34.0), deep, up, {"name": name, "free": true, "color": _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
 		_address(lot)
+	for across: float in [0.07, 0.2, 0.8, 0.93]:
+		b["trees"].append([_flat(_in(b["inner"], across, 0.5)), Vector3.ZERO])
 	b["pieces"].append({"what": "pool", "at": _middle_of(b), "size": Vector2(minf(plan.quad(b["at"])[0].distance_to(plan.quad(b["at"])[1]) * 0.4, 18.0), 5.0)})
 
 
@@ -579,23 +618,71 @@ func _middle_of(b: Dictionary) -> Transform3D:
 	return at
 
 
+## Ways in from all four sides and round the middle, with trees along them; between the ways some of it
+## is mown and some is let grow, and the other trees stand in groups.
 func _park(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	var q: PackedVector2Array = b["inner"]
 	_open_ground(q)
 	b["grounds"].append([q, GRASS, "foliage"])
 	var size := minf(q[0].distance_to(q[1]), q[1].distance_to(q[2]))
-	b["pieces"].append({"what": "paths", "quad": q})
-	b["pieces"].append({"what": "pond" if size > 60.0 else "bed", "at": _middle_of(b)})
-	for n in int(size * size / 190.0):
-		var spot := Vector2(_dice.randf_range(0.06, 0.94), _dice.randf_range(0.06, 0.94))
-		# (Clear of the paths, and of what is in the middle.)
-		if minf(absf(spot.x - 0.5), absf(spot.y - 0.5)) * size > 4.0 and _in(q, spot.x, spot.y).distance_to(_in(q, 0.5, 0.5)) > (22.0 if size > 60.0 else 7.0):
-			b["trees"].append([_flat(_in(q, spot.x, spot.y)), Vector3.ZERO])
+	var large := size > 60.0
+	var round_it := PackedVector2Array()
+	for n in (32 if large else 0):
+		round_it.append(_in(q, 0.5 + cos(n * TAU / 32.0) * 0.32, 0.5 + sin(n * TAU / 32.0) * 0.32))
+	b["pieces"].append({"what": "paths", "quad": q, "round": round_it})
+	b["pieces"].append({"what": "pond" if large else "bed", "at": _middle_of(b)})
+	for n in int(size * size / 190.0) * 2:
+		_dice.randf_range(0.06, 0.94)  # (what its trees once took, for what comes after them)
+	var middle := _in(q, 0.5, 0.5)
+	var clear := 22.0 if large else 7.0  # (of what is in the middle)
+	var own := _own_dice(b, "park")
+	var places: Array[Vector2] = []
+	var plant := func(at: Vector2, apart: float) -> void:
+		if places.all(func(other: Vector2) -> bool: return other.distance_to(at) > apart):
+			places.append(at)
+			b["trees"].append([_flat(at), Vector3.ZERO])
+	for k in 4:
+		var from := q[k].lerp(q[(k + 1) % 4], 0.5)
+		var way := (middle - from).normalized()
+		var long := from.distance_to(middle)
+		for n in int((long - clear - 8.0) / 8.5) + 1:
+			for side: float in [-1.0, 1.0]:
+				plant.call(from + way * (4.0 + n * 8.5) + Vector2(-way.y, way.x) * side * 3.6, 4.0)
+	var kinds := [MOWN, MEADOW, GRASS.darkened(0.12), MOWN.darkened(0.1)]
+	var first := own.randi() % 4
+	for k in 4:
+		# (A quarter of it: so far across and down from the corner by k.)
+		var spot := func(across: float, down: float) -> Vector2:
+			return _in(q, across if k % 3 == 0 else 1.0 - across, down if k < 2 else 1.0 - down)
+		b["grounds"].append([_part_of(q, 0.0 if k % 3 == 0 else 0.5, 0.0 if k < 2 else 0.5, 0.5 if k % 3 == 0 else 1.0, 0.5 if k < 2 else 1.0), kinds[(k + first) % 4], "foliage", 1])
+		var lies_so := own.randi() % 2
+		for group in (2 if large else 1):
+			var at: Vector2 = [[Vector2(0.09, 0.1), Vector2(0.36, 0.08)], [Vector2(0.1, 0.09), Vector2(0.08, 0.35)]][lies_so][group] + Vector2(own.randf_range(0.0, 0.07), own.randf_range(0.0, 0.06)) if large else Vector2(own.randf_range(0.17, 0.24), own.randf_range(0.17, 0.24))
+			var about: Vector2 = spot.call(at.x, at.y)
+			var wide := 6.5 if large else 4.2
+			var turn := own.randf() * TAU
+			var under := PackedVector2Array()
+			for corner in 4:
+				under.append(about + Vector2.from_angle(turn + corner * TAU / 4.0) * wide * own.randf_range(0.9, 1.2))
+			b["grounds"].append([under, (kinds[(k + first) % 4] as Color).lerp(PLANTED, 0.5), "foliage", 2])
+			for n in (own.randi_range(3, 6) if large else own.randi_range(2, 4)):
+				plant.call(about + Vector2.from_angle(turn + n * 2.4) * wide * own.randf_range(0.3, 0.8), 3.6)
 	for k in 4:
 		var way: Vector3 = OUT[k]
-		var middle := _flat(_in(q, 0.5, 0.5)) + way * (24.0 if size > 60.0 else 9.0) + way.cross(Vector3.UP) * 2.4
-		b["props"].append({"kind": "bench", "pos": middle, "yaw": rad_to_deg(atan2(-way.cross(Vector3.UP).x, -way.cross(Vector3.UP).z)) + 180.0})
-		b["lamps"].append([middle + way * 3.0, -way.cross(Vector3.UP)])
+		var beside := _flat(middle) + way * (24.0 if large else 9.0) + way.cross(Vector3.UP) * 2.4
+		b["props"].append({"kind": "bench", "pos": beside, "yaw": rad_to_deg(atan2(-way.cross(Vector3.UP).x, -way.cross(Vector3.UP).z)) + 180.0})
+		b["lamps"].append([beside + way * 3.0, -way.cross(Vector3.UP)])
+	# (No tree stands where one sits or walks, or at the pond's edge.)
+	var taken: Array = (b["props"] as Array).map(func(prop: Dictionary) -> Vector3: return prop["pos"]) + (b["lamps"] as Array).map(func(lamp: Array) -> Vector3: return lamp[0])
+	b["trees"] = (b["trees"] as Array).filter(func(tree: Array) -> bool:
+		var at := Vector2(tree[0].x, tree[0].z)
+		for k in 4:
+			if Geometry2D.get_closest_point_to_segment(at, q[k].lerp(q[(k + 1) % 4], 0.5), middle).distance_to(at) < 2.4:
+				return false
+		for n in round_it.size():
+			if Geometry2D.get_closest_point_to_segment(at, round_it[n], round_it[(n + 1) % round_it.size()]).distance_to(at) < 2.2:
+				return false
+		return at.distance_to(middle) > clear and taken.all(func(thing: Vector3) -> bool: return Vector2(thing.x, thing.z).distance_to(at) > 1.8))
 
 
 ## The square round the tallest building of the city.
@@ -667,8 +754,13 @@ func _wheel(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 ## A pitch with a fence round it.
 func _field(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 	_open_ground(b["inner"])
-	b["grounds"].append([b["inner"], GRASS, "foliage"])
-	b["pieces"].append({"what": "pitch", "quad": CityPlan.inset(b["inner"], 3.0, 3.0, 3.0, 3.0)})
+	b["grounds"].append([b["inner"], GRASS.darkened(0.1), "foliage"])
+	var pitch := CityPlan.inset(b["inner"], 3.0, 3.0, 3.0, 3.0)
+	var long_ways := pitch[0].distance_to(pitch[1]) > pitch[1].distance_to(pitch[2])
+	for n in 4:  # (as the mower went up and down it)
+		var from := 0.06 + n * 0.22
+		b["grounds"].append([_part_of(pitch, from, 0.08, from + 0.11, 0.92) if long_ways else _part_of(pitch, 0.06, from, 0.94, from + 0.11), MOWN.darkened(0.12), "foliage", 1])
+	b["pieces"].append({"what": "pitch", "quad": pitch})
 	for k in 4:
 		b["lamps"].append([_flat(_in(b["inner"], 0.03 if k % 3 == 0 else 0.97, 0.03 if k < 2 else 0.97)), OUT[(k + 2) % 4]])
 
@@ -791,6 +883,72 @@ func _pavement(b: Dictionary) -> void:
 			var spot := frame * Vector3(from + 0.9 * j, 0, 1.4)
 			if _clear(spot, _avoid, 3.0) and _clear(spot, doors, plan.walk + 1.8) and _clear(spot, placed, 1.3):
 				b["scooters"].append([spot, rad_to_deg(frame.basis.get_euler().y) + 25.0 + _dice.randf_range(-8.0, 8.0)])
+	_trees_between_lamps(b)
+	_keep_trees_on(b, 0.5)
+
+
+## Where streets meet at a sharp angle a place can lie out over the kerb: no tree stands there.
+func _keep_trees_on(b: Dictionary, margin: float) -> void:
+	var ground := CityPlan.inset(b["quad"], margin, margin, margin, margin)
+	b["trees"] = (b["trees"] as Array).filter(func(tree: Array) -> bool: return Geometry2D.is_point_in_polygon(Vector2(tree[0].x, tree[0].z), ground))
+
+
+## What goes in and out by a door as wide as a car or a gate: no tree stands before one.
+const DRIVEN_INTO := ["villa", "warehouse", "workshop", "containers", "bay"]
+
+## Trees in the gaps between the lamps as well, where nothing else stands at the kerb.
+func _trees_between_lamps(b: Dictionary) -> void:
+	var q: PackedVector2Array = b["quad"]
+	var own := _own_dice(b, "between lamps")
+	var things: Array[Vector3] = []
+	for one: Array in b["scooters"]:
+		things.append(one[0])
+	if b["mode"] == "villas":
+		for prop: Dictionary in b["props"]:
+			things.append(prop["pos"])
+		_trees_before_homes(b, own, things)
+		return
+	for k: int in [0, 3]:
+		var frame := _frame(q, k)
+		var length := q[k].distance_to(q[(k + 1) % 4])
+		var gaps := maxi(2, roundi((length - 9.0) / 15.5) + 1) - 1
+		for n in gaps:
+			var spot := frame * Vector3(4.5 + (n + 0.5) * (length - 9.0) / gaps, 0, 1.0)
+			if own.randf() > 0.62 or not _clear(spot, _avoid, 2.5) or not _clear(spot, b["doors"], plan.walk + 2.6) or not _clear(spot, things, 1.6):
+				continue
+			var before_a_gate := false
+			for lot: Dictionary in b["lots"]:
+				if String(lot["kind"]) in DRIVEN_INTO:
+					var from_it: Vector3 = (lot["at"] as Transform3D).affine_inverse() * spot
+					before_a_gate = before_a_gate or absf(from_it.x) < float(lot["w"]) * 0.5 + 1.0 and from_it.z < 0.0 and from_it.z > -plan.walk - 2.0
+			if not before_a_gate:
+				b["trees"].append([spot, -frame.basis.z])
+
+
+## Where people live in gardens a tree stands wherever there is room for one, all round the block, and
+## none before a drive.
+func _trees_before_homes(b: Dictionary, own: RandomNumberGenerator, things: Array[Vector3]) -> void:
+	var q: PackedVector2Array = b["quad"]
+	var drives: Array[Vector3] = []  # (where at the kerb, and to how far on either side as its y)
+	for lot: Dictionary in b["lots"]:
+		var gate := Villas.gate(lot)
+		var out: Vector3 = (lot["at"] as Transform3D) * Vector3(gate.x, 0, 1.0 - plan.walk)
+		drives.append(Vector3(out.x, gate.y * 0.5 + 0.5, out.z))
+	var on_a_drive := func(at: Vector3) -> bool:
+		return drives.any(func(drive: Vector3) -> bool: return Vector2(drive.x - at.x, drive.z - at.z).length() < drive.y)
+	b["trees"] = (b["trees"] as Array).filter(func(tree: Array) -> bool: return not on_a_drive.call(tree[0]))
+	for lamp: Array in b["lamps"]:
+		things.append(lamp[0])
+	for k in 4:
+		var frame := _frame(q, k)
+		var length := q[k].distance_to(q[(k + 1) % 4])
+		var places := maxi(1, floori((length - 13.0) / 7.0) + 1)
+		for n in places:
+			var spot := frame * Vector3(6.5 + (n + own.randf_range(-0.12, 0.12)) * (length - 13.0) / maxi(1, places - 1), 0, 1.0)
+			if own.randf() > 0.9 or on_a_drive.call(spot) or not _clear(spot, _avoid, 2.5) or not _clear(spot, b["doors"], plan.walk + 2.6) or not _clear(spot, things, 1.6):
+				continue
+			if (b["trees"] as Array).all(func(tree: Array) -> bool: return (tree[0] as Vector3).distance_squared_to(spot) > 5.2 * 5.2):
+				b["trees"].append([spot, -frame.basis.z])
 
 
 ## A lamp's place on the kerb, moved along it out of the way of a garage's door.

@@ -20,7 +20,7 @@ const STAGES := {
 	"studio": [19, 94], "plain": [41, 1], "island": [20, 94], "chase": [82, 148], "buttons": [22, 95], "faces": [45, 129], "people": [30, 52], "likeness": [47, 109],
 	"poses": [4, 12], "strides": [11, 44], "falls": [10, 29], "falls_wild": [18, 26], "going_down": [48, 307], "moves": [158, 212], "vehicles": [35, 33], "cars": [92, 120], "places": [26, 118], "screens": [41, 122], "air": [46, 54],
 	"weapons_and_arms": [128, 390], "leads": [91, 278], "games": [98, 190], "races": [22, 44], "races_air": [60, 96], "sea": [50, 170], "wild": [52, 60], "country": [32, 53], "districts": [40, 54],
-	"rooms": [107, 188], "shops": [16, 42], "rails": [98, 188], "steps": [58, 1], "skies": [28, 54], "work": [114, 152], "menus": [87, 70], "weather": [120, 148], "street_life": [70, 286], "events": [140, 215], "kerbs": [74, 104], "rain": [109, 104], "sunlight": [110, 200],
+	"rooms": [107, 188], "shops": [16, 42], "rails": [98, 188], "steps": [58, 1], "skies": [28, 54], "work": [114, 152], "menus": [87, 70], "weather": [120, 148], "street_life": [70, 286], "events": [140, 215], "kerbs": [74, 104], "rain": [109, 104], "sunlight": [110, 200], "skyline": [60, 260],
 	"jakarta": [24, 25],  # (the last one: it puts another city there, for good)
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
@@ -1705,6 +1705,7 @@ func _jakarta() -> void:
 		by_day._solids_of_villages()
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
+	await _shot("street_jakarta_above", Vector3(150, 46, 150), Vector3(60, 0, 60), 60)
 	_main.day_night.set_time(12.0)
 	await _shot("street_jakarta_noon", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	_main.day_night.set_time(18.2)

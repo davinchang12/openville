@@ -220,6 +220,38 @@ static func rim(outline: Array, inset: float, y0: float, y1: float, stripes: Arr
 	return sheet.shape()
 
 
+## A low wall that stands on a plan's edge, `thick`: what is under it comes up to y0 inside.
+static func parapet(outline: Array, thick: float, y0: float, y1: float) -> Array:
+	var sheet := Sheet.new()
+	var points: PackedVector2Array = outline[0]
+	var normals: PackedVector2Array = outline[1]
+	for i in points.size():
+		var j := (i + 1) % points.size()
+		if points[i].distance_squared_to(points[j]) < 1e-8:
+			continue
+		var na := Vector3(normals[i].x, 0, normals[i].y)
+		var nb := Vector3(normals[j].x, 0, normals[j].y)
+		var a := Vector3(points[i].x, y0, points[i].y)
+		var b := Vector3(points[j].x, y0, points[j].y)
+		var up := Vector3(0, y1 - y0, 0)
+		sheet.quad([a, b, b + up, a + up], [na, nb, nb, na])
+		sheet.quad([a + up, b + up, b + up - nb * thick, a + up - na * thick], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		sheet.quad([a - na * thick, b - nb * thick, b + up - nb * thick, a + up - na * thick], [-na, -nb, -nb, -na])
+	return sheet.shape()
+
+
+## A plan as a flat piece at height y, seen from above.
+static func level(outline: Array, y := 0.0) -> Array:
+	var sheet := Sheet.new()
+	var points: PackedVector2Array = outline[0]
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		if a.distance_squared_to(b) > 1e-8:
+			sheet.triangle(Vector3(0, y, 0), Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3.UP)
+	return sheet.shape()
+
+
 ## The same plan with a point at least every `every` metres along its straight sides.
 static func divided(outline: Array, every: float) -> Array:
 	var points := PackedVector2Array()
@@ -450,56 +482,6 @@ static func _smooth_triangle(sheet: Sheet, a: Vector3, b: Vector3, d: Vector3, n
 
 
 # --- Plants --------------------------------------------------------------------------------
-
-## The crown of a tree 1 across: a dark core of a few lumps, lit as one mass (each normal leans
-## toward straight out of the middle), and sprays of leaves round each of them (core/leaves.gd).
-## `wide`: how big it will stand there (m), for its leaves are as large on any tree. `far`: as it is
-## from down the street, one spray for each lump.
-static func crown(seed_value: int, dark: Color, light: Color, wide: float, far := false) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var lobes: Array = [[Vector3(0, 0.02, 0), 0.31, 0.25]]
-	for k in 6:
-		var angle := TAU * (k + rng.randf_range(-0.25, 0.25)) / 6.0
-		var size := rng.randf_range(0.18, 0.25)
-		lobes.append([Vector3(cos(angle) * 0.29, rng.randf_range(-0.1, 0.08), sin(angle) * 0.29), size, size * 0.8])
-	for k in 2:
-		var size := rng.randf_range(0.19, 0.23)
-		lobes.append([Vector3(rng.randf_range(-0.14, 0.14), 0.2, rng.randf_range(-0.14, 0.14)), size, size * 0.8])
-	var out := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array()]
-	if far:
-		for lobe: Array in lobes:
-			var at: Vector3 = lobe[0]
-			var half: float = (sqrt(lobe[1] * lobe[2]) + 0.075) / Leaves.FILLS * wide
-			Leaves.put(out, at, (at * 0.6 + Vector3(0, 0.4, 0)).normalized(), dark.lerp(light, clampf(0.45 + at.y * 1.5, 0.0, 1.0)), Leaves.AFAR + Leaves.BROAD, half)
-		return out
-	var unit := ball(5, 3)
-	for lobe: Array in lobes:
-		for i in range(0, unit[0].size(), 3):
-			var points := PackedVector3Array()
-			var normals := PackedVector3Array()
-			for k in 3:
-				var p: Vector3 = unit[0][i + k] * Vector3(lobe[1], lobe[2], lobe[1]) * 1.3 + lobe[0] * 0.66
-				points.append(p)
-				normals.append((unit[1][i + k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
-			# (What looks into the crown nobody sees.)
-			if (points[2] - points[0]).cross(points[1] - points[0]).normalized().dot(normals[0] + normals[1] + normals[2]) <= 0.2:
-				continue
-			out[0].append_array(points)
-			out[1].append_array(normals)
-			for k in 3:
-				out[2].append(dark.darkened(0.42))
-	out[3].resize(out[0].size())
-	var sprays := Leaves.round_about(lobes, SPRAYS)
-	for k in sprays.size():
-		var at: Vector3 = sprays[k][0]
-		var up := clampf(0.2 + at.y * 0.9 + 0.5 * float(sprays[k][2]), 0.0, 1.0)
-		Leaves.put(out, at, sprays[k][1], dark.lerp(light, clampf(up + 0.12 * sin(k * 4.7), 0.0, 1.0)).darkened(0.3 * (1.0 - up)), Leaves.BROAD, wide * 0.112 * (1.0 + 0.22 * sin(k * 3.1)))
-	return out
-
-
-const SPRAYS := 78
-
 
 ## A bush 1 across and 1 high, of whatever color it is put in: a small core, and twigs all round.
 static func bush() -> Array:
