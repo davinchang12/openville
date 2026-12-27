@@ -8,6 +8,7 @@ extends Node
 ##   turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
+## - The parked cars as they are seen from afar, in all their paints (core/parked.gd): under a menu.
 ## - What the bodies of the people of the street are put together from: under a menu.
 ## - How they walk, run and creep (core/body_motion.gd): likewise, one pace a frame.
 ## - What grows in the country and the parks (core/plants.gd): one kind a frame, under a menu or
@@ -45,6 +46,7 @@ const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
+var _left := 0.0  # µs for them; less than nothing: one step went on for longer than there was time
 var _plants: Array[Plants.Grower] = []
 var _bodies := false  # all there
 var _paces: Array[Array] = []  # [which of SPEEDS, crouched, the manner]: those that are left
@@ -68,23 +70,12 @@ func setup(world: Node) -> void:
 		for manner in Humanoid.Motion.MANNERS.size():
 			if manner > 0 and i < Humanoid.Motion.ALIKE:
 				_paces.push_front([i, false, manner])
-	for id: String in Content.weapons:
-		_models.append(Attachments.on(id, []).get("model", {}))
-	_models.append_array([Parachute.PACK, Salvage.TANK, Humanoid.BROOM])
-	for find: Dictionary in Content.kinds("finds").values():
-		if find.has("model"):
-			_models.append(find["model"])
-	for item: Dictionary in Content.items.values():
-		_models.append(item.get("model", {}))
-	for id in _kinds():
-		_models.append(Content.vehicles[id].get("model", {}))
+	_models = models(world.region)
+	for id in kinds(world.region):
 		for what in ["engine_sound", "siren_sound"]:
 			var path := String(Content.vehicles[id].get(what, ""))
 			if path != "" and not _sounds.has([path, true]):
 				_sounds.append([path, true])
-	if world.region.get("world", {}).has("railway"):
-		for car: Dictionary in Content.kinds("trains").values():
-			_models.append(car["model"])
 	if world.city and world.city.get("lots"):
 		for shop: Dictionary in world.city.lots.shops:
 			if shop["name"] != "" and not _names.has(shop["name"]):
@@ -100,9 +91,28 @@ func setup(world: Node) -> void:
 			_sounds.append([SOUNDS + file, false])
 
 
+## Whatever has a model in a region: those are what tools/make_shapes.gd works out ahead.
+static func models(region: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id: String in Content.weapons:
+		out.append(Attachments.on(id, []).get("model", {}))
+	out.append_array([Parachute.PACK, Salvage.TANK, Humanoid.BROOM])
+	for find: Dictionary in Content.kinds("finds").values():
+		if find.has("model"):
+			out.append(find["model"])
+	for item: Dictionary in Content.items.values():
+		out.append(item.get("model", {}))
+	for id in kinds(region):
+		out.append(Content.vehicles[id].get("model", {}))
+	if region.get("world", {}).has("railway"):
+		for car: Dictionary in Content.kinds("trains").values():
+			out.append(car["model"])
+	return out
+
+
 ## Every kind of vehicle that can turn up: first those in the traffic, which come by first.
-func _kinds() -> Array[String]:
-	var traffic: Dictionary = _world.region.get("traffic", {})
+static func kinds(region: Dictionary) -> Array[String]:
+	var traffic: Dictionary = region.get("traffic", {})
 	var out: Array[String] = []
 	for some: Array in [traffic.get("vehicles", [])] + traffic.get("variants", {}).values() + [Content.vehicles.keys()]:
 		for id: String in some:
@@ -118,15 +128,20 @@ func _process(_delta: float) -> void:
 		_warm_up()
 	if _warmth:
 		_warmth.visible = in_menu
-	var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY))
-	while not _models.is_empty() and Content.make_ready(_models[0], until):
-		_models.pop_front()
-		if Time.get_ticks_usec() >= until:
-			break
+	var share := Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY)
+	var began := Time.get_ticks_usec()
+	var until := began + int(share)
+	_left = minf(_left + share, share)
+	while _left > 0.0 and not _models.is_empty() and Time.get_ticks_usec() < until:
+		if Content.make_ready(_models[0], until):
+			_models.pop_front()
+	_left -= Time.get_ticks_usec() - began
 	var left := float(until - Time.get_ticks_usec()) if in_menu else Screen.between * 1e6 * ANIMALS_IN_PLAY
 	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
 	if in_menu:
 		_world.systems["sea_life"].make_next()
+		if _models.is_empty():
+			_world.systems["parked"].make_next()
 		if not _names.is_empty():
 			CityShapes.letters_wide(_names.pop_back(), CityShapes.OVER_A_SHOP)
 		if not _paces.is_empty():
