@@ -306,6 +306,8 @@ static func _wave(w: float, d: float, turn: int, low: float, high: float, slab: 
 ## helicopters, a garden, fins that go on past the roof, steps that end in a mast, or a cap of
 ## copper with glass under it. {kind, high: where its mast stands, mast: how tall that is, masses}.
 const CROWNS := ["screen", "pad", "garden", "fins", "steps", "cap"]
+## No mast is higher (m): who flies over a tower clears what is solid of it by a little more (core/spotter.gd).
+const MAST := 12.0
 const CAPS := [Color("5f8f86"), Color("4f5f6b"), Color("8c5a43"), Color("6d7a82")]
 
 
@@ -359,7 +361,7 @@ static func crown_of(top: Dictionary, color: Color, trim: Color, dice: int) -> D
 				one["brim"] = 0.25
 				up += float(step[1])
 			out["high"] = up
-			out["mast"] += 4.0
+			out["mast"] = minf(out["mast"] + 4.0, MAST)
 		_:
 			var one: Dictionary = part.call(0.8, 3.4, 0.0, color, GLAZED)
 			one["over"] = true

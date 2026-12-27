@@ -40,10 +40,9 @@ const ON := {
 	"rail": {"panels": 3.0, "bed": 3.0, "terrace": 2.0, "pergola": 2.0, "coolers": 1.5, "tub": 1.5, "skylight": 1.0},
 	"plain": {"tank": 4.0, "tanks": 3.0, "laundry": 4.0, "awning": 4.0, "hut": 2.0, "tub": 1.5, "coolers": 1.0, "mast": 1.5},
 	"flats": {"tank": 2.0, "laundry": 2.0, "panels": 2.0, "vents": 2.0, "bed": 1.0, "coolers": 2.0, "mast": 1.0, "dish": 1.0},
-	"hotel": {"terrace": 3.0, "pergola": 2.0, "bed": 3.0, "machines": 2.0, "tub": 2.0, "pool": 2.0, "dish": 0.7},
+	"hotel": {"terrace": 3.0, "pergola": 2.0, "bed": 3.0, "machines": 2.0, "tub": 2.0, "dish": 0.7},
 	"office": {"machines": 4.0, "coolers": 2.0, "panels": 2.5, "dish": 1.5, "vents": 1.5, "mast": 1.0, "skylight": 1.0, "bed": 1.0, "water tower": 1.0},
 	"works": {"machines": 3.0, "vents": 3.0, "skylight": 2.0, "coolers": 2.0, "water tower": 1.0, "billboard": 1.5},
-	"garden": {"bed": 5.0, "tub": 5.0, "terrace": 2.0, "pergola": 1.0},
 }
 ## What the roofs themselves are covered with: screed, gravel, felt, tiles, a white skin.
 const DECKS := [Color("cbc4b6"), Color("b3aca0"), Color("9b9a96"), Color("b58a6c"), Color("d9d6cc"), Color("a7aa9b")]
@@ -252,7 +251,7 @@ static func shop(front: String, at: Vector3, w: float, h: float, corner: int, wa
 			light["lid"] = {"kind": "gable_z", "rise": 0.45, "eaves": 0.25}
 			light["roof"] = lid["roof"]
 			light["ends"] = wall
-			light["firm"] = false
+			light["tall"] = 1.8  # (so far up its own roof one stands)
 			masses.append(light)
 		"storey":
 			var wide := w - dice.randf_range(1.0, 1.7)
@@ -353,8 +352,9 @@ static func _foot(what: String, turn: int) -> Vector2:
 
 
 ## The same over every flat roof of a building there is room on, but where another of its masses
-## stands on that one. first: what the topmost of them has before all else.
-static func over_all(dice: RandomNumberGenerator, masses: Array, kinds: Dictionary, share: float, first := "") -> Array:
+## stands on that one. first: what the topmost of them has before all else; large: what needs more
+## than one cell, and is on the first of them that has room for it.
+static func over_all(dice: RandomNumberGenerator, masses: Array, kinds: Dictionary, share: float, first := "", large := "") -> Array:
 	var out := []
 	var highest := 0.0
 	for m: Dictionary in masses:
@@ -380,8 +380,26 @@ static func over_all(dice: RandomNumberGenerator, masses: Array, kinds: Dictiona
 					taken.append(on)
 					first = ""
 					break
+		if large != "":
+			var on := _room_for(large, free, taken)
+			if on.has_area():
+				out.append([large, _spot(on.get_center().x, y, on.get_center().y, int(on.size != _foot(large, 0))), dice.randi() % (THINGS[large]["tints"] as Array).size()])
+				taken.append(on)
+				large = ""
 		furnish(out, dice, free, y, kinds, share, taken)
 	return out
+
+
+## Where in a corner of a free piece of roof there is room for a thing, one way round or the other:
+## nothing if there is none.
+static func _room_for(what: String, free: Rect2, taken: Array) -> Rect2:
+	for turn in 2:
+		var foot := _foot(what, turn)
+		for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
+			var on := Rect2(free.position + (free.size - foot) * corner, foot)
+			if free.grow(0.01).encloses(on) and not taken.any(func(other: Rect2) -> bool: return other.intersects(on)):
+				return on
+	return Rect2()
 
 
 static func _is_flat(m: Dictionary) -> bool:
@@ -527,7 +545,8 @@ static func _put_thing(kit: RefCounted, thing: Array) -> void:
 static func firm(kit: RefCounted, masses: Array, things: Array) -> void:
 	for m: Dictionary in masses:
 		var size: Vector3 = m["size"]
-		if size.y > 0.1 and m.get("firm", true):
+		if size.y > 0.1:
+			size.y = float(m.get("tall", size.y))
 			kit.solid(size, (m["at"] as Vector3) + Vector3(0, size.y * 0.5, 0))
 		if m.has("lid"):
 			kit.solid_lid(m)
