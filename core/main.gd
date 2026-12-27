@@ -44,6 +44,7 @@ const GasStationsScript := preload("res://core/gas_stations.gd")
 const PierBuilder := preload("res://core/pier_builder.gd")
 const QualityScript := preload("res://core/quality.gd")
 const Screen := preload("res://core/screen.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const WaterScript := preload("res://core/water.gd")
 const Ways := preload("res://core/ways.gd")
 const Lanes := preload("res://core/lanes.gd")
@@ -300,6 +301,7 @@ func _fit_screen() -> void:
 func _setup_environment() -> void:
 	var high := Materials.high_quality
 	Materials.set_streets(_plan().bounds(), _driving_side(), city_cfg.get("streets", {}))
+	SunShade.begin(not high)
 	Plates.dress(Content.material("white", "carpaint"))
 	var sky := SkyScript.new()
 	var env := Environment.new()

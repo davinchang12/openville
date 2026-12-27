@@ -24,6 +24,7 @@ const Plants := preload("res://core/plants.gd")
 const Quality := preload("res://core/quality.gd")
 const GroundShade := preload("res://core/ground_shade.gd")
 const Screen := preload("res://core/screen.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const Undergrowth := preload("res://core/undergrowth.gd")
 const Trunks := preload("res://core/trunks.gd")
 
@@ -332,6 +333,7 @@ func _update_wanted(pos: Vector3) -> void:
 			_near[key].queue_free()
 			_near.erase(key)
 			Trunks.take_up(key)
+			SunShade.fell(key)
 			_undergrowth.take_up(key)
 			_show_far_round(key)
 	for key: Vector2i in _patches.keys():
@@ -363,6 +365,7 @@ func _install_near(tile: Tile) -> void:
 	add_child(node)
 	_near[tile.key] = node
 	Trunks.lay(tile)
+	SunShade.grow(tile.key, tile.crowns)
 	_undergrowth.lay(tile.key, tile.card, tile.has)
 	_show_far_round(tile.key)
 	for key: Vector2i in _patches.keys():
@@ -609,6 +612,7 @@ func cut(strips: Array) -> void:
 			_near[key].queue_free()
 			_near.erase(key)
 			Trunks.take_up(key)
+			SunShade.fell(key)
 			_undergrowth.take_up(key)
 			_show_far_round(key)
 	_player_tile = Vector2i(999999, 999999)

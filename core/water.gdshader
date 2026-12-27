@@ -3,13 +3,14 @@ render_mode cull_disabled;
 // The sea: its color goes by how deep it is, from pale over the sand to blue, the swell lifts
 // it (what floats asks Water.swell), small waves catch the sun, foam washes up where it is
 // shallow and the open sea is near, and in a wind the crests break. Three texture reads a
-// pixel, a fourth in the shallows.
+// pixel, a fourth in the shallows; the shade is read at each point of its net.
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/mirrored.gdshaderinc"
 #include "res://core/swell.gdshaderinc"
 #include "res://core/wind.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 
 global uniform float city_night;
 
@@ -19,6 +20,7 @@ uniform vec3 deep : source_color = vec3(0.02, 0.24, 0.4);
 uniform sampler2D waves : hint_normal, filter_linear_mipmap, repeat_enable;
 
 varying vec3 world;
+varying float sun;  // how much of it comes there
 varying vec3 lift;  // of the swell: y how high it stands, x and z how it leans
 
 void vertex() {
@@ -26,6 +28,8 @@ void vertex() {
 	lift = swell_at(world.xz, deep_at(world.xz), distance(world, CAMERA_POSITION_WORLD));
 	VERTEX.y += lift.y;
 	world.y += lift.y;
+	// (Far out its points are too wide apart for any.)
+	sun = mix(sun_at(world.xz, world.y, 0.0, vec2(0.0)), 1.0, clamp(distance(world, CAMERA_POSITION_WORLD) / 60.0 - 1.0, 0.0, 1.0));
 }
 
 void fragment() {
@@ -75,6 +79,9 @@ void fragment() {
 		vec3 way = normalize(world - CAMERA_POSITION_WORLD);
 		vec3 facet = normalize(vec3(-(a.x - 0.5) * 0.9 - (b.x - 0.5) * 0.7 - lift.x, 1.0, -(a.y - 0.5) * 0.9 - (b.y - 0.5) * 0.7 - lift.z));
 		float toward = max(dot(reflect(way, facet), sun_way), 0.0);
-		EMISSION = to_screen(sun_glint * smoothstep(0.985, 0.999, toward) * 0.55 * (1.0 - foam));
+		EMISSION = to_screen(sun_glint * sun * smoothstep(0.985, 0.999, toward) * 0.55 * (1.0 - foam));
 	}
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun, SPECULAR);
+#endif
 }

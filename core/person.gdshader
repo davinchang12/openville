@@ -14,6 +14,8 @@ shader_type spatial;
 global uniform float city_night;
 global uniform float city_soaks;  // how wet those are who are out in the rain (core/weather.gd)
 #include "res://core/after_dark.gdshaderinc"
+#include "res://core/mirrored.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 
 uniform vec4 skin_color : source_color = vec4(0.6, 0.4, 0.3, 1.0);
 uniform vec4 top_color : source_color = vec4(0.2, 0.3, 0.6, 1.0);
@@ -790,5 +792,6 @@ void fragment() {
 	SPECULAR = mix(0.35, 0.5, city_soaks);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	EMISSION += wet_edge * vec3(0.10, 0.12, 0.14);
+	sunny = vec2(sun_at(world.xz, world.y, world.y - shade_now.y, FRAGCOORD.xy), SPECULAR);
 #endif
 }
