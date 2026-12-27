@@ -1,7 +1,11 @@
 extends RefCounted
 ## The city's outline and what grows in it (tests/look.gd): from a street, over a crossing, from a
 ## hill, from a helicopter at 60 m and at 200 m, its trees with their shade, and the same roofs
-## twice, as they are near by and as what stands in for them from afar.
+## twice, as they are near by and as what stands in for them from afar. With --time it says as well how
+## long drawing three of them takes here.
+
+const Villas := preload("res://core/villas.gd")
+const TIMES := 15
 
 var _look: Node
 var _main: Node
@@ -28,9 +32,13 @@ func run(look: Node) -> void:
 	await look._shot("skyline_park", _node(-5, 5, 24.0), _node(-4, 4, 0.0), 65)
 	await look._shot("skyline_200", Vector3(420, 200, 460), Vector3(-160, 0, -20), 60)
 	await look._shot("skyline_200_homes", _node(-4, 9, 200.0), _node(-9, 1, 0.0), 60)
+	await _time("200_homes")
 	await look._shot("skyline_hill", _hill(), Vector3(-60, 40, 0), 50)
 	_main.day_night.set_time(18.3)
 	await look._shot("skyline_hill_dusk", _hill(), Vector3(-60, 40, 0), 50)
+	_main.day_night.set_time(21.5)
+	await look._shot("skyline_night", _node(0, 3, 60.0), _node(-4, 6, 4.0), 65)
+	await _under_a_ridge()
 	_main.day_night.set_time(15.0)
 	await _near_and_far()
 	await _in_the_country()
@@ -77,6 +85,45 @@ func _under_a_tree() -> void:
 	await _look._shot("skyline_tree_up", best + lean * 2.2 + along * 1.6 + Vector3.UP * 1.5, best + Vector3.UP * 4.4, 72)
 
 
+## A house with a ridge along its street, and where its shade falls in the morning and before evening.
+func _under_a_ridge() -> void:
+	var start := _node(-7, 5, 0.0)
+	var best := {}
+	for b: Dictionary in _city.lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] != "villa" or absf((lot["at"] as Transform3D).basis.x.x) < 0.9:
+				continue
+			var lid: Dictionary = Villas.house(lot)["main"].get("lid", {})
+			if lid.get("kind", "") == "gable_x" and (best.is_empty() or start.distance_to(lot["at"].origin) < start.distance_to(best["at"].origin)):
+				best = lot
+	if best.is_empty():
+		_look._not_drawn("skyline_ridge")
+		return
+	var at: Transform3D = best["at"]
+	for hour: float in [9.0, 17.0]:
+		_main.day_night.set_time(hour)
+		await _look._shot("skyline_ridge_%02d" % int(hour), at * Vector3(2, 15, -15), at * Vector3(0, 1.5, 7), 62)
+
+
+## The last picture again and again.
+func _time(called: String) -> void:
+	if not OS.get_cmdline_user_args().has("--time") or not ("skyline_" + called).begins_with(_look._only):
+		return
+	var view: Viewport = _look.get_viewport()
+	RenderingServer.viewport_set_measure_render_time(view.get_viewport_rid(), true)
+	var all: Array[float] = []
+	var calls: Array[float] = []
+	for k in TIMES:
+		var from := Time.get_ticks_usec()
+		RenderingServer.force_draw(false)
+		view.get_texture().get_image()
+		all.append((Time.get_ticks_usec() - from) / 1000.0)
+		calls.append(RenderingServer.viewport_get_measured_render_time_cpu(view.get_viewport_rid()) + RenderingServer.get_frame_setup_time_cpu())
+	all.sort()
+	calls.sort()
+	print("TIMED skyline_%s %.1f ms a picture (%.1f to %.1f), of which %.2f ms to ask for what is on it" % [called, all[TIMES / 2], all[0], all[-1], calls[TIMES / 2]])
+
+
 ## The same blocks from the same place: all there in full, and none of them.
 func _near_and_far() -> void:
 	var reach: float = _city.reach
@@ -87,6 +134,8 @@ func _near_and_far() -> void:
 		for near in [true, false]:
 			_city.fit(260.0 if near else 0.5, solid, detail, shadows)
 			await _look._shot("skyline_%s_%s" % [one[0], "near" if near else "far"], one[1], one[2], 60)
+			if near:
+				await _time("%s_near" % one[0])
 	_city.fit(reach, solid, detail, shadows)
 
 
