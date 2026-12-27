@@ -10,6 +10,10 @@ render_mode skip_vertex_transform, cull_disabled, diffuse_lambert_wrap;
 #include "res://core/wind.gdshaderinc"
 #include "res://core/swaps.gdshaderinc"
 #include "res://core/land.gdshaderinc"
+#include "res://core/mirrored.gdshaderinc"
+#define SUN_WRAPS
+#define SUN_SHINES_THROUGH
+#include "res://core/sunlight.gdshaderinc"
 
 uniform sampler2D card : filter_nearest, repeat_disable;  // the ground: core/terrain_tile.gd `card`
 uniform vec2 card_middle = vec2(0.0);  // the tile you are on; it and those about it are on the card
@@ -32,6 +36,7 @@ uniform float like_ground = 0.0;  // how much of its color is the ground's
 uniform float sea_at = 0.0;
 
 varying vec3 tint;
+varying float sun;
 
 vec4 dice(vec2 cell) {
 	vec4 p = fract(mod(cell, 4096.0).xyxy * vec4(0.1031, 0.1030, 0.0973, 0.1099));
@@ -104,6 +109,7 @@ void vertex() {
 	}
 	vec3 up = normalize(vec3(-rise.x, 1.0, -rise.y));
 	vec3 facing = vec3(NORMAL.x * cos(turn) + NORMAL.z * sin(turn), NORMAL.y, NORMAL.z * cos(turn) - NORMAL.x * sin(turn));
+	sun = sun_at(at, here.r, 0.0, vec2(0.0));
 	VERTEX = (VIEW_MATRIX * vec4(place, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(facing * 0.6 + up, 0.0)).xyz);
 
@@ -121,4 +127,7 @@ void fragment() {
 	SPECULAR = 0.15;
 	BACKLIGHT = tint * 0.35;
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun, SPECULAR);
+#endif
 }

@@ -115,6 +115,26 @@ air_now={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+shade_near={
+"type": "sampler2D",
+"value": ""
+}
+shade_far={
+"type": "sampler2D",
+"value": ""
+}
+shade_near_in={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+shade_far_in={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+shade_now={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 lamps_here={
 "type": "sampler2D",
 "value": ""

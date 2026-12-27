@@ -11,6 +11,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
 const Facade := preload("res://core/facade.gd")
 const Shophouse := preload("res://core/shophouse.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const ShopWindow := preload("res://core/shop_window.gd")
 const Tower := preload("res://core/tower.gd")
 const Cottage := preload("res://core/cottage.gd")
@@ -903,6 +904,9 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 	solid(Vector3(0.4, 3.0, 0.4), Vector3(0, 1.5, 0))
 	if with_looks:
 		grow(lean)
+		if SunShade.wanted:
+			var one := StreetTrees.at_place(style, here().origin, lean)
+			SunShade.add_tree(here().origin, StreetTrees.room_of(one), one["kind"] == "palm")
 	pop()
 
 

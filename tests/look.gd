@@ -20,7 +20,7 @@ const STAGES := {
 	"studio": [19, 94], "plain": [41, 1], "island": [20, 94], "chase": [82, 148], "buttons": [22, 95], "faces": [45, 129], "people": [30, 52],
 	"poses": [4, 12], "strides": [11, 44], "falls": [10, 29], "falls_wild": [18, 26], "going_down": [48, 307], "moves": [158, 212], "vehicles": [35, 33], "cars": [92, 120], "places": [26, 118], "screens": [41, 122], "air": [46, 54],
 	"weapons_and_arms": [128, 390], "leads": [91, 278], "games": [98, 190], "races": [22, 44], "races_air": [60, 96], "sea": [50, 170], "wild": [52, 60], "country": [32, 53], "districts": [40, 54],
-	"rooms": [107, 188], "shops": [16, 42], "rails": [98, 188], "steps": [58, 1], "skies": [28, 54], "work": [114, 152], "menus": [87, 70], "weather": [120, 148], "street_life": [70, 286], "events": [140, 215], "kerbs": [74, 104], "rain": [109, 104], "skyline": [60, 260],
+	"rooms": [107, 188], "shops": [16, 42], "rails": [98, 188], "steps": [58, 1], "skies": [28, 54], "work": [114, 152], "menus": [87, 70], "weather": [120, 148], "street_life": [70, 286], "events": [140, 215], "kerbs": [74, 104], "rain": [109, 104], "sunlight": [110, 200], "skyline": [60, 260],
 	"jakarta": [24, 25],  # (the last one: it puts another city there, for good)
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
@@ -73,6 +73,9 @@ func _shot(shot_name: String, from: Vector3, at: Vector3, fov := 60.0) -> void:
 	var lamps: Node = _main.weather.get_node_or_null("NightLights") if _main.weather else null
 	if lamps:
 		lamps.settle()
+	var by_day := _main.find_child("SunShade", true, false)
+	if by_day:
+		by_day.settle()
 	await _drawn(shot_name)
 	# The same view without the city's own meshes: the difference is what the city costs.
 	var city := _main.get_node_or_null("City") as Node3D
@@ -1680,6 +1683,9 @@ func _jakarta() -> void:
 	_main.remove_child(here)
 	here.queue_free()
 	Materials.set_streets(Rect2(-46, -46, 248, 248), -1.0, cfg.get("streets", {}))
+	var by_day := _main.find_child("SunShade", true, false)
+	if by_day:
+		by_day.begin(true)  # (before it is built, as core/main.gd: who builds says what throws shade)
 	var theirs: Node3D = load("res://core/city_builder.gd").build(cfg)
 	_main.add_child(theirs)
 	if "city" in _main:
@@ -1695,6 +1701,8 @@ func _jakarta() -> void:
 		parked.setup(world)
 		_main.add_child(parked)
 		_main.systems["parked"] = parked
+	if by_day:
+		by_day._solids_of_villages()
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
 	await _shot("street_jakarta_above", Vector3(150, 46, 150), Vector3(60, 0, 60), 60)

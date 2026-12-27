@@ -15,6 +15,8 @@ const Buildings := preload("res://core/city_buildings.gd")
 const StreetTrees := preload("res://core/street_trees.gd")
 const Rooftops := preload("res://core/rooftops.gd")
 const Pieces := preload("res://core/city_pieces.gd")
+const Shophouse := preload("res://core/shophouse.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 
 ## Blocks each way in a square.
 const SQUARE := 4
@@ -187,7 +189,10 @@ func _add_ground(b: Dictionary) -> void:
 ## A tree, and where its crown is; that of a palm is nothing one sees as part of a row.
 func _tree(style: Dictionary, foot: Vector3, lean: Vector3, plain: float) -> Transform3D:
 	var crown := Transform3D()
-	var parts := StreetTrees.from_afar(StreetTrees.at_place(style, foot, lean))
+	var one := StreetTrees.at_place(style, foot, lean)
+	if SunShade.wanted:
+		SunShade.add_tree(foot, StreetTrees.room_of(one), one["kind"] == "palm")
+	var parts := StreetTrees.from_afar(one)
 	for k in parts.size():
 		var part: Array = parts[k]
 		var on := Transform3D(Basis(), foot) * (part[1] as Transform3D)
@@ -236,6 +241,8 @@ func _add_lot(lot: Dictionary, number: int) -> void:
 	var shops := String(lot["kind"]) in ["shop", "hall"]
 	for m: Dictionary in Buildings.masses(lot):
 		if not m.get("close", false):
+			if SunShade.wanted:
+				_throws(at, m)
 			_mass(at, m, int(m.get("own", lot["own"])), number, shops)
 			shops = false  # (only the first of them stands on the street)
 	var plain := MeshBatcher.face_code(PLAIN, 0, number)
@@ -250,10 +257,70 @@ func _add_lot(lot: Dictionary, number: int) -> void:
 				_shape(_unit("mat"), at * (one[1] as Transform3D), (one[2] as Color).darkened(IN_BLADES) if one[3] and not is_bar else one[2], plain, Transform2D(), _houses if one[3] else _trees)
 			if is_bar or not one[3]:
 				_shape(_unit(one[0]), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _trees)
-	for thing: Array in Buildings.atop(lot):
+	var atop := Buildings.atop(lot)
+	if SunShade.wanted:
+		_over_the_door(lot, _lots.style_of(_lots.by_number[number]["district"]))
+		for thing: Array in atop:
+			var box := Rooftops.box_of(thing)
+			if box.size.y > TOLD:
+				SunShade.add_box(at * Transform3D(Basis(), box.get_center() - Vector3(0, box.size.y * 0.5, 0)), box.size)
+	for thing: Array in atop:
 		var made := Rooftops.shape(thing[0], thing[2], 0)
 		if not made[0].is_empty():
 			_shape(made, at * (thing[1] as Transform3D), Color.WHITE, plain, Transform2D(), _trees)
+
+
+## Lower than this over what it stands on (m) nothing of a roof is told apart in its shade.
+const TOLD := 1.5
+## A roof that rises to a ridge or a point: over so much of the way in from its edge it is a box so high,
+## for its shade.
+const INNER := 0.5
+const UP_THERE := 0.65
+
+## One of a building's boxes for its shade by day, with the roof on it, that rises to somewhere.
+static func _throws(at: Transform3D, m: Dictionary) -> void:
+	var size: Vector3 = m["size"]
+	var foot := at * Transform3D(Basis(), m["at"])
+	if not m["solid"] and foot.origin.y > 3.0 and minf(size.x, size.z) > 2.0 and size.y > TOLD and int(m["look"]) != Buildings.SHINES:
+		SunShade.add_box(foot, size)  # (nobody gets there, but it is as much of a house as the rest)
+	else:
+		SunShade.add_mass(at, m)
+	if not m.has("lid") or float(m["lid"]["rise"]) * UP_THERE < TOLD * 0.5:
+		return
+	var up := float(m["lid"]["rise"]) * UP_THERE
+	var there := Vector3.ZERO
+	match String(m["lid"]["kind"]):
+		"up_right", "up_left":
+			there.x = size.x * 0.25 * (1.0 if m["lid"]["kind"] == "up_right" else -1.0)
+			size.x *= INNER
+		"gable_x":
+			size.z *= INNER
+		"gables", "saw_x", "saw_z":
+			pass  # (ridge after ridge: as if it were flat, so much higher)
+		"hip":
+			var off := minf(size.x, size.z) * INNER
+			size -= Vector3(off, 0, off)
+		"dome", "cone":
+			size *= Vector3(INNER + 0.1, 1, INNER + 0.1)
+		_:
+			size.x *= INNER
+	SunShade.add_box(foot * Transform3D(Basis(), there), size + Vector3(0, up, 0))
+
+
+## What hangs over the pavement before a house, for its shade.
+static func _over_the_door(lot: Dictionary, style: Dictionary) -> void:
+	var at: Transform3D = lot["at"]
+	var wide: float = lot["w"]
+	match String(lot["kind"]):
+		"shop", "hall":
+			if Shophouse.look_at_place(style, at.origin)["canopy"] in ["slab", "awning"]:
+				SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 2.5, -0.7)), Vector3(wide, 0.7, 1.7), 2.5, 0.92)  # (a hand further out than it is: what lies at the wall's foot is narrower than a texel)
+		"hotel":
+			SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 3.66, -1.2)), Vector3(wide - 0.3, 0.34, 3.0), 3.66, 0.92)
+		"club":
+			SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 3.1, -0.9)), Vector3(6.4, 0.4, 2.4), 3.1, 0.92)
+		"showroom":
+			SunShade.add_box(at * Transform3D(Basis(), Vector3(0, float(lot["tall"]) - 1.3, -0.8)), Vector3(wide, 1.3, 1.8), float(lot["tall"]) - 1.3, 0.92)
 
 
 func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -> void:

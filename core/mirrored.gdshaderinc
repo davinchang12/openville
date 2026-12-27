@@ -19,11 +19,15 @@ vec3 sound(vec3 normal, vec3 view) {
 	return dot(normal, normal) > 0.5 ? normal : view;
 }
 
-/** `way`: where the eye's ray goes from here, in the world. */
-vec3 mirrored(vec3 way, float blurred) {
+/** `way`: where the eye's ray goes from here, in the world. `sun`: how much of the sun comes there. */
+vec3 mirrored_in(vec3 way, float blurred, float sun) {
 	vec3 sky = mix(sky_low, sky_high, smoothstep(0.0, 0.75, way.y));
 	vec3 street = mix(sky_low * 0.22, sky_low * 0.1, smoothstep(0.0, -0.5, way.y));
 	vec3 seen = mix(street, sky, smoothstep(-0.03 - blurred * 0.3, 0.05 + blurred * 0.3, way.y));
 	float toward = clamp(dot(way, sun_way), 0.001, 1.0);
-	return seen + sun_glint * pow(toward, mix(420.0, 60.0, blurred)) * (1.0 - blurred) * 3.0;
+	return seen + sun_glint * sun * pow(toward, mix(420.0, 60.0, blurred)) * (1.0 - blurred) * 3.0;
+}
+
+vec3 mirrored(vec3 way, float blurred) {
+	return mirrored_in(way, blurred, 1.0);
 }

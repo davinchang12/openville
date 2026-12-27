@@ -5,11 +5,13 @@ shader_type spatial;
 // how far off the nearest paving it is. Between two points of the mesh those only go over
 // from one to the other; where grass ends and gravel begins is made out here, blade by blade and
 // leaf by leaf (core/leaves.gd `ground`): of what there is less of, the pieces that lie highest
-// are left. Two texture reads a pixel; a steep face takes its grain from the side.
+// are left. Two texture reads a pixel, and one for the shade by day; a steep face takes its grain from the side.
 
 #include "res://core/screen_color.gdshaderinc"
 #include "res://core/wet.gdshaderinc"
 #include "res://core/land.gdshaderinc"
+#include "res://core/mirrored.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 
 #ifdef HIGH
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -123,6 +125,9 @@ void fragment() {
 	ALBEDO = to_screen(color);
 	ROUGHNESS = mix(mix(0.95, 0.38, max(damp * max(sand, mud), city_wet * 0.4)), mix(0.06, 0.4, made.b * mud), pool);
 	SPECULAR = mix(0.25, 0.5, max(damp * sand, pool));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun_at(world.xz, world.y, 0.0, FRAGCOORD.xy), SPECULAR);
+#endif
 #ifdef HIGH
 	vec2 bump = (texture(relief, at * 0.9).xy - 0.5) * 0.5 * (1.0 - pool);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(bump.x, 0.0, bump.y, 0.0)).xyz);
