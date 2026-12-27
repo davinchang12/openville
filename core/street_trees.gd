@@ -30,7 +30,7 @@ const NAMES := ["round", "wide", "tall", "loose"]
 const WAYS := 3
 ## The trees along so much of a street (m) are mostly of one kind, as somebody planted them.
 const PLANTED := 85.0
-const SPRAYS := 78
+const SPRAYS := 66
 
 
 # --- Which one stands where -------------------------------------------------------------------------
@@ -78,7 +78,7 @@ static func put(kit: RefCounted, one: Dictionary) -> void:
 	var which: int = one["which"]
 	var on := Transform3D(Basis(Vector3.UP, one["turn"]).scaled(Vector3.ONE * float(one["size"])), Vector3.ZERO)
 	var top := on * _crown_at(name)
-	kit.put(CityShapes.keep(["trunk", name, which], _trunk.bind(name, which, 8)), on, BARK, "trunk")
+	kit.put(CityShapes.keep(["trunk", name, which], _trunk.bind(name, which, 7)), on, BARK, "trunk")
 	kit.put(CityShapes.keep(["crown", name, which], _crown_of.bind(name, which)), top, LEAF_LIGHT, "foliage")
 	kit.put(CityShapes.keep(["crown's shade", name, which], _shade.bind(name, which)), on, LEAF_LIGHT, "paint", MeshBatcher.SHADE)
 	kit.put(CityShapes.keep(["crown from afar", name, which], _crown_of.bind(name, which, true)), top, LEAF_LIGHT, "foliage", MeshBatcher.FAR)
@@ -88,17 +88,17 @@ static func _put_palm(kit: RefCounted, one: Dictionary) -> void:
 	var way: Vector3 = one["way"]
 	var top: Vector3 = one["top"]
 	var points := PackedVector3Array([Vector3.ZERO])
-	for k in 7:
-		var t := maxf(k / 6.0, 0.04)
+	for k in 6:
+		var t := maxf(k / 5.0, 0.05)
 		points.append(way * t * t + Vector3(0, top.y * t, 0))
-	kit.put(CityShapes.tube(points, PackedFloat32Array([0.29, 0.21, 0.165, 0.15, 0.14, 0.13, 0.125, 0.15]), 8), Transform3D.IDENTITY, PALM_BARK, "trunk")
+	kit.put(CityShapes.tube(points, PackedFloat32Array([0.28, 0.2, 0.16, 0.145, 0.135, 0.125, 0.15]), 7), Transform3D.IDENTITY, PALM_BARK, "trunk")
 	var kind: int = one["which"]
 	var head: Array = CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, FROND_LIGHT), 2.6))
 	var on := Transform3D(Basis(Vector3.UP, one["turn"]).scaled(Vector3.ONE * float(one["size"])), top)
 	kit.put(head, on, LEAF_LIGHT, "foliage")
 	kit.put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), on, LEAF_LIGHT, "paint", MeshBatcher.SHADE)
 	if kit.takes(MeshBatcher.SHADE):
-		kit.put(CityShapes.tube(PackedVector3Array([points[0], points[4], points[7]]), PackedFloat32Array([0.2, 0.15, 0.14]), 4), Transform3D.IDENTITY, PALM_BARK, "paint", MeshBatcher.SHADE)
+		kit.put(CityShapes.tube(PackedVector3Array([points[0], points[3], points[6]]), PackedFloat32Array([0.2, 0.15, 0.14]), 4), Transform3D.IDENTITY, PALM_BARK, "paint", MeshBatcher.SHADE)
 	kit.put([head[0], head[1]], on, Color(LEAF_DARK.lerp(LEAF_LIGHT, 0.4), 0.6), "foliage", MeshBatcher.FAR)
 	kit.put(kit.unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), top - Vector3(0, 0.12, 0)), Color("7d5f35"), "trunk", MeshBatcher.FINE)
 
@@ -171,8 +171,8 @@ static func _lobes(name: String, which: int) -> Array:
 	return out
 
 
-## A crown of such lumps: a dark core, lit as one mass (each normal leans toward straight out of the
-## middle), and sprays of leaves round each of them (core/leaves.gd). `wide`: how big it will stand
+## A crown of such lumps: one dark heart well inside of them, lit as one mass (each normal leans toward
+## straight out of the middle), and sprays of leaves round each (core/leaves.gd). `wide`: how big it will stand
 ## there (m), for its leaves are as large on any tree. `far`: as it is from down the street, one
 ## spray for each lump.
 static func crown(all: Array, dark: Color, light: Color, wide: float, far := false, blossom := Color.TRANSPARENT) -> Array:
@@ -184,24 +184,16 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 			var up := clampf(0.45 + at.y * 1.5, 0.0, 1.0)
 			Leaves.put(out, at, (at * 0.6 + Vector3(0, 0.4, 0)).normalized(), _leaf(dark.lerp(light, up), blossom, up * 0.8), Leaves.AFAR + Leaves.BROAD, half)
 		return out
-	var unit := CityShapes.ball(6, 3)
+	var unit := CityShapes.ball(7, 4)
+	var heart := _heart(all)
 	var area := 0.0
 	for lobe: Array in all:
 		area += lobe[1] * lobe[2]
-		for i in range(0, unit[0].size(), 3):
-			var points := PackedVector3Array()
-			var normals := PackedVector3Array()
-			for k in 3:
-				var p: Vector3 = unit[0][i + k] * Vector3(lobe[1], lobe[2], lobe[1]) * 1.15 + lobe[0] * 0.85
-				points.append(p)
-				normals.append((unit[1][i + k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
-			# (What looks into the crown nobody sees.)
-			if (points[2] - points[0]).cross(points[1] - points[0]).normalized().dot(normals[0] + normals[1] + normals[2]) <= 0.2:
-				continue
-			out[0].append_array(points)
-			out[1].append_array(normals)
-			for k in 3:
-				out[2].append(dark.darkened(0.34))
+	for k in unit[0].size():
+		var p: Vector3 = heart.get_center() + unit[0][k] * heart.size
+		out[0].append(p)
+		out[1].append((unit[1][k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
+		out[2].append(dark.darkened(0.34))
 	out[3].resize(out[0].size())
 	var sprays := Leaves.round_about(all, SPRAYS)
 	var half := wide * sqrt(area / SPRAYS) * 1.63
@@ -211,6 +203,17 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 		var leaf := dark.lerp(light, clampf(up + 0.12 * sin(k * 4.7), 0.0, 1.0)).darkened(0.3 * (1.0 - up))
 		Leaves.put(out, at, sprays[k][1], _leaf(leaf, blossom, up + 0.25 * sin(k * 2.3)), Leaves.BROAD, half * (1.0 + 0.22 * sin(k * 3.1)))
 	return out
+
+
+## What is so far inside a crown that no edge of it shows; less still where the sky is to be seen
+## between the lumps, as there is none in the middle.
+static func _heart(all: Array) -> AABB:
+	var open := (all[0][0] as Vector3).slide(Vector3.UP).length() > 0.2
+	var box := AABB(all[0][0], Vector3.ZERO)
+	for lobe: Array in all:
+		box = box.expand(lobe[0])
+	var size := (box.size + Vector3(0.16, 0.12, 0.16)) * (0.45 if open else 0.72)
+	return AABB(box.get_center() - size * 0.5, size)
 
 
 ## In blossom where it is high enough up.
@@ -230,18 +233,19 @@ static func _trunk(name: String, which: int, sides: int) -> Array:
 	var bend := Vector3(own.randf_range(-0.09, 0.09), 0, own.randf_range(-0.09, 0.09))
 	var sheet := CityShapes.Sheet.new()
 	var parts := Vector3(0, fork, 0) + bend
-	_limb(sheet, [Vector3.ZERO, Vector3(0, 0.16, 0), Vector3(0, 0.5, 0) + bend * 0.2, Vector3(0, fork * 0.6, 0) - bend * 0.5, parts], [thick * 1.9, thick * 1.3, thick, thick * 0.88, thick * 0.9], sides)
-	# (To the lumps that are furthest apart, each a bow that leaves the trunk upward.)
 	var middle := Vector3(0, kind["at"], 0)
+	# (It goes on up into the leaves, and thins there to nothing.)
+	_limb(sheet, [Vector3.ZERO, Vector3(0, 0.32, 0), Vector3(0, fork * 0.6, 0) - bend * 0.5, parts, middle], [thick * 1.8, thick * 1.1, thick * 0.92, thick * 0.86, thick * 0.2], sides)
+	# (To the lumps that are furthest apart, each a bow that leaves the trunk upward.)
 	var ends: Array = lobes(name, which).slice(1) if name != "loose" else lobes(name, which)
 	var limbs: int = kind["limbs"]
-	if name == "tall":
-		_limb(sheet, [parts - Vector3(0, 0.1, 0), middle + Vector3(0, float(kind["wide"]) * 0.45, 0)], [thick * 0.85, thick * 0.3], sides - 3)
 	for k in limbs:
 		var end: Vector3 = middle + (ends[int(float(k) * mini(ends.size(), 6) / limbs)][0] as Vector3) * float(kind["wide"]) * 0.85
 		var from := parts - Vector3(0, 0.12 + 0.1 * (k % 2), 0)
+		if name == "tall":
+			from = parts.lerp(middle, 0.25 + 0.3 * k)
 		var knee := from.lerp(end, 0.45) + Vector3(0, (end.y - from.y) * 0.16, 0)
-		_limb(sheet, [from, knee, end], [thick * 0.66, thick * 0.46, thick * 0.2], sides - 3)
+		_limb(sheet, [from, knee, end], [thick * 0.62, thick * 0.44, thick * 0.12], 4)
 	return sheet.shape()
 
 
@@ -280,7 +284,7 @@ static func _shade(name: String, which: int) -> Array:
 	var fork: float = kind["fork"]
 	_limb(sheet, [Vector3.ZERO, Vector3(0, fork, 0), middle], [float(kind["thick"]) * 1.2, float(kind["thick"]), float(kind["thick"]) * 0.6], 4)
 	var out := sheet.shape()
-	var unit := CityShapes.ball(6, 4)
+	var unit := CityShapes.ball(5, 3)
 	for lobe: Array in all:
 		var size := Vector3(lobe[1], lobe[2], lobe[1]) * wide * 1.55
 		for p: Vector3 in unit[0]:
@@ -288,11 +292,11 @@ static func _shade(name: String, which: int) -> Array:
 		out[1].append_array(unit[1])
 	var leaves := CityShapes.Sheet.new()
 	var sprays := Leaves.round_about(all, SPRAYS)
-	for k in sprays.size():
+	for k in range(0, sprays.size(), 2):
 		var at: Vector3 = middle + (sprays[k][0] as Vector3) * wide
 		var facing := ((sprays[k][1] as Vector3) * 0.5 + Vector3.UP).normalized()
-		var long := facing.cross(Vector3(cos(k * 2.4), 0, sin(k * 2.4))).normalized() * 0.42
-		var broad := facing.cross(long.normalized()) * 0.2
+		var long := facing.cross(Vector3(cos(k * 2.4), 0, sin(k * 2.4))).normalized() * 0.58
+		var broad := facing.cross(long.normalized()) * 0.28
 		leaves.quad([at - long, at + broad, at + long, at - broad], [facing, facing, facing, facing])
 	var ragged := leaves.shape()
 	out[0].append_array(ragged[0])
@@ -302,8 +306,8 @@ static func _shade(name: String, which: int) -> Array:
 
 # --- From across the city ------------------------------------------------------------------------------------
 
-## The same tree in a few triangles: [[which of core/city_far.gd's shapes, where, color]], the most
-## of its crown first.
+## The same tree in a few triangles: [[which of core/city_far.gd's shapes, where, color]], its
+## crown first.
 static func from_afar(one: Dictionary) -> Array:
 	var size: float = one["size"]
 	if one["kind"] == "palm":
@@ -316,26 +320,20 @@ static func from_afar(one: Dictionary) -> Array:
 	var wide: float = kind["wide"]
 	var out := []
 	var blossom := blossom_of(one["kind"], one["which"])
-	var box: Array = _bounds(one["kind"], one["which"])
-	for k in box.size():
-		var part: AABB = box[k]
-		var leaf := (kind["dark"] as Color).lerp(kind["light"], 0.42 + 0.16 * k)
-		if blossom.a > 0.0:
-			leaf = leaf.lerp(Color(blossom, 1.0), 0.45)
-		out.append(["lump", on * Transform3D(Basis.from_scale(part.size * wide), Vector3(0, kind["at"], 0) + part.get_center() * wide), leaf])
+	var part := _bounds(one["kind"], one["which"])
+	var leaf := (kind["dark"] as Color).lerp(kind["light"], 0.5)
+	if blossom.a > 0.0:
+		leaf = leaf.lerp(Color(blossom, 1.0), 0.45)
+	out.append(["lump", on * Transform3D(Basis.from_scale(part.size * wide), Vector3(0, kind["at"], 0) + part.get_center() * wide), leaf])
 	out.append(["stem", on * Transform3D(Basis.from_scale(Vector3(float(kind["thick"]) * 2.2, kind["at"], float(kind["thick"]) * 2.2)), Vector3.ZERO), BARK])
 	return out
 
 
-## The lumps of a crown in two, the lower ones and those on top of them (a flat one is all one).
-static func _bounds(name: String, which: int) -> Array:
+## The box round the lumps of a crown 1 across.
+static func _bounds(name: String, which: int) -> AABB:
 	return CityShapes.keep(["bounds", name, which], func() -> Array:
-		var parts := [AABB(), AABB()]
-		var begun := [false, false]
+		var box := AABB(lobes(name, which)[0][0], Vector3.ZERO)
 		for lobe: Array in lobes(name, which):
 			var half := Vector3(lobe[1], lobe[2], lobe[1])
-			var box := AABB((lobe[0] as Vector3) - half, half * 2.0)
-			var k := 1 if (lobe[0] as Vector3).y > 0.1 and name != "wide" else 0
-			parts[k] = (parts[k] as AABB).merge(box) if begun[k] else box
-			begun[k] = true
-		return parts if begun[1] else [parts[0]])
+			box = box.merge(AABB((lobe[0] as Vector3) - half, half * 2.0))
+		return [box])[0]

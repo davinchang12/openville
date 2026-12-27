@@ -57,20 +57,24 @@ const PIPE := Color("aeb3b4")
 ## foot: the ground it takes (m). tall: how high one bumps into it (0: not at all). one: a house
 ## has no two of it. tints: the colors a part that says 0 or 1 for its color can have.
 ## parts: [which form, its size, the middle of its foot, its color, how far it is tilted (°)];
-## near: more of them up close; far: those there are instead of the near ones from afar.
+## near: more of them up close; far: those there are instead of the near ones from afar; afar: all
+## there is from there.
 const THINGS := {
 	"stairs": {"foot": Vector2(2.3, 2.9), "tall": 2.4, "one": true, "tints": PLASTER,
 		"parts": [["slant", Vector3(2.0, 2.5, 2.6), Vector3.ZERO, 0]],
-		"near": [["box", Vector3(0.9, 1.95, 0.05), Vector3(-0.3, 0.02, -1.32), Color("4f6a70")], ["box", Vector3(1.3, 0.09, 0.6), Vector3(-0.3, 2.1, -1.55), Color("e9e4d8")]]},
-	"lift": {"foot": Vector2(3.3, 3.5), "tall": 3.4, "one": true, "tints": PLASTER,
+		"near": [["box", Vector3(0.9, 1.95, 0.05), Vector3(-0.3, 0.02, -1.32), Color("4f6a70")], ["box", Vector3(1.3, 0.09, 0.2), Vector3(-0.3, 2.1, -1.4), Color("e9e4d8")]]},
+	"lift": {"afar": [["box", Vector3(3.1, 3.4, 3.1), Vector3.ZERO, 0]],
+		"foot": Vector2(3.3, 3.5), "tall": 3.4, "one": true, "tints": PLASTER,
 		"parts": [["box", Vector3(3.0, 3.2, 3.0), Vector3.ZERO, 0], ["box", Vector3(3.3, 0.2, 3.3), Vector3(0, 3.2, 0), Color("e9e4d8")]],
 		"near": [["box", Vector3(1.0, 2.1, 0.05), Vector3(-0.6, 0.02, -1.52), Color("4f6a70")], ["box", Vector3(1.1, 0.8, 0.05), Vector3(0.75, 1.9, -1.52), Color("6d7479")], ["box", Vector3(0.05, 0.9, 1.6), Vector3(1.52, 1.8, 0), Color("6d7479")]]},
-	"machines": {"foot": Vector2(4.6, 2.1), "tall": 1.7, "tints": [[Color("c4c8c7")], [Color("b3b7b2")]],
+	"machines": {"afar": [["box", Vector3(4.4, 1.5, 1.7), Vector3.ZERO, 0]],
+		"foot": Vector2(4.6, 2.1), "tall": 1.7, "tints": [[Color("c4c8c7")], [Color("b3b7b2")]],
 		"parts": [["box", Vector3(3.0, 1.5, 1.7), Vector3(-0.7, 0, 0), 0], ["box", Vector3(1.2, 1.1, 1.2), Vector3(1.6, 0, 0.2), Color("9ea4a4")]],
 		"near": [["drum", Vector3(1.15, 0.2, 1.15), Vector3(-1.45, 1.5, 0), Color("8f9596")], ["drum", Vector3(1.15, 0.2, 1.15), Vector3(0.05, 1.5, 0), Color("8f9596")],
 			["drum", Vector3(0.95, 0.03, 0.95), Vector3(-1.45, 1.7, 0), Color("35393c")], ["drum", Vector3(0.95, 0.03, 0.95), Vector3(0.05, 1.7, 0), Color("35393c")],
 			["box", Vector3(2.7, 0.14, 0.03), Vector3(-0.7, 0.45, -0.86), Color("7d8384")], ["box", Vector3(2.7, 0.14, 0.03), Vector3(-0.7, 0.85, -0.86), Color("7d8384")]]},
-	"coolers": {"foot": Vector2(3.8, 1.2), "tall": 0.0, "tints": [[Color("d3d5d0")], [Color("bfc3c4")]],
+	"coolers": {"afar": [["box", Vector3(3.55, 0.95, 0.85), Vector3.ZERO, 0]],
+		"foot": Vector2(3.8, 1.2), "tall": 0.0, "tints": [[Color("d3d5d0")], [Color("bfc3c4")]],
 		"parts": [["box", Vector3(1.05, 0.95, 0.85), Vector3(-1.25, 0, 0), 0], ["box", Vector3(1.05, 0.95, 0.85), Vector3(0, 0, 0.05), 0], ["box", Vector3(1.05, 0.95, 0.85), Vector3(1.25, 0, 0), 0]],
 		"near": [["drum", Vector3(0.75, 0.04, 0.75), Vector3(-1.25, 0.95, 0), Color("4a4d52")], ["drum", Vector3(0.75, 0.04, 0.75), Vector3(0, 0.95, 0.05), Color("4a4d52")], ["drum", Vector3(0.75, 0.04, 0.75), Vector3(1.25, 0.95, 0), Color("4a4d52")]]},
 	"water tower": {"foot": Vector2(2.9, 2.9), "tall": 4.4, "one": true, "tints": [[Color("a87a52"), Color("6a5e54")], [Color("8b6a50"), Color("54595c")], [Color("9aa0a0"), Color("7a4f3e")]],
@@ -79,10 +83,12 @@ const THINGS := {
 			["box", Vector3(1.9, 0.12, 0.12), Vector3(0, 1.0, -0.8), IRON], ["box", Vector3(1.9, 0.12, 0.12), Vector3(0, 1.0, 0.8), IRON],
 			["drum", Vector3(2.58, 0.09, 2.58), Vector3(0, 2.1, 0), IRON], ["drum", Vector3(2.58, 0.09, 2.58), Vector3(0, 3.3, 0), IRON]],
 		"far": [["box", Vector3(1.5, 1.7, 1.5), Vector3.ZERO, Color("4b4d4e")]]},
-	"tank": {"foot": Vector2(1.5, 1.5), "tall": 2.0, "one": true, "tints": [[Color("d9772f")], [Color("2f6fa8")], [Color("2f3338")], [Color("c3c8ca")]],
+	"tank": {"afar": [["drum", Vector3(1.2, 2.1, 1.2), Vector3.ZERO, 0]],
+		"foot": Vector2(1.5, 1.5), "tall": 2.0, "one": true, "tints": [[Color("d9772f")], [Color("2f6fa8")], [Color("2f3338")], [Color("c3c8ca")]],
 		"parts": [["box", Vector3(1.15, 0.7, 1.15), Vector3.ZERO, STAND], ["drum", Vector3(1.2, 1.2, 1.2), Vector3(0, 0.7, 0), 0], ["cone", Vector3(1.2, 0.3, 1.2), Vector3(0, 1.9, 0), 0]],
 		"near": [["drum", Vector3(1.26, 0.07, 1.26), Vector3(0, 1.1, 0), 0], ["drum", Vector3(1.26, 0.07, 1.26), Vector3(0, 1.5, 0), 0], ["box", Vector3(0.07, 1.3, 0.07), Vector3(0.66, 0, 0), PIPE]]},
-	"tanks": {"foot": Vector2(3.0, 1.6), "tall": 2.9, "one": true, "tints": [[Color("c3c8ca"), Color("d9772f")], [Color("d9772f"), Color("d9772f")], [Color("2f6fa8"), Color("c3c8ca")]],
+	"tanks": {"afar": [["box", Vector3(2.4, 1.6, 1.1), Vector3.ZERO, Color("55595c")], ["box", Vector3(2.6, 1.3, 1.1), Vector3(0, 1.6, 0), 0]],
+		"foot": Vector2(3.0, 1.6), "tall": 2.9, "one": true, "tints": [[Color("c3c8ca"), Color("d9772f")], [Color("d9772f"), Color("d9772f")], [Color("2f6fa8"), Color("c3c8ca")]],
 		"parts": [["drum", Vector3(1.2, 1.3, 1.2), Vector3(-0.7, 1.6, 0), 0], ["drum", Vector3(1.2, 1.3, 1.2), Vector3(0.7, 1.6, 0), 1], ["box", Vector3(2.8, 0.14, 1.4), Vector3(0, 1.46, 0), STAND]],
 		"near": [["cone", Vector3(1.2, 0.28, 1.2), Vector3(-0.7, 2.9, 0), 0], ["cone", Vector3(1.2, 0.28, 1.2), Vector3(0.7, 2.9, 0), 1],
 			["box", Vector3(0.12, 1.46, 0.12), Vector3(-1.25, 0, -0.55), STAND], ["box", Vector3(0.12, 1.46, 0.12), Vector3(1.25, 0, -0.55), STAND], ["box", Vector3(0.12, 1.46, 0.12), Vector3(-1.25, 0, 0.55), STAND], ["box", Vector3(0.12, 1.46, 0.12), Vector3(1.25, 0, 0.55), STAND]],
@@ -90,10 +96,12 @@ const THINGS := {
 	"panels": {"foot": Vector2(4.4, 2.0), "tall": 0.0, "tints": [[Color("22345a")], [Color("1d2a44")]],
 		"parts": [["sheet", Vector3(4.2, 0.06, 1.8), Vector3(0, 0.55, 0), 0, -18.0]],
 		"near": [["box", Vector3(4.0, 0.7, 0.06), Vector3(0, 0, 0.6), Color("9aa0a6")], ["sheet", Vector3(0.05, 0.08, 1.8), Vector3(-0.7, 0.555, 0), Color("c4ccd4"), -18.0], ["sheet", Vector3(0.05, 0.08, 1.8), Vector3(0.7, 0.555, 0), Color("c4ccd4"), -18.0], ["sheet", Vector3(4.2, 0.08, 0.05), Vector3(0, 0.555, 0), Color("c4ccd4"), -18.0]]},
-	"skylight": {"foot": Vector2(2.2, 3.2), "tall": 0.0, "tints": [[Color("8fb4c2")], [Color("a9c0bd")]],
+	"skylight": {"afar": [["ridge", Vector3(1.9, 1.0, 2.9), Vector3.ZERO, 0]],
+		"foot": Vector2(2.2, 3.2), "tall": 0.0, "tints": [[Color("8fb4c2")], [Color("a9c0bd")]],
 		"parts": [["box", Vector3(1.9, 0.4, 2.9), Vector3.ZERO, Color("d8d4ca")], ["ridge", Vector3(1.8, 0.65, 2.8), Vector3(0, 0.4, 0), 0]],
 		"near": [["ridge", Vector3(1.88, 0.7, 0.08), Vector3(0, 0.4, -0.7), Color("e9e6dd")], ["ridge", Vector3(1.88, 0.7, 0.08), Vector3(0, 0.4, 0.7), Color("e9e6dd")]]},
-	"vents": {"foot": Vector2(2.4, 1.4), "tall": 0.0, "tints": [[Color("c3c8c6")], [Color("9aa0a0")]],
+	"vents": {"afar": [["box", Vector3(1.8, 0.85, 0.6), Vector3.ZERO, 0]],
+		"foot": Vector2(2.4, 1.4), "tall": 0.0, "tints": [[Color("c3c8c6")], [Color("9aa0a0")]],
 		"parts": [["drum", Vector3(0.6, 0.9, 0.6), Vector3(-0.6, 0, 0), 0], ["drum", Vector3(0.6, 0.7, 0.6), Vector3(0.6, 0, 0.1), 0]],
 		"near": [["cone", Vector3(0.9, 0.3, 0.9), Vector3(-0.6, 1.0, 0), 0], ["cone", Vector3(0.9, 0.3, 0.9), Vector3(0.6, 0.8, 0.1), 0], ["box", Vector3(0.1, 0.12, 0.1), Vector3(-0.6, 0.9, 0), STAND], ["box", Vector3(0.1, 0.12, 0.1), Vector3(0.6, 0.7, 0.1), STAND]]},
 	"mast": {"foot": Vector2(1.5, 1.5), "tall": 0.0, "one": true, "tints": [[Color("8a8f96")]],
@@ -102,7 +110,8 @@ const THINGS := {
 	"dish": {"foot": Vector2(1.9, 1.9), "tall": 0.0, "one": true, "tints": [[Color("e4e3dc")]],
 		"parts": [["drum", Vector3(1.6, 0.14, 1.6), Vector3(0, 1.1, 0), 0, 50.0]],
 		"near": [["box", Vector3(0.14, 1.15, 0.14), Vector3(0, 0, 0.05), STAND], ["box", Vector3(0.7, 0.12, 0.7), Vector3.ZERO, STAND], ["box", Vector3(0.04, 0.7, 0.04), Vector3(0, 1.15, 0), STAND, 50.0]]},
-	"chimney": {"foot": Vector2(1.2, 0.9), "tall": 2.2, "one": true, "tints": [[Color("9a5540")], [Color("c9b8a0")], [Color("8a6f60")]],
+	"chimney": {"afar": [["box", Vector3(0.95, 2.4, 0.65), Vector3.ZERO, 0]],
+		"foot": Vector2(1.2, 0.9), "tall": 2.2, "one": true, "tints": [[Color("9a5540")], [Color("c9b8a0")], [Color("8a6f60")]],
 		"parts": [["box", Vector3(0.95, 2.0, 0.65), Vector3.ZERO, 0]],
 		"near": [["box", Vector3(1.1, 0.14, 0.8), Vector3(0, 2.0, 0), Color("cfc6b6")], ["drum", Vector3(0.26, 0.4, 0.26), Vector3(-0.24, 2.14, 0), Color("a5603f")], ["drum", Vector3(0.26, 0.4, 0.26), Vector3(0.24, 2.14, 0), Color("a5603f")]]},
 	"stack": {"foot": Vector2(1.1, 0.9), "tall": 4.4, "one": true, "tints": [[Color("9a5540")], [Color("c9b8a0")], [Color("8a6f60")]],
@@ -111,10 +120,12 @@ const THINGS := {
 	"flue": {"foot": Vector2(1, 1), "tall": 0.0, "tints": [[Color("8f9596")], [Color("7a5a48")]],
 		"parts": [["drum", Vector3(0.55, 3.9, 0.55), Vector3.ZERO, 0], ["cone", Vector3(1.0, 0.45, 1.0), Vector3(0, 4.05, 0), Color("6e7378")]],
 		"near": [["drum", Vector3(0.64, 0.1, 0.64), Vector3(0, 2.4, 0), IRON], ["box", Vector3(0.12, 0.2, 0.12), Vector3(0, 3.88, 0), IRON]]},
-	"bed": {"foot": Vector2(3.8, 1.4), "tall": 0.0, "tints": GREENS,
+	"bed": {"afar": [["ridge", Vector3(1.2, 1.15, 3.6), Vector3.ZERO, 0, 0.0, 90.0]],
+		"foot": Vector2(3.8, 1.4), "tall": 0.0, "tints": GREENS,
 		"parts": [["box", Vector3(3.6, 0.55, 1.2), Vector3.ZERO, Color("b9ad98")], ["ridge", Vector3(1.15, 0.6, 3.5), Vector3(0, 0.5, 0), 0, 0.0, 90.0]],
 		"near": [["dome", Vector3(1.1, 0.8, 1.1), Vector3(-1.2, 0.5, 0), 0], ["dome", Vector3(1.2, 1.0, 1.1), Vector3(-0.2, 0.5, 0.05), Color("6da545")], ["dome", Vector3(1.0, 0.75, 1.1), Vector3(0.7, 0.5, 0), 0], ["dome", Vector3(0.7, 0.8, 0.8), Vector3(1.4, 0.5, 0), Color("c98a9a")]]},
-	"tub": {"foot": Vector2(2.0, 2.0), "tall": 0.0, "tints": GREENS,
+	"tub": {"afar": [["cone", Vector3(1.9, 2.4, 1.9), Vector3.ZERO, 0]],
+		"foot": Vector2(2.0, 2.0), "tall": 0.0, "tints": GREENS,
 		"parts": [["box", Vector3(0.95, 0.7, 0.95), Vector3.ZERO, Color("a86a4a")], ["dome", Vector3(1.9, 1.7, 1.9), Vector3(0, 0.7, 0), 0]],
 		"near": [["dome", Vector3(1.2, 1.3, 1.2), Vector3(0.35, 1.3, 0.2), Color("6da545")]]},
 	"terrace": {"foot": Vector2(4.4, 3.4), "tall": 0.0, "one": true, "tints": [[Color("d9604f")], [Color("e8b94f")], [Color("f0ece0")], [Color("3f8f93")]],
@@ -122,17 +133,16 @@ const THINGS := {
 		"near": [["box", Vector3(0.07, 2.2, 0.07), Vector3(0.4, 0.1, 0.1), Color("efece2")], ["drum", Vector3(1.0, 0.06, 1.0), Vector3(0.4, 0.78, 0.1), WHITE],
 			["box", Vector3(0.5, 0.45, 0.5), Vector3(1.4, 0.1, 0.1), Color("cfc8b8")], ["box", Vector3(0.5, 0.45, 0.5), Vector3(-0.6, 0.1, 0.1), Color("cfc8b8")], ["dome", Vector3(0.9, 0.7, 0.9), Vector3(-1.7, 0.9, -0.7), Color("6da545")], ["dome", Vector3(0.9, 0.6, 0.9), Vector3(-1.7, 0.9, 0.5), Color("c65ab0")]]},
 	"pergola": {"foot": Vector2(4.2, 3.4), "tall": 0.0, "one": true, "tints": [[Color("ece6d8")], [Color("a87b52")]],
-		"parts": [["box", Vector3(4.0, 0.1, 3.2), Vector3.ZERO, WOOD]],
+		"parts": [["sheet", Vector3(4.0, 0.1, 3.2), Vector3(0, 0.1, 0), WOOD], ["sheet", Vector3(3.8, 0.05, 0.8), Vector3(0, 2.56, -1.0), 0], ["sheet", Vector3(3.8, 0.05, 0.8), Vector3(0, 2.56, 0), 0], ["sheet", Vector3(3.8, 0.05, 0.8), Vector3(0, 2.56, 1.0), 0]],
 		"near": [["box", Vector3(0.14, 2.4, 0.14), Vector3(-1.8, 0.1, -1.4), 0], ["box", Vector3(0.14, 2.4, 0.14), Vector3(1.8, 0.1, -1.4), 0], ["box", Vector3(0.14, 2.4, 0.14), Vector3(-1.8, 0.1, 1.4), 0], ["box", Vector3(0.14, 2.4, 0.14), Vector3(1.8, 0.1, 1.4), 0],
 			["box", Vector3(3.9, 0.12, 0.12), Vector3(0, 2.4, -1.4), 0], ["box", Vector3(3.9, 0.12, 0.12), Vector3(0, 2.4, 1.4), 0],
-			["box", Vector3(0.1, 0.12, 3.2), Vector3(-1.6, 2.52, 0), 0], ["box", Vector3(0.1, 0.12, 3.2), Vector3(-0.8, 2.52, 0), 0], ["box", Vector3(0.1, 0.12, 3.2), Vector3(0, 2.52, 0), 0], ["box", Vector3(0.1, 0.12, 3.2), Vector3(0.8, 2.52, 0), 0], ["box", Vector3(0.1, 0.12, 3.2), Vector3(1.6, 2.52, 0), 0],
-			["box", Vector3(1.8, 0.7, 0.8), Vector3(0, 0.1, 0), Color("cdb58e")]],
-		"far": [["sheet", Vector3(3.8, 0.1, 0.9), Vector3(0, 2.5, -1.0), 0], ["sheet", Vector3(3.8, 0.1, 0.9), Vector3(0, 2.5, 1.0), 0]]},
+			["box", Vector3(1.8, 0.7, 0.8), Vector3(0, 0.1, 0), Color("cdb58e")]]},
 	"awning": {"foot": Vector2(4.4, 3.4), "tall": 0.0, "one": true, "tints": TIN,
 		"parts": [["sheet", Vector3(4.3, 0.06, 3.4), Vector3(0, 2.35, 0), 0, 9.0]],
 		"near": [["box", Vector3(0.1, 2.1, 0.1), Vector3(-2.0, 0, -1.5), STAND], ["box", Vector3(0.1, 2.1, 0.1), Vector3(2.0, 0, -1.5), STAND], ["box", Vector3(0.1, 2.55, 0.1), Vector3(-2.0, 0, 1.5), STAND], ["box", Vector3(0.1, 2.55, 0.1), Vector3(2.0, 0, 1.5), STAND],
 			["box", Vector3(0.7, 0.8, 0.02), Vector3(-1.2, 1.1, 0.2), Color("d8695b")], ["box", Vector3(0.9, 0.9, 0.02), Vector3(-0.2, 1.0, 0.2), Color("f1e3c6")], ["box", Vector3(0.6, 0.7, 0.02), Vector3(0.8, 1.2, 0.2), Color("4f7ca3")], ["box", Vector3(3.9, 0.03, 0.03), Vector3(0, 1.9, 0.2), STAND]]},
-	"laundry": {"foot": Vector2(3.8, 1.7), "tall": 0.0, "one": true, "tints": [[Color("d8695b"), Color("f1e3c6")], [Color("6fa8a0"), Color("f4f0e6")], [Color("4f7ca3"), Color("e9b45f")]],
+	"laundry": {"afar": [["box", Vector3(2.6, 1.1, 0.04), Vector3(-0.2, 0.8, -0.6), 0]],
+		"foot": Vector2(3.8, 1.7), "tall": 0.0, "one": true, "tints": [[Color("d8695b"), Color("f1e3c6")], [Color("6fa8a0"), Color("f4f0e6")], [Color("4f7ca3"), Color("e9b45f")]],
 		"parts": [["box", Vector3(1.0, 1.1, 0.04), Vector3(-1.1, 0.8, -0.6), 0], ["box", Vector3(1.2, 1.2, 0.04), Vector3(0.3, 0.7, -0.6), 1], ["box", Vector3(0.8, 0.9, 0.04), Vector3(1.0, 1.0, 0.6), 0]],
 		"near": [["box", Vector3(0.08, 2.0, 0.08), Vector3(-1.8, 0, 0), STAND], ["box", Vector3(0.08, 2.0, 0.08), Vector3(1.8, 0, 0), STAND], ["box", Vector3(0.05, 0.05, 1.4), Vector3(-1.8, 1.9, 0), STAND], ["box", Vector3(0.05, 0.05, 1.4), Vector3(1.8, 1.9, 0), STAND],
 			["box", Vector3(3.6, 0.02, 0.02), Vector3(0, 1.9, -0.6), STAND], ["box", Vector3(3.6, 0.02, 0.02), Vector3(0, 1.9, 0.6), STAND], ["box", Vector3(0.5, 0.7, 0.03), Vector3(-1.1, 1.2, 0.6), 1], ["box", Vector3(0.6, 0.8, 0.03), Vector3(-0.2, 1.1, 0.6), Color("8b5d7c")]]},
@@ -142,17 +152,19 @@ const THINGS := {
 	"pool": {"foot": Vector2(7.2, 4.6), "tall": 0.0, "one": true, "tints": [[Color("4fc4dc")], [Color("48b3cf")]],
 		"parts": [["box", Vector3(7.0, 0.5, 4.4), Vector3.ZERO, Color("dcd2bf")], ["box", Vector3(5.2, 0.03, 2.4), Vector3(0.4, 0.5, 0.3), 0]],
 		"near": [["box", Vector3(0.6, 0.3, 1.7), Vector3(-2.9, 0.5, -0.6), WHITE], ["box", Vector3(0.6, 0.3, 1.7), Vector3(-2.9, 0.5, 1.2), WHITE], ["box", Vector3(5.4, 0.05, 0.12), Vector3(0.4, 0.5, 1.56), WHITE], ["box", Vector3(5.4, 0.05, 0.12), Vector3(0.4, 0.5, -0.96), WHITE]]},
-	"billboard": {"foot": Vector2(4.8, 1.8), "tall": 4.2, "one": true, "tints": [[Color("e8743b"), Color("fbe3b0")], [Color("2e8f96"), Color("f4f0e2")], [Color("35406e"), Color("ff9fb8")], [Color("d9a02f"), Color("7a3550")]],
+	"billboard": {"afar": [["box", Vector3(4.6, 2.5, 0.2), Vector3(0, 1.6, 0), 0], ["box", Vector3(4.6, 0.7, 0.24), Vector3(0, 1.9, 0), 1]],
+		"foot": Vector2(4.8, 1.8), "tall": 4.2, "one": true, "tints": [[Color("e8743b"), Color("fbe3b0")], [Color("2e8f96"), Color("f4f0e2")], [Color("35406e"), Color("ff9fb8")], [Color("d9a02f"), Color("7a3550")]],
 		"parts": [["box", Vector3(4.6, 2.5, 0.16), Vector3(0, 1.6, 0), 0], ["box", Vector3(4.6, 0.7, 0.2), Vector3(0, 1.9, 0), 1], ["box", Vector3(1.3, 1.3, 0.24), Vector3(1.1, 2.4, 0), 1]],
 		"near": [["box", Vector3(0.14, 1.8, 0.14), Vector3(-1.7, 0, 0), STAND], ["box", Vector3(0.14, 1.8, 0.14), Vector3(1.7, 0, 0), STAND], ["box", Vector3(0.14, 1.8, 0.14), Vector3(0, 0, 0), STAND], ["box", Vector3(3.6, 0.1, 0.1), Vector3(0, 0.9, 0), STAND],
 			["box", Vector3(0.1, 0.1, 0.8), Vector3(-1.4, 4.1, -0.4), STAND], ["box", Vector3(0.1, 0.1, 0.8), Vector3(1.4, 4.1, -0.4), STAND]]},
 	# Of a garden up there only what is seen of it from afar, a bed one long and its trees
 	# (core/office_towers.gd makes them up close).
 	"garden bed": {"foot": Vector2(1, 1.4), "tall": 0.0, "tints": GREENS, "parts": [], "near": [],
-		"far": [["box", Vector3(1, 0.6, 1.3), Vector3.ZERO, Color("bab2a4")], ["ridge", Vector3(1.2, 0.7, 1), Vector3(0, 0.5, 0), 0, 0.0, 90.0]]},
+		"far": [["ridge", Vector3(1.4, 1.3, 1), Vector3.ZERO, 0, 0.0, 90.0]]},
 	"garden tree": {"foot": Vector2(2, 2), "tall": 0.0, "tints": GREENS, "parts": [], "near": [],
 		"far": [["dome", Vector3(2.4, 2.5, 2.4), Vector3(0, 1.6, 0), 0], ["box", Vector3(0.2, 1.7, 0.2), Vector3.ZERO, Color("7a5c42")]]},
-	"bulkhead": {"foot": Vector2(5.0, 3.6), "tall": 2.8, "one": true, "tints": PLASTER,
+	"bulkhead": {"afar": [["box", Vector3(4.9, 2.75, 3.5), Vector3.ZERO, 0]],
+		"foot": Vector2(5.0, 3.6), "tall": 2.8, "one": true, "tints": PLASTER,
 		"parts": [["box", Vector3(4.8, 2.6, 3.4), Vector3.ZERO, 0], ["box", Vector3(5.0, 0.18, 3.6), Vector3(0, 2.6, 0), Color("e9e4d8")]],
 		"near": [["box", Vector3(1.0, 2.0, 0.05), Vector3(-1.4, 0.02, -1.72), Color("4f6a70")], ["box", Vector3(2.0, 1.0, 0.05), Vector3(1.0, 1.2, -1.72), Color("6d7479")]]},
 }
@@ -259,7 +271,7 @@ static func shop(front: String, at: Vector3, w: float, h: float, corner: int, wa
 				one["roof"] = deck.lerp(WHITE, 0.4)
 			masses.append(one)
 			free.size.y = DEEP - 1.0 - deep - free.position.y
-			if one.has("brim"):
+			if one.has("brim") and wide > 4.2:
 				things.append(["coolers" if dice.randf() < 0.5 else "vents", _spot((one["at"] as Vector3).x, h + 2.9 + 0.14, (one["at"] as Vector3).z), dice.randi() % 2])
 		"turret":
 			var across := minf(3.6, w * 0.62)
@@ -405,7 +417,7 @@ static func _thing(what: String, tint: int, how: int) -> Array:
 	var tints: Array = thing["tints"][tint]
 	var parts: Array = thing["near"] if how == 2 else thing["parts"]
 	if how == 0:
-		parts = parts + thing.get("far", [])
+		parts = thing.get("afar", parts + thing.get("far", []))
 	var sheet := CityShapes.Sheet.new()
 	for part: Array in parts:
 		var color: Color = part[3] if part[3] is Color else tints[int(part[3])]
@@ -449,7 +461,7 @@ static func _form(sheet: CityShapes.Sheet, form: String, size: Vector3, at: Tran
 			face.call([Vector3(x, 0, -z), Vector3(0, y, -z), Vector3(-x, 0, -z)])
 			face.call([Vector3(-x, 0, z), Vector3(0, y, z), Vector3(x, 0, z)])
 		_:
-			var sides := 10 if near else 5
+			var sides := 8 if near else 5
 			for k in sides:
 				var a := Vector3(cos(TAU * k / sides) * x, 0, sin(TAU * k / sides) * z)
 				var b := Vector3(cos(TAU * (k + 1) / sides) * x, 0, sin(TAU * (k + 1) / sides) * z)
@@ -465,6 +477,10 @@ static func _form(sheet: CityShapes.Sheet, form: String, size: Vector3, at: Tran
 					_:
 						var waist := Vector3(0.78, 1, 0.78)
 						var mid := Vector3(0, y * 0.62, 0)
+						if not near:
+							_round(sheet, at, [a * 0.7, b * 0.7, b + mid * 0.8, a + mid * 0.8], 0.1, color.darkened(0.06))
+							_round(sheet, at, [a + mid * 0.8, b + mid * 0.8, up], 1.2, color)
+							continue
 						_round(sheet, at, [a * 0.82, b * 0.82, b + mid * 0.5, a + mid * 0.5], -0.2, color.darkened(0.12))
 						_round(sheet, at, [a + mid * 0.5, b + mid * 0.5, b * waist * 0.8 + mid * 1.4, a * waist * 0.8 + mid * 1.4], 0.7, color)
 						_round(sheet, at, [a * waist * 0.8 + mid * 1.4, b * waist * 0.8 + mid * 1.4, up], 2.0, color)

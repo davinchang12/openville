@@ -579,7 +579,7 @@ func _slabs(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 		var deep := 9.5
 		var up := maxf(5.0, roundf(_dice.randf_range(float(tall[0]), float(tall[1])) / 3.3)) * 3.3 + 1.0
 		var name := _named("hotel")
-		var lot := _lot(b, "hotel", room["at"], minf(room["w"], 34.0), deep, up, {"name": name, "color": _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
+		var lot := _lot(b, "hotel", room["at"], minf(room["w"], 34.0), deep, up, {"name": name, "free": true, "color": _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
 		_address(lot)
 	for across: float in [0.07, 0.2, 0.8, 0.93]:
 		b["trees"].append([_flat(_in(b["inner"], across, 0.5)), Vector3.ZERO])
@@ -811,6 +811,8 @@ func _pavement(b: Dictionary) -> void:
 			if _clear(spot, _avoid, 3.0) and _clear(spot, doors, plan.walk + 1.8) and _clear(spot, placed, 1.3):
 				b["scooters"].append([spot, rad_to_deg(frame.basis.get_euler().y) + 25.0 + _dice.randf_range(-8.0, 8.0)])
 	_trees_between_lamps(b)
+	# (Where streets meet at a sharp angle a place can lie out over the kerb.)
+	b["trees"] = (b["trees"] as Array).filter(func(tree: Array) -> bool: return Geometry2D.is_point_in_polygon(Vector2(tree[0].x, tree[0].z), CityPlan.inset(q, 0.5, 0.5, 0.5, 0.5)))
 
 
 ## What goes in and out by a door as wide as a car or a gate: no tree stands before one.

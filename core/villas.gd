@@ -174,7 +174,8 @@ static func build(kit: RefCounted, lot: Dictionary) -> void:
 	kit.in_turn(_shell.bind(kit, made, int(lot["own"]), trim))
 	kit.in_turn(_openings.bind(kit, made, trim, accent, own.randi()))
 	kit.in_turn(_entrance.bind(kit, made, trim, accent, own.randi()))
-	kit.in_turn(_garden.bind(kit, made, float(lot["w"]), float(lot["d"]), own.randi()))
+	kit.in_turn(_garden.bind(kit, made, float(lot["w"]), float(lot["d"]), _garden_dice(lot)))
+	own.randi()  # (what the garden once took)
 	kit.in_turn(_things.bind(kit, made, float(lot["w"]), float(lot["d"]), own.randi()))
 
 
@@ -472,6 +473,48 @@ static func _porch(kit: RefCounted, x0: float, x1: float, front: float, deep: fl
 
 # --- The garden ---------------------------------------------------------------------------------
 
+static func _garden_dice(lot: Dictionary) -> int:
+	return hash([int(lot["own"]), "garden"])
+
+
+## What one sees of a garden from any distance: the color of its hedge and its lawn, its drive (in two
+## strips for the wheels, or all of it), and the small tree beside the house: {at, tall, which}, or none.
+static func _grounds(made: Dictionary, w: float, own: RandomNumberGenerator) -> Dictionary:
+	var out := {"hedge": HEDGES[own.randi() % HEDGES.size()],
+		"lawn": Color("6f9f4d").lerp([Color("7fa84c"), Color("5f9148"), Color("8a9f4e")][own.randi() % 3], own.randf()),
+		"drive": DRIVES[own.randi() % DRIVES.size()], "deep": 10.0 if made["kind"] == "modern" else 5.1,
+		"strips": own.randf() < 0.35 and made["kind"] != "modern", "tree": {}}
+	if own.randf() < 0.55:
+		out["tree"] = {"at": Vector3(-float(made["side"]) * (w * 0.5 - 1.5), 0, 1.9), "which": own.randi() % 4, "tall": own.randf_range(1.5, 2.1)}
+	return out
+
+
+## The same garden from across the city: [[which of core/city_far.gd's shapes, where, color, whether it is
+## seen from everywhere]]. Its lawn, its drive and its path, and what is round it.
+static func garden_from_afar(lot: Dictionary) -> Array:
+	var made := house(lot)
+	var w: float = lot["w"]
+	var d: float = lot["d"]
+	var looks := _grounds(made, w, _dice(_garden_dice(lot)))
+	var on := func(size: Vector3, at: Vector3, turn := 0.0) -> Transform3D:
+		return _on(at) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), Vector3.ZERO)
+	var out := [["mat", on.call(Vector3(w - 0.1, 0.1, d), Vector3(0, 0.02, d * 0.5)), looks["lawn"], true],
+		["mat", on.call(Vector3(made["gate_wide"], 0.1, looks["deep"]), Vector3(made["gate"], 0.08, float(looks["deep"]) * 0.5)), looks["drive"], true],
+		["mat", on.call(Vector3(1.2, 0.1, made["front"]), Vector3(made["door"], 0.08, float(made["front"]) * 0.5)), PAVING.darkened(0.1), true]]
+	var fence: String = made["fence"]
+	var walled := fence == "wall" or fence == "slats"
+	var round_it: Color = TIMBER[0].lerp(Color("a8a398"), 0.3) if walled else looks["hedge"]
+	var thick := 0.12 if walled else 0.75
+	out.append(["bar", on.call(Vector3(w - 0.4, 1.4, thick), Vector3(0, 0, d - 0.35)), round_it, true])
+	out.append(["bar", on.call(Vector3(d - 1.2, 1.3, thick), Vector3(-w * 0.5 + 0.35, 0, d * 0.5 + 0.3), PI * 0.5), round_it, true])
+	var front: Array = {"hedge": [0.95, 0.75, looks["hedge"]], "picket": [0.85, 0.06, WHITE], "wall": [0.8, 0.28, PALE[0]], "slats": [1.0, 0.1, TIMBER[0]]}.get(fence, [0.6, 0.8, looks["hedge"]])
+	for run in _runs(made, w):
+		out.append(["bar", on.call(Vector3(run.y - run.x, front[0], front[1]), Vector3((run.x + run.y) * 0.5, 0, 0.45)), front[2], false])
+	if not (looks["tree"] as Dictionary).is_empty():
+		out.append(["lump", on.call(Vector3(2.4, 2.4, 2.4), (looks["tree"]["at"] as Vector3) + Vector3(0, float(looks["tree"]["tall"]) + 0.7, 0)), StreetTrees.LEAF_DARK.lerp(StreetTrees.LEAF_LIGHT, 0.5), false])
+	return out
+
+
 ## The lawn, the drive and the path, what is round it, what grows in it, and the pool.
 static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice: int) -> void:
 	var own := _dice(dice)
@@ -481,13 +524,13 @@ static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice:
 	var front: float = made["front"]
 	var side: float = made["side"]
 	var fence: String = made["fence"]
-	var hedge: Color = HEDGES[own.randi() % HEDGES.size()]
-	var lawn := Color("6f9f4d").lerp([Color("7fa84c"), Color("5f9148"), Color("8a9f4e")][own.randi() % 3], own.randf())
-	kit.put(kit.unit("slab"), Transform3D(Basis.from_scale(Vector3(w - 0.1, 1, d)), Vector3(0, 0.045, d * 0.5)), lawn, "foliage")
+	var looks := _grounds(made, w, own)
+	var hedge: Color = looks["hedge"]
+	kit.put(kit.unit("slab"), Transform3D(Basis.from_scale(Vector3(w - 0.1, 1, d)), Vector3(0, 0.045, d * 0.5)), looks["lawn"], "foliage")
 	# The drive goes up to the garage: all of it, or two strips for the wheels.
-	var drive: Color = DRIVES[own.randi() % DRIVES.size()]
-	var deep := 10.0 if made["kind"] == "modern" else 5.1
-	if own.randf() < 0.35 and made["kind"] != "modern":
+	var drive: Color = looks["drive"]
+	var deep: float = looks["deep"]
+	if looks["strips"]:
 		for s: float in [-1.0, 1.0]:
 			kit.flat(Vector2(0.7, deep), Vector3(gate + s * 0.8, 0.062, deep * 0.5), drive)
 	else:
@@ -516,10 +559,11 @@ static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice:
 		var x: float = made["main"]["at"].x - side * (0.6 + k * 2.1)
 		var s := own.randf_range(0.8, 1.15)
 		kit.put(_shrub(own.randi() % 5), _on(Vector3(x, 0.05, 1.05 + own.randf() * 0.3)) * Transform3D(Basis.from_scale(Vector3(s, s, s)), Vector3.ZERO), Color.WHITE, "foliage")
-	if own.randf() < 0.55:
-		var at := Vector3(-side * (w * 0.5 - 1.5), 0, 1.9)
-		var which := own.randi() % 4
-		var tall := own.randf_range(1.5, 2.1)
+	var tree: Dictionary = looks["tree"]
+	if not tree.is_empty():
+		var at: Vector3 = tree["at"]
+		var which: int = tree["which"]
+		var tall: float = tree["tall"]
 		kit.segment(at, at + Vector3(0, tall + 0.4, 0), 0.16, Color("7a5c42"), "trunk")
 		var crown := StreetTrees.small_crown(which, 2.4)
 		kit.put(crown, _on(at + Vector3(0, tall + 0.7, 0)) * Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(2.3, 2.5, 2.3)), Vector3.ZERO), StreetTrees.LEAF_LIGHT, "foliage")

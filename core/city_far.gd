@@ -22,7 +22,7 @@ const PLAIN := 0
 const ROOF := 7
 ## Where a browser draws it, the small things of a square are there up to so many metres, from its
 ## middle: beyond it they are a few pixels, and they are most of what there is to draw.
-const TREES_UP_TO := 600.0
+const TREES_UP_TO := 450.0
 ## The windows of a row of shops are counted from here, for core/facade.gdshader to know it by.
 const SHOPS := 1000.0
 
@@ -157,6 +157,9 @@ func _add_lot(lot: Dictionary, number: int) -> void:
 			_mass(at, m, int(m.get("own", lot["own"])), number, shops)
 			shops = false  # (only the first of them stands on the street)
 	var plain := MeshBatcher.face_code(PLAIN, 0, number)
+	if lot["kind"] == "villa":
+		for one: Array in Buildings.Villas.garden_from_afar(lot):
+			_shape(_unit(one[0]), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _houses if one[3] else _trees)
 	for thing: Array in Buildings.atop(lot):
 		var made := Rooftops.shape(thing[0], thing[2], 0)
 		if not made[0].is_empty():
@@ -168,6 +171,9 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -
 	var look: int = m["look"]
 	var color: Color = m["color"]
 	var code := MeshBatcher.face_code(look, own, number)
+	if m.has("out"):
+		size += Vector3(m["out"], 0, m["out"]) * 2.0
+		m["size"] = size
 	var foot := at * Transform3D(Basis(), m["at"])
 	if m.has("shape"):
 		_shape(m["shape"], foot, color, code)
@@ -265,7 +271,7 @@ func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows :=
 
 ## Pieces of a box 1 m each way round its middle, with windows from (0, 0) to (1, 1): the
 ## walls facing along z ("front") and those along x ("side"); and for
-## a tree its "stem" (from the ground up) and a "lump" or "fronds".
+## a tree its "stem" (from the ground up) and a "lump" or "fronds"; and a "mat" and a "bar" for gardens.
 static func _unit(what: String) -> Array:
 	if _shapes.has(what):
 		return _shapes[what]
@@ -295,6 +301,19 @@ static func _unit(what: String) -> Array:
 					v.append(p)
 					n.append((p + Vector3(0, 0.1, 0)).normalized())
 					uv.append(Vector2.ZERO)
+		"mat", "bar":
+			# (A piece of ground; and a hedge or a fence along x, of which nobody sees the ends.)
+			v.append_array([Vector3(-0.5, 1, -0.5), Vector3(0.5, 1, -0.5), Vector3(0.5, 1, 0.5), Vector3(-0.5, 1, -0.5), Vector3(0.5, 1, 0.5), Vector3(-0.5, 1, 0.5)])
+			for k in 6:
+				n.append(Vector3.UP)
+			if what == "bar":
+				for out: float in [-1.0, 1.0]:
+					var a := Vector3(out * 0.5, 0, out * 0.5)
+					var b := Vector3(-out * 0.5, 0, out * 0.5)
+					v.append_array([b, b + Vector3.UP, a + Vector3.UP, b, a + Vector3.UP, a])
+					for k in 6:
+						n.append(Vector3(0, 0, out))
+			uv.resize(v.size())
 		"stem":
 			for k in 3:
 				var a := Vector3(cos(k * TAU / 3.0), 0, sin(k * TAU / 3.0)) * 0.5

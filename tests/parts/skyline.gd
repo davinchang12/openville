@@ -15,6 +15,8 @@ const StreetTrees := preload("res://core/street_trees.gd")
 
 ## Between two places on a roof that are looked at (m).
 const STEP := 0.5
+## So much higher or lower (m) is not the same.
+const UNLIKE := 0.75
 
 var _lots: CityLots
 
@@ -150,6 +152,7 @@ func _check_both(t: Node) -> void:
 	for kind: String in kinds:
 		var off := 0.0
 		var tallest := 0.0
+		var where := ""
 		for one: Array in some[kind]:
 			var lot: Dictionary = one[0]
 			var near := _heights(lot, _near(lot, one[1]))
@@ -157,12 +160,29 @@ func _check_both(t: Node) -> void:
 			var differ := 0
 			var high := Vector2.ZERO
 			for k in near.size():
-				differ += int(absf(near[k] - far[k]) > 0.75)
+				differ += int(absf(near[k] - far[k]) > UNLIKE)
 				high = high.max(Vector2(near[k], far[k]))
-			off = maxf(off, float(differ) / near.size())
+			if float(differ) / near.size() > off:
+				off = float(differ) / near.size()
+				where = _where(lot, near, far)
 			tallest = maxf(tallest, absf(high.x - high.y))
-		print("  %s: up to %.0f %% of its roof is not as high from afar, its top %.1f m" % [kind, off * 100.0, tallest])
+		print("  %s: up to %.0f %% of its roof is not as high from afar, its top %.1f m%s" % [kind, off * 100.0, tallest, where])
 		t.check(off < 0.2 and tallest < 2.6, "a %s is the same one from near and from far (%.0f %%, %.1f m)" % [kind, off * 100.0, tallest])
+
+
+## Where on a lot the one is not as high as the other, and by how much, for whoever has to mend it.
+func _where(lot: Dictionary, near: PackedFloat32Array, far: PackedFloat32Array) -> String:
+	var across := int(float(lot["w"]) / STEP)
+	var box := Rect2()
+	var sums := Vector2.ZERO
+	var many := 0
+	for k in near.size():
+		if absf(near[k] - far[k]) > UNLIKE:
+			var at := Vector2(k % across, k / across) * STEP
+			box = box.expand(at) if many > 0 else Rect2(at, Vector2.ZERO)
+			sums += Vector2(near[k], far[k])
+			many += 1
+	return ", in %s of %.0f by %.0f m, about %s high; on it %s" % [box, lot["w"], lot["d"], sums / maxi(many, 1), Buildings.atop(lot).map(func(thing: Array) -> String: return thing[0])]
 
 
 func _near(lot: Dictionary, b: Dictionary) -> PackedVector3Array:
@@ -332,6 +352,6 @@ func _check_where_trees_stand(t: Node) -> void:
 				var local: Vector3 = (lot["at"] as Transform3D).affine_inverse() * at
 				if absf(local.x) < float(lot["w"]) * 0.5 and local.z > 0.0 and local.z < float(lot["d"]):
 					wrong.append("in a %s at %s" % [lot["kind"], at])
-	print("  Bayport has %d trees on %d blocks, %d of them without" % [many, _lots.by_number.size(), bare])
+	print("COST Bayport has %d trees on %d blocks, %d of them without" % [many, _lots.by_number.size(), bare])
 	t.check(wrong.is_empty(), "no tree stands in the road, in a house or in a door (%d: %s)" % [wrong.size(), wrong.slice(0, 4)])
 	t.check(many > _lots.by_number.size() * 6, "and there are trees all over the city (%d)" % many)

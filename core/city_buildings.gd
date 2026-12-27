@@ -313,6 +313,7 @@ static func _hotel(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator)
 	# The ground floor: columns, a terrace, the canopy.
 	_box(kit, Vector3(size.x, foot, size.z - 1.6), Vector3(0, foot * 0.5, size.z * 0.5 + 1.0), lot["color"])
 	_lobby(kit, size.x, foot, 1.15, 3.2, trim, Shophouse.LIT[0])
+	_open_sides(kit, lot, size.x, foot, 1.8, size.z + 0.2, trim)
 	var canopy := CityShapes.extrude(CityShapes.plan(size.x - 0.3, 3.0, [1.3, 1.3, 0.0, 0.0]), 0.0, 0.34, true, true)
 	kit.put(canopy, _on(Vector3(0, foot - 0.34, 0.1)), trim)
 	var edge := PackedVector3Array()
@@ -327,6 +328,23 @@ static func _hotel(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator)
 	for k in 3:
 		_box(kit, Vector3(0.12, fin - foot - 1.0, 0.1), Vector3(x + (k - 1) * 0.5, foot + (fin - foot) * 0.5, -0.44), neon.lerp(Color.WHITE, 0.3), "light", MAIN, neon * (1.0 if k == 1 else 0.6))
 	kit.put(kit.unit("ball"), Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(x, fin + 0.5, 0.1)), trim)
+
+
+## The ground floor at the sides that no neighbour hides (from z0 back to z1), and behind where nothing
+## stands there either.
+static func _open_sides(kit: RefCounted, lot: Dictionary, wide: float, tall: float, z0: float, z1: float, trim: Color) -> void:
+	var corner := int(lot.get("corner", 0))
+	var free: bool = lot.get("free", false)
+	var wall: Color = lot["color"]
+	var dice := int(lot["own"])
+	if free or corner > 0:
+		var right := Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(wide * 0.5, 0, z0))
+		kit.in_turn(SideWall.ground_floor.bind(Facade.new(kit, right, z1 - z0), tall, wall, trim, _dice(hash([dice, "right"]))))
+	if free or corner < 0:
+		var left := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-wide * 0.5, 0, z1))
+		kit.in_turn(SideWall.ground_floor.bind(Facade.new(kit, left, z1 - z0), tall, wall, trim, _dice(hash([dice, "left"]))))
+	if free:
+		kit.in_turn(SideWall.ground_floor.bind(Facade.new(kit, Transform3D(Basis(Vector3.UP, PI), Vector3(wide * 0.5, 0, z1)), wide), tall, wall, trim, _dice(hash([dice, "back"]))))
 
 
 ## Music behind a dark front: its name in a frame of neon, a marquee of bulbs over the door,
@@ -430,6 +448,7 @@ static func _showroom(kit: RefCounted, lot: Dictionary) -> void:
 	var trim := WHITE
 	_box(kit, Vector3(w, tall - 1.4, d - 2.2), Vector3(0, (tall - 1.4) * 0.5, d * 0.5 + 1.1), (lot["color"] as Color))
 	_lobby(kit, w, tall - 1.2, 1.4, 4.2, trim, Color("f2e6c8"))
+	_open_sides(kit, lot, w, tall - 1.4, 2.2, d, Color("8d9297"))
 	kit.put(CityShapes.extrude(CityShapes.plan(w, d + 1.6, [2.4, 2.4, 0.0, 0.0]), 0.0, 1.3, true, true), _on(Vector3(0, tall - 1.3, d * 0.5 - 0.8)), trim)
 	_box(kit, Vector3(w - 4.0, 0.14, 0.12), Vector3(0, tall - 1.15, -1.62), Color("9fd8ff"), "light", MAIN, Color("6fc4ff"))
 	_name(kit, lot["name"], Vector3(0, tall - 0.62, -1.66), w * 0.7, 130, IRON, Color("bfe6ff"))

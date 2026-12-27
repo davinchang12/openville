@@ -48,6 +48,54 @@ static func dress(face: Facade, y0: float, y1: float, treatments: Array, wall: C
 			_pipe(face, y0, y1)
 
 
+## The ground floor of a big building where it has no front: a base of darker stone, joints between the
+## slabs of the wall, and between them what such a floor has: shop windows, a way in under a small roof, a
+## door for who works there, and what the machines behind it breathe through. The first bay is the one at
+## the street.
+static func ground_floor(face: Facade, tall: float, wall: Color, trim: Color, own: RandomNumberGenerator) -> void:
+	var bays := maxi(2, roundi(face.length / 3.2))
+	var wide := face.length / bays
+	var frame := FRAME if wall.get_luminance() < 0.72 else wall.darkened(0.4)
+	var dark := wall.darkened(0.34)
+	face.box(0.0, face.length, 0.0, 0.42, -0.09, 0.0, dark)
+	face.box(0.0, face.length, tall - 0.5, tall - 0.18, -0.12, 0.0, trim)
+	for k in range(1, bays):
+		face.bar("stud", k * wide - 0.03, k * wide + 0.03, 0.42, tall - 0.5, -0.02, 0.0, dark)
+	face.bar("rail", 0.0, face.length, 3.0, 3.05, -0.02, 0.0, dark)
+	var kinds: Array[String] = ["window"]
+	for k in range(1, bays):
+		kinds.append(["window", "window", "vent", "high"][own.randi() % 4])
+	kinds[bays - 1 - own.randi() % mini(2, bays - 1)] = "door"
+	if bays > 3:
+		kinds[1 + own.randi() % (bays - 3)] = "way in"
+	for k in bays:
+		var x := (k + 0.5) * wide
+		match kinds[k]:
+			"window":
+				var half := wide * 0.5 - 0.42
+				face.box(x - half - 0.1, x + half + 0.1, 0.55, 2.85, -LIFT, 0.0, frame)
+				face.pane(x - half, x + half, 0.65, 2.75, -LIFT * 2.0, GLASS, "window", MAIN, Shophouse.LIT[own.randi() % Shophouse.LIT.size()] if own.randf() < 0.6 else DARK_ROOM)
+				face.bar("stud", x - 0.04, x + 0.04, 0.65, 2.75, -LIFT * 2.0 - 0.03, -LIFT * 2.0, frame)
+			"high":
+				face.box(x - 1.0, x + 1.0, 1.95, 2.85, -LIFT, 0.0, frame)
+				face.pane(x - 0.92, x + 0.92, 2.03, 2.77, -LIFT * 2.0, GLASS, "window", MAIN, DARK_ROOM)
+			"vent":
+				face.box(x - 0.85, x + 0.85, 1.55, 2.75, -LIFT, 0.0, dark)
+				face.pane(x - 0.77, x + 0.77, 1.63, 2.67, -LIFT * 1.6, Color("2f3437"))
+				for row in 4:
+					face.bar("rail", x - 0.77, x + 0.77, 1.72 + row * 0.25, 1.82 + row * 0.25, -LIFT * 2.4, -LIFT, dark.lightened(0.2))
+			"door":
+				face.box(x - 0.68, x + 0.68, 0.0, 2.3, -0.12, 0.0, dark)
+				face.box(x - 0.56, x + 0.56, 0.05, 2.18, -0.16, 0.0, trim.darkened(0.42))
+				face.box(x - 0.8, x + 0.8, 2.42, 2.52, -0.65, 0.0, trim)
+				face.bar("rail", x + 0.3, x + 0.42, 1.02, 1.08, -0.22, -0.16, FRAME)
+			"way in":
+				face.box(x - 1.15, x + 1.15, 0.0, 2.65, -0.12, 0.0, trim)
+				face.pane(x - 1.0, x + 1.0, 0.08, 2.5, -0.16, GLASS, "window", MAIN, Shophouse.LIT[0])
+				face.bar("stud", x - 0.05, x + 0.05, 0.08, 2.5, -0.2, -0.16, trim.darkened(0.5))
+				face.box(x - 1.45, x + 1.45, 2.78, 2.94, -1.1, 0.0, trim)
+
+
 static func _windows(face: Facade, y0: float, y1: float, own: RandomNumberGenerator, across: int) -> void:
 	for f in 6:
 		var y := f * 3.5 + 1.1

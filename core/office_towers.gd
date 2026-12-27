@@ -66,6 +66,7 @@ static func tower(lot: Dictionary) -> Dictionary:
 				var share := float(step[1])
 				at += Vector2(lean * tw, td * 0.4) * float(step[2]) * 0.16
 				all.append(_shaft(Vector3(tw * share, rise, td * share), Vector3(at.x, up, z + at.y), color, PIERS, up, [1.2, 1.2, 1.2, 1.2], 2.4))
+				all[-1]["out"] = 0.4  # (its fins)
 				up += rise
 			tops = [all[-1]]
 		"slabs":
@@ -125,6 +126,7 @@ static func tower(lot: Dictionary) -> Dictionary:
 		_:
 			# People live in this one: a balcony all round on every floor.
 			var one := _shaft(Vector3(tw * 0.86, _floors(high), td * 0.8), Vector3(0, up, z), color.lerp(WHITE, 0.55), BANDS, up, [3.0, 3.0, 3.0, 3.0], 3.0)
+			one["out"] = 1.1
 			all.append(one)
 			tops = [one]
 	var shafts := all.size()
@@ -135,7 +137,17 @@ static func tower(lot: Dictionary) -> Dictionary:
 	var crowns := _crowns(lot, tops)
 	for crown: Dictionary in crowns:
 		all.append_array(crown["masses"])
+	if shape == "slabs":
+		var mast := mass(Vector3(0.4, 6.0, 0.4), _slab_mast(all[1]), WHITE)
+		mast["solid"] = false
+		mast["bare"] = true
+		all.append(mast)
 	return {"shape": shape, "all": all, "tops": tops, "crowns": crowns, "shafts": shafts}
+
+
+## Where the higher of two slabs has its mast: at the upper end of its roof.
+static func _slab_mast(slab: Dictionary) -> Vector3:
+	return (slab["at"] as Vector3) + Vector3(slab["size"].x * 0.5 - 0.6, slab["size"].y + 8.0, 0)
 
 
 ## The two corners that face each other, and the other two.
@@ -175,7 +187,7 @@ static func _tower(kit: RefCounted, lot: Dictionary) -> void:
 		kit.in_turn(_garden.bind(kit, garden))
 	match shape:
 		"slabs":
-			_beacon(kit, (all[1]["at"] as Vector3) + Vector3(all[1]["size"].x * 0.5 - 0.6, all[1]["size"].y + 8.0, 0), 6.0)
+			_beacon(kit, _slab_mast(all[1]), 6.0)
 
 
 static func _tower_foot(kit: RefCounted, foot: Dictionary, own: int, trim: Color) -> void:
@@ -438,12 +450,13 @@ static func _beacon(kit: RefCounted, at: Vector3, tall: float) -> void:
 
 
 ## The gardens a building has on its roofs, whoever asks for them: [the mass, the middle of what
-## stands on it, from the mass's own, how much ground that takes, the garden's dice].
+## stands on it, from the mass's own, how much ground that takes, the garden's dice, whether trees grow
+## there: up on a tower they would look like toys on a shelf].
 static func _gardens(lot: Dictionary, made: Dictionary) -> Array:
 	var out := []
-	var on := func(under: Dictionary, over: Dictionary) -> void:
+	var on := func(under: Dictionary, over: Dictionary, trees := true) -> void:
 		var middle := Vector3.ZERO if over.is_empty() else (over["at"] as Vector3) - (under["at"] as Vector3)
-		out.append([under, middle, Vector2.ZERO if over.is_empty() else Vector2(over["size"].x, over["size"].z), hash([int(lot["own"]), "garden", out.size()])])
+		out.append([under, middle, Vector2.ZERO if over.is_empty() else Vector2(over["size"].x, over["size"].z), hash([int(lot["own"]), "garden", out.size()]), trees and (under["at"] as Vector3).y + (under["size"] as Vector3).y < 45.0])
 	match String(made["shape"]):
 		"terraces", "steps":
 			for i in range(1, int(made["shafts"]) - 1):
@@ -456,13 +469,13 @@ static func _gardens(lot: Dictionary, made: Dictionary) -> Array:
 			on.call(made["up"][1], {})
 	for k: int in made.get("crowns", []).size():
 		if made["crowns"][k]["kind"] == "garden":
-			on.call(made["tops"][k], {})
+			on.call(made["tops"][k], {}, false)
 	return out
 
 
 ## Beds and trees along the edges of a roof where there is room for them, `taken` (m) round
 ## `middle` being built on: [where the bed is, how long, where its trees stand, which they are].
-static func _beds(roof: Dictionary, middle: Vector3, taken: Vector2, dice: int) -> Array:
+static func _beds(roof: Dictionary, middle: Vector3, taken: Vector2, dice: int, grown: bool) -> Array:
 	var own := _dice(dice)
 	var size: Vector3 = roof["size"]
 	var on := _on((roof["at"] as Vector3) + Vector3(0, size.y + 0.05, 0))
@@ -479,7 +492,9 @@ static func _beds(roof: Dictionary, middle: Vector3, taken: Vector2, dice: int) 
 		var at := Vector3(own.randf_range(-0.2, 0.2) * room, 0, s * from) if along_x else Vector3(s * from, 0, own.randf_range(-0.2, 0.2) * room)
 		var turned := on * Transform3D(Basis(Vector3.UP, 0.0 if along_x else PI * 0.5), at)
 		var trees := []
-		if free > 3.4:
+		if long < 2.0:
+			continue
+		if grown and free > 3.4:
 			for k in 2:
 				trees.append(turned * Vector3((k - 0.5) * long * 0.7, 0, 0))
 		out.append([turned, long, trees, own.randi() % 4])
