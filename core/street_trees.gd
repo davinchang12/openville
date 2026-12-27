@@ -88,17 +88,17 @@ static func _put_palm(kit: RefCounted, one: Dictionary) -> void:
 	var way: Vector3 = one["way"]
 	var top: Vector3 = one["top"]
 	var points := PackedVector3Array([Vector3.ZERO])
-	for k in 5:
-		var t := maxf(k / 4.0, 0.05)
+	for k in 4:
+		var t := maxf(k / 3.0, 0.05)
 		points.append(way * t * t + Vector3(0, top.y * t, 0))
-	kit.put(CityShapes.tube(points, PackedFloat32Array([0.28, 0.2, 0.155, 0.14, 0.125, 0.15]), 6), Transform3D.IDENTITY, PALM_BARK, "trunk")
+	kit.put(CityShapes.tube(points, PackedFloat32Array([0.28, 0.2, 0.15, 0.13, 0.15]), 6), Transform3D.IDENTITY, PALM_BARK, "trunk")
 	var kind: int = one["which"]
-	var head: Array = CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, FROND_LIGHT, 13, 7), 2.6))
+	var head: Array = CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, FROND_LIGHT, 13, 6), 2.6))
 	var on := Transform3D(Basis(Vector3.UP, one["turn"]).scaled(Vector3.ONE * float(one["size"])), top)
 	kit.put(head, on, LEAF_LIGHT, "foliage")
 	kit.put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), on, LEAF_LIGHT, "paint", MeshBatcher.SHADE)
 	if kit.takes(MeshBatcher.SHADE):
-		kit.put(CityShapes.tube(PackedVector3Array([points[0], points[3], points[5]]), PackedFloat32Array([0.2, 0.15, 0.14]), 4), Transform3D.IDENTITY, PALM_BARK, "paint", MeshBatcher.SHADE)
+		kit.put(CityShapes.tube(PackedVector3Array([points[0], points[2], points[4]]), PackedFloat32Array([0.2, 0.15, 0.14]), 4), Transform3D.IDENTITY, PALM_BARK, "paint", MeshBatcher.SHADE)
 	kit.put([head[0], head[1]], on, Color(LEAF_DARK.lerp(LEAF_LIGHT, 0.4), 0.6), "foliage", MeshBatcher.FAR)
 	kit.put(kit.unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), top - Vector3(0, 0.12, 0)), Color("7d5f35"), "trunk", MeshBatcher.FINE)
 

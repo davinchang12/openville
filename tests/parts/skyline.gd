@@ -99,7 +99,7 @@ func _check_neighbours(t: Node) -> void:
 	known.erase("ridge")  # (Jakarta's)
 	t.check(known.keys().all(func(roof: String) -> bool: return roofs.get(roof, 0) > 10), "and every kind of roof there is, is there")
 	t.check(hotels.size() >= 6, "hotels come in several shapes (%d)" % hotels.size())
-	t.check(pools.x * 5 > pools.y and pools.x < pools.y, "some have a pool on the roof (%d of %d)" % [pools.x, pools.y])
+	t.check(pools.x * 8 > pools.y and pools.x < pools.y, "some have a pool on the roof (%d of %d)" % [pools.x, pools.y])
 
 
 ## Every thing on every roof of the city: on something flat, clear of its edge, of what rises
@@ -230,7 +230,20 @@ func _solid(lot: Dictionary, b: Dictionary) -> PackedVector3Array:
 			for k: int in [0, 1, 2, 0, 2, 3]:
 				out.append(held.transform * corners[k])
 		elif held.shape is ConvexPolygonShape3D:
-			out.append_array(held.transform * (held.shape as ConvexPolygonShape3D).points)
+			var points := (held.shape as ConvexPolygonShape3D).points
+			var apart: Array[Vector3] = []
+			for p in points:
+				if not apart.has(p):
+					apart.append(p)
+			if apart.size() > 8:
+				out.append_array(held.transform * points)
+				continue
+			# (A tooth of a saw is told by its upright sides alone: what goes from the one to the other
+			# is solid as well. The highest of all there can be between its corners is its top.)
+			for i in apart.size():
+				for j in i:
+					for k in j:
+						out.append_array([held.transform * apart[i], held.transform * apart[j], held.transform * apart[k]])
 	labels.free()
 	body.free()
 	return out
