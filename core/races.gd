@@ -90,6 +90,7 @@ var records := {}
 
 var _starts := {}  # race id -> Transform3D
 var _courses := {}  # race id -> the line of it, once it has been laid
+var _felled := {}  # race id -> true: its trees are gone
 var _marker: Node3D
 var _gates: Array[Node3D] = []
 var _rings: Array[Node3D] = []
@@ -131,6 +132,17 @@ func setup(p_world: Node) -> void:
 	GameState.taken_out.connect(func(_how: String) -> void:
 		if state == COUNTING or state == RACING:
 			_lose("taken"))
+	if world.roadside:
+		_keep_clear()
+
+
+## What is put up along the roads leaves the races over the country their room.
+func _keep_clear() -> void:
+	for race: Dictionary in all():
+		if race["legs"].any(func(leg: Dictionary) -> bool: return leg["way"] == "country"):
+			var over := _lay(race["id"])
+			if over:
+				world.roadside.keep_off(over.strips())
 
 
 func save() -> Dictionary:
@@ -166,13 +178,19 @@ func is_on(race: Dictionary) -> bool:
 	return not race.has("hours") or world.open_now(race["hours"])
 
 
-## The line of a course, laid the first time it is asked for. Null: it cannot be.
+## The line of a course, and no tree on it from the first time it is asked for. Null: it cannot be.
 func course_of(id: String) -> RefCounted:
+	var course := _lay(id)
+	if course and world.terrain and not _felled.has(id):
+		_felled[id] = true
+		world.terrain.cut(course.strips())
+	return course
+
+
+func _lay(id: String) -> RefCounted:
 	if not _courses.has(id):
 		var made := Course.new()
 		_courses[id] = made if made.lay(world, Content.kinds("races")[id]) else null
-		if _courses[id] and world.terrain:
-			world.terrain.cut(made.strips())
 	return _courses[id]
 
 

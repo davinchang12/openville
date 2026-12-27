@@ -27,9 +27,15 @@ var _seed := randi()
 class ScriptErrors extends Logger:
 	var count := 0
 	var first: Array[String] = []
+	## How often something out of the world was asked where in it it is.
+	var out_of_the_world := 0
 	var _lock := Mutex.new()
 
 	func _log_error(_function: String, file: String, line: int, code: String, _rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array) -> void:
+		if code.contains("is_inside_tree()"):
+			_lock.lock()
+			out_of_the_world += 1
+			_lock.unlock()
 		if error_type != ERROR_TYPE_SCRIPT:
 			return
 		_lock.lock()

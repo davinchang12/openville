@@ -383,7 +383,7 @@ func _by_the_road() -> void:
 					if not blocked.has(at):
 						blocked.append(at)
 					break
-	t.check(not courses.is_empty() and blocked.is_empty(), "no race over the country runs into it (%d races) %s, round %s" % [courses.size(), blocked, side._raced])
+	t.check(not courses.is_empty() and blocked.is_empty(), "no race over the country runs into it (%d races) %s" % [courses.size(), blocked])
 	await _hit(side, bend, loose_at)
 
 

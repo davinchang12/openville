@@ -53,7 +53,7 @@ func setup(p_world: Node) -> void:
 			add_child(ramp)
 			ramp.global_transform = at
 			_ramps[one["id"]] = ramp
-			bare.append({"at": Vector2(at.origin.x, at.origin.z), "ahead": Vector2(-at.basis.z.x, -at.basis.z.z), "from": -RUN_UP, "to": RUN_UP + float(one["needs"]), "wide": 17.0})
+			bare.append({"at": Vector2(at.origin.x, at.origin.z), "ahead": Vector2(-at.basis.z.x, -at.basis.z.z), "from": -RUN_UP, "to": RUN_UP + float(one["needs"]), "wide": 17.0, "long": float(one["size"][1])})
 	if world.world_gen:
 		world.world_gen.bare = bare  # (no trees in the way, nor before the camera)
 
