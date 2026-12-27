@@ -88,6 +88,7 @@ const ALL := {
 	"robbery": "res://core/robbery.gd",
 	"cash_van": "res://core/cash_van.gd",
 	"market": "res://core/market.gd",
+	"in_turns": "res://core/in_turns.gd",
 }
 
 

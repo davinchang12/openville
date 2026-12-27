@@ -29,7 +29,7 @@ Instead of hand-writing each activity, items carry **tags** (properties) and the
 ### 5. Light enough for any device
 - Low-poly primitives and a single shared palette (also solves visual consistency across contributors).
 - Forward+ renderer on desktop ("High": SSAO, SSIL, glow, fog); GL Compatibility on phones and the web ("Low": no screen-space effects, and no normal maps but the one relief that all people share).
-- Device profile: 30 pictures a second at most on what is held in the hand, 60 elsewhere (`core/screen.gd`). Where there are 30 and the device cannot keep up even so, the game goes from 60 physics steps a second to 30, one a picture, while you play. So write what moves by `delta`, never by the step.
+- Device profile: 30 pictures a second at most on what is held in the hand, 60 elsewhere (`core/screen.gd`). Where there are 30 and the device cannot keep up even so, the game goes from 60 physics steps a second to 30, one a picture, while you play. So write what moves by `delta`, never by the step. There, too, what need not work in every picture takes turns (`core/in_turns.gd`): a new system that only looks round now and then goes on its list.
 - Static geometry is merged per city block (`core/mesh_batcher.gd`): thousands of parts become one mesh and a few dozen draw calls.
 - Cheap NPCs (no physics bodies, sleep when far away), MultiMesh for repeated details, one collider body for the whole city, parked vehicles skip physics.
 - Performance target: smooth on a MacBook Air M1 (8 GB) and a mid-range phone.
@@ -205,6 +205,7 @@ core/
   touch_controls.gd  on-screen joystick, look drag and round buttons for touch screens; which ones depends on what you are doing
   touch_icons.gd   the signs on those buttons, as strokes
   screen.gd        how big a finger is on this screen, and how much of its edge a notch takes; what is left of the time of one picture, and how that is shared out among whoever builds in it
+  in_turns.gd      where the device cannot keep up: whoever goes by a clock of its own, the small map and the bars work in every other picture
   audio.gd         autoload: loads WAVs from content/sounds, positional and UI playback
   player.gd        movement, glow focus, carrying, vehicles (getting in takes time at the door: `get_in`)
   weapon.gd        one weapon in anyone's hands: magazine, reload, how far its shots stray, what one does
