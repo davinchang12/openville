@@ -1,0 +1,84 @@
+name: Scout scripts
+on:
+  push:
+    branches: [scout/quick-scripts]
+permissions:
+  contents: read
+concurrency:
+  group: scout-quick-scripts
+  cancel-in-progress: true
+jobs:
+  tests:
+    name: All tests on the ${{ matrix.engine }} engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [patched, plain]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/godot-cache
+          key: godot-4.7.2-stable-editor
+          fail-on-cache-miss: true
+      - name: It can be read at all
+        run: mv tests/bad .. ; GODOT=~/godot-cache/godot sh tools/check_scripts.sh; mv ../bad tests/
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: ~/linux
+          key: linux-${{ matrix.engine }}-${{ hashFiles('scout/build_linux.sh', 'tools/web_engine.patch') }}
+      - name: The engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/linux
+          bash scout/build_linux.sh ~/linux/godot ${{ matrix.engine }} > engine.txt 2>&1 || { grep -m20 -A8 "error" engine.txt; tail -30 engine.txt; exit 1; }
+          tail -5 engine.txt; rm engine.txt
+      - name: Export with the tests in it
+        run: |
+          (grep -o 'res://core/[a-z_]*\.gd' core/systems.gd; sed -n '/^const APPS/,/^}/p' core/phone.gd | grep -o 'res://core/[a-z_/]*\.gd') | awk '!seen[$0]++' > group_paths.txt
+          sed -i 's#^exclude_filter=.*#exclude_filter="prototypes/*, docs/*"#; s#^include_filter=.*#include_filter="content/*, tests/*.json, group_paths.txt"#' export_presets.cfg
+          for time in 1 2; do ~/godot-cache/godot --headless --path . --import > /dev/null || true; done
+          ~/godot-cache/godot --headless --path . --export-pack "Web" ~/game.pck > export.txt 2>&1 || true
+          grep "\[shapes\]" export.txt
+          ls -la ~/game.pck; strings ~/game.pck | grep -c "core/.*\.gdc" || true
+          lscpu | grep "Model name"
+      - name: How long the scripts take
+        run: |
+          mkdir -p ~/empty; cd ~/empty
+          for time in 1 2 3; do for how in one together all; do
+            /usr/bin/time -f "RSS %M kB" ~/linux/godot --headless --main-pack ~/game.pck res://tests/group.tscn -- --how=$how 2>&1 | grep -E "GROUP|RSS|SCRIPT ERROR" | head -20
+          done; done
+      - name: Whatever is wrong in a script is said
+        run: |
+          cd ~/empty
+          for what in base child asks unknown form no_await good; do
+            echo "--- $what"
+            ~/linux/godot --headless --main-pack ~/game.pck res://tests/bad.tscn -- --bad=$what 2>&1 | grep -vE "^Godot|^$|RID|resources still|PagedAlloc" | head -30
+          done
+      - name: Every script of the game by itself
+        if: ${{ !cancelled() }}
+        run: |
+          cd ~/empty
+          timeout 300 ~/linux/godot --headless --main-pack ~/game.pck res://tests/all_scripts.tscn > scripts.txt 2>&1 || true
+          grep "^BAD" scripts.txt; grep "^ALL SCRIPTS" scripts.txt
+          ! grep -E "SCRIPT ERROR|Parse Error|Compile Error" scripts.txt
+      - name: The long run
+        if: ${{ !cancelled() }}
+        run: |
+          cd ~/empty
+          timeout 900 ~/linux/godot --headless --fixed-fps 60 --main-pack ~/game.pck res://tests/test_runner.tscn -- --no-clock > run.txt 2>&1 || echo "exit $?"
+          grep -E "FAIL|ERROR|passed|failed" run.txt | head -60; tail -5 run.txt
+      - name: The parts
+        if: ${{ !cancelled() }}
+        run: |
+          cd ~/empty
+          for share in 1 2 3 4; do
+            (HOME=$(mktemp -d) timeout 1800 $(echo ~)/linux/godot --headless --main-pack $(echo ~)/game.pck res://tests/parts.tscn -- --share=$share/4 > parts$share.txt 2>&1) &
+          done
+          wait
+          grep -E "FAIL|ERROR|passed|failed" parts?.txt | head -80; tail -n 3 parts?.txt
