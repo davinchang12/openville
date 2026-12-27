@@ -241,11 +241,11 @@ const CLOSE := 22.0
 const MEET := 60.0  # m/s
 const FAR_FOR := 0.3  # s
 ## One that is not looks only so often (s) whether it can go on, once it stands; otherwise it
-## drives at least so much at a time (s), every third picture or so, and less often still
+## drives at least so much at a time (s), every second picture or so, and less often still
 ## behind the camera. In the pictures between, one that is seen rolls on as it was going.
 const LOOKS_UP := 0.15
-const TOGETHER := 0.09
-const UNSEEN := 0.12
+const TOGETHER := 0.06
+const UNSEEN := 0.1
 ## After a long picture all of them have waited for long enough, and all at once they made the next
 ## one long too: so many drive in one picture, and whoever has waited so long (s) in any.
 const IN_A_PICTURE := 5
