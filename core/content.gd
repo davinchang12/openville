@@ -206,6 +206,7 @@ const ITEM_VISIBLE_SIZES := 160.0
 const BRAKES_SEEN_UP_TO := 150.0
 const Model := preload("res://core/model.gd")
 const Recipe := preload("res://core/recipe.gd")
+const KeptShapes := preload("res://core/kept_shapes.gd")
 ## The marks that are panels: they can come off (core/vehicle_body.gd). A bumper is one,
 ## a door is one on each side.
 const PANELS := {"front_bumper": false, "rear_bumper": false, "hood": false, "door": true}
@@ -247,7 +248,7 @@ func make_ready(model: Dictionary, until := 0) -> bool:
 		return true
 	var its := [model, side]
 	if not _begun.has(its):
-		_begun[its] = Recipe.new(model, side)
+		_begun[its] = Recipe.new(model, side, KeptShapes.of(model, side))
 	if not _begun[its].advance(until):
 		return false
 	_recipes[key] = _begun[its].out
@@ -293,9 +294,18 @@ func _painted(model: Dictionary, paint: String) -> Dictionary:
 		if not drawn.has("bodywork"):
 			return drawn  # (glass, lamps: no color of its own in it)
 		var arrays: Array = Recipe.points_of(drawn["mesh"]).duplicate()
-		var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR].duplicate()
-		for i: int in drawn["bodywork"]:
-			tints[i] = tint
+		var was: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var tints := PackedColorArray()
+		var parts: PackedInt32Array = drawn["bodywork"]
+		var from := 0
+		for k in range(0, parts.size(), 2):
+			tints.append_array(was.slice(from, parts[k]))
+			var bodywork := PackedColorArray()
+			bodywork.resize(parts[k + 1] - parts[k])
+			bodywork.fill(tint)
+			tints.append_array(bodywork)
+			from = parts[k + 1]
+		tints.append_array(was.slice(from))
 		arrays[Mesh.ARRAY_COLOR] = tints
 		var other := drawn.duplicate()
 		other["mesh"] = Recipe.made_of(arrays, Recipe.further_of(drawn["mesh"]))
