@@ -27,8 +27,9 @@ jobs:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: Draw (${{ matrix.tier }}, ${{ matrix.part }})
     runs-on: ubuntu-latest
-    # (Longer than drawing may take by itself: installing the renderers once took six minutes.)
-    timeout-minutes: 30
+    # (Longer than drawing may take by itself: installing the renderers once took six minutes. And
+    # drawing may take what it takes on a machine half as fast as usual, which some are.)
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       # (Which pictures are whose: STAGES in tests/look.gd. The high tier takes a machine with no
@@ -65,7 +66,7 @@ jobs:
           ./godot --headless --path . --import > /dev/null 2>&1 || true
           mkdir look
           PART="${{ matrix.part }}"
-          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" \
+          timeout 1620 xvfb-run -a -s "-screen 0 1280x720x24" \
             ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
             res://tests/look.tscn -- --quality=${{ matrix.tier }} --share="${PART/ of //}" --out="$PWD/look" > look/drawn.log 2>&1 \
             || echo "::error::stopped with $?"
