@@ -314,13 +314,13 @@ func make_next() -> bool:
 	return false
 
 
-## What there will be to draw (core/shader_warmth.gd).
-func looks() -> Array[Material]:
+## What there will be to draw, and whether many at once (core/shader_warmth.gd).
+func looks() -> Dictionary:
 	var shoal := ShaderMaterial.new()
 	shoal.shader = preload("res://core/shoal.gdshader")
 	var swimmer := ShaderMaterial.new()
 	swimmer.shader = preload("res://core/swimmer.gdshader")
-	return [Plants.look(), shoal, swimmer]
+	return {Plants.look(): true, shoal: true, swimmer: false}
 
 
 func _mesh(name_of: String) -> ArrayMesh:

@@ -21,6 +21,7 @@ extends RefCounted
 ##
 ## All chance is in `dice`. Everything goes by `delta`.
 
+const Screen := preload("res://core/screen.gd")
 const Weapon := preload("res://core/weapon.gd")
 const WeaponInHand := preload("res://core/weapon_in_hand.gd")
 const HitVolumes := preload("res://core/hit_volumes.gd")
@@ -181,7 +182,7 @@ static func aim_error(p_skill: float, metres: float, speed: float, health: float
 
 ## Is a shot at `someone` the one that warns? `last`: the physics frame of the one before it.
 static func warns(someone: Node3D, last: int) -> bool:
-	return someone.is_in_group("player") and Engine.get_physics_frames() - last > int(WARNS_AFTER * 60.0)
+	return someone.is_in_group("player") and Engine.get_physics_frames() - last > int(WARNS_AFTER * Screen.steps)
 
 
 ## The way of a shot from `from` that goes over whoever has their chest at `to`, and over the

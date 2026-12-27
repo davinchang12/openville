@@ -14,6 +14,7 @@ const WeaponInHand := preload("res://core/weapon_in_hand.gd")
 const HitVolumes := preload("res://core/hit_volumes.gd")
 const CarWindow := preload("res://core/car_window.gd")
 const Gunman := preload("res://core/gunman.gd")
+const Screen := preload("res://core/screen.gd")
 
 const LOOK_EVERY := 0.15
 ## No further off than this do they fire out of a moving car (m), and between two bursts
@@ -189,7 +190,7 @@ func _shoot(window: Dictionary) -> void:
 			return
 		_burst = dice.randi_range(BURST[0], BURST[1])
 		if at_you:
-			_your_turn = now + int(TAKE_TURNS * 60.0)
+			_your_turn = now + int(TAKE_TURNS * Screen.steps)
 	var from: Vector3 = window["from"]
 	var to := HitVolumes.chest(foe)
 	var mates := _with_them()

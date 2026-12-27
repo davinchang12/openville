@@ -19,6 +19,7 @@ const VehicleGears := preload("res://core/vehicle_gears.gd")
 const LightBar := preload("res://core/light_bar.gd")
 const Pursuit := preload("res://core/pursuit.gd")
 const Screen := preload("res://core/screen.gd")
+const Onward := preload("res://core/onward.gd")
 const Trunks := preload("res://core/trunks.gd")
 const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
@@ -242,6 +243,8 @@ const UNSEEN := 0.1
 var _rolling := Vector3.ZERO  # m/s, over what it drove last
 var _rolled := Vector3.ZERO  # how far it is on from where it drove to
 var _far_for := 0.0  # s it cannot be CLOSE before
+## How far from where it is it is seen just now (m, in the world: core/onward.gd).
+var moved_on := Vector3.ZERO
 
 
 ## Call before adding the car to the tree. lane: the lane it starts on. index: the point
@@ -1077,6 +1080,23 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_catch_up(delta)
+	if Onward.ahead != 0.0 or moved_on != Vector3.ZERO:
+		_move_on()
+
+
+## What is seen of it goes by the picture where the game goes by steps too long for that.
+func _move_on() -> void:
+	if not is_inside_tree() or (moved_on == Vector3.ZERO and Screen.misses(self)):
+		return
+	moved_on = _rolling * Onward.ahead
+	var on := get_global_basis().inverse() * moved_on
+	_model.position = on
+	if _bar:
+		_bar.position = on
+
+
+func _catch_up(delta: float) -> void:
 	var step := Engine.get_physics_frames()
 	var since := 0.0
 	if _waits:
