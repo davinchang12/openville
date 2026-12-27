@@ -78,6 +78,7 @@ var _shines := false
 var _to_sun := Vector3.UP
 var _since := 0
 var _waited := 0
+var _to_tell: Map  # has a tile the shaders do not know of yet
 var _due: Array[Array] = []  # [how much it wants drawing, map, tile], the most last
 var _gathering: Gathering
 var _asked_in := 0.0
@@ -338,6 +339,10 @@ func _process(delta: float) -> void:
 ## One thing in a picture: to look what wants drawing, to go on gathering what throws shade on a
 ## tile, or to draw one. Says how long that takes besides (µs), -1: there was nothing to do.
 func _step() -> float:
+	if _to_tell:
+		_tell_where(_to_tell)
+		_to_tell = null
+		return 0.0
 	if _gathering:
 		# (Of what is found the one mesh in one picture and the other in the next.)
 		if not _gathering.found:
@@ -366,7 +371,7 @@ func _step() -> float:
 	var is_new := not map.drawn.has(tile)
 	_draw(map, Rect2i(tile, Vector2i.ONE), map.kept[tile])
 	if is_new:
-		_tell_where(map)
+		_to_tell = map  # (in the next picture)
 	return TAKES
 
 
