@@ -65,6 +65,35 @@ func _check_things(t: Node) -> void:
 				wrong.append("%s begins at %.2f" % [what, low])
 	t.check(wrong.is_empty(), "what stands on roofs stands on its own feet and in its own place (%d kinds; not: %s)" % [Rooftops.THINGS.size(), wrong.slice(0, 4)])
 	t.check(dear.is_empty(), "and is a few triangles each from afar (not: %s)" % [dear])
+	# Between 75 m and where the far city begins a thing is drawn without its small parts.
+	var hanging := []
+	for what: String in Rooftops.THINGS:
+		hanging.append_array(_hanging(what))
+	t.check(hanging.is_empty(), "and nothing on them hangs in the air where its small parts are no longer drawn (not: %s)" % [hanging])
+
+
+## The parts of a thing, without the small ones, that neither stand on the roof nor touch one that does.
+func _hanging(what: String) -> Array:
+	# (Washing hangs on lines, too thin to be seen from there.)
+	var reach := 0.7 if what == "laundry" else 0.25
+	var held: Array[AABB] = []
+	var left: Array[AABB] = []
+	for part: Array in Rooftops.THINGS[what]["parts"]:
+		var size: Vector3 = part[1]
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(float(part[4]) if part.size() > 4 else 0.0))
+		var box := Transform3D(tilt, part[2]) * AABB(Vector3(-size.x * 0.5, 0, -size.z * 0.5), size)
+		if box.position.y < 0.12:
+			held.append(box)
+		else:
+			left.append(box)
+	var before := -1
+	while before != left.size():
+		before = left.size()
+		for box: AABB in left.duplicate():
+			if held.any(func(other: AABB) -> bool: return other.grow(reach).intersects(box)):
+				held.append(box)
+				left.erase(box)
+	return left.map(func(box: AABB) -> String: return "%s at %.1f m" % [what, box.position.y])
 
 
 ## Along a row of shops: how high each is, what its roof is, how that is covered and what is on it.
