@@ -126,9 +126,9 @@ void fragment() {
 			dark = smoothstep(1.02, 0.86, out_from) * mix(1.0, smoothstep(0.05, 0.45, frond), smoothstep(0.2, 0.75, out_from));
 		} else {
 			float ragged = lump(at * 0.8 + stands.w * 91.0);
-			dark = smoothstep(1.08, 0.82, out_from + (ragged - 0.5) * 0.35);
+			dark = smoothstep(1.04, 0.88, out_from + (ragged - 0.5) * 0.35);
 			// (Spots of sun, where leaves leave room for it.)
-			dark *= 1.0 - 0.75 * smoothstep(0.6, 0.78, lump(at * 1.15 + stands.w * 57.0)) * step(texel, 1.0);
+			dark *= 1.0 - 0.75 * smoothstep(0.62, 0.76, lump(at * 1.15 + stands.w * 57.0)) * step(texel, 1.0);
 		}
 	}
 	ALBEDO = as_it_is(vec3(1.0 - dark * what.z, 1.0, 1.0));

@@ -61,8 +61,9 @@ func _streets(t: Node, world: Node) -> void:
 	var doors: Array[Transform3D] = []
 	for block: Dictionary in world.city.lots.by_number:
 		for lot: Dictionary in block["lots"]:
-			doors.append(lot["at"])
-	doors = doors.slice(0, 120)
+			if lot["kind"] in ["shop", "hall"]:  # (those stand at the pavement)
+				doors.append(lot["at"])
+	doors = doors.filter(func(door: Transform3D) -> bool: return doors.find(door) % ceili(doors.size() / 120.0) == 0)
 	var dark := {}
 	for hour: float in [9.0, 12.3, 16.0]:
 		var to_sun := _to_sun(world, hour)
