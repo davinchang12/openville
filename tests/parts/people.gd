@@ -584,10 +584,38 @@ func _attention() -> void:
 		back = back or about[2]._watched == you
 		asks = asks or (tenth > 30 and about[2]._clip == Motion.clip("asks"))
 	_t.check(back and asks, "whoever you stare at looks back, and asks what it is about in the end")
+	# Two who walk towards each other.
+	var pair: Array[Node3D] = [about[0], about[1]]
+	you.position = Vector3(0, 0, 40)
+	var ways: Array[Node3D] = []
+	for i in 2:
+		var way := Node3D.new()
+		_t.add_child(way)
+		way.position = Vector3(0.05 * i, 0, 3.0 if i == 0 else -3.0)
+		way.rotation.y = PI * i
+		pair[i].reparent(way, false)
+		pair[i].transform = Transform3D.IDENTITY.scaled(pair[i].scale)
+		ways.append(way)
+	var least := INF
+	var skips := 0.0
+	var last := [Vector3.INF, Vector3.INF]
+	for step in 60 * 5:
+		if step % 12 == 0:
+			attention.look_round(pair, you, camera, 0.2)
+		for i in 2:
+			ways[i].position -= ways[i].basis.z * 1.3 * STEP
+			pair[i].animate(1.3, STEP)
+			if last[i] != Vector3.INF:
+				skips = maxf(skips, pair[i].global_position.distance_to(last[i]))
+			last[i] = pair[i].global_position
+		least = minf(least, pair[0].global_position.distance_to(pair[1].global_position))
+	_t.check(least > 0.5 and absf(pair[0].position.x) < 0.02 and skips < 0.03, "two who walk towards each other step aside, and are on their way again after (%.2f m between them)" % least)
 	place.free()
 	you.free()
 	for one in about:
 		one.free()
+	for way in ways:
+		way.free()
 
 
 ## Along the sole of a foot, from the heel over the ball to the tip of the toes, which is a

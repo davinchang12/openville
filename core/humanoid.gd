@@ -136,6 +136,8 @@ const PICK_UP := 16.0
 const STEPPING := [Body.HIPS, Body.THIGH_L, Body.THIGH_R, Body.SHIN_L, Body.SHIN_R, Body.FOOT_L, Body.FOOT_R]
 const RUN_IN := ["shorts", "leggings", "slim"]
 const SETTLES := 26.0
+## How fast somebody goes aside for another (m/s).
+const STEPS_ASIDE := 0.42
 ## How long somebody stands one way before they shift to another (s, from and to), and how long that
 ## takes; and the same coming to a stop, and setting off.
 const STANDS := Vector2(6.0, 16.0)
@@ -290,6 +292,11 @@ var _gait: Motion.Gait
 var _gait_for := 0.0
 ## How they walk (one of Motion.MANNERS).
 var _manner := Motion.ANYHOW
+## What they have in the right hand is heavy (core/hand_props.gd).
+var laden := false:
+	set(value):
+		laden = value
+		_gait_for = -1.0
 ## How they stand.
 var _stand: Motion.Gait
 var _way := Motion.LOOSE
@@ -362,6 +369,10 @@ var _phone: BoneAttachment3D
 var _broom: Node3D
 ## Whom they stand and talk with (null: with nobody).
 var talk: Conversation
+## How far beside their way they are to go (m), for how much longer (s), and how far they are.
+var _room := 0.0
+var _room_for := 0.0
+var _beside := 0.0
 ## What there is to do for whoever waits here (of Motion.CLIPS). When they do another, and look after
 ## another fine car (s, by the clock of core/attention.gd), and which noise they started at last.
 var waits: Array = []
@@ -646,24 +657,29 @@ func _ready() -> void:
 	_slowly = 0.8 + 0.4 * _own(37, 97) / 97.0
 	_stands_for = STANDS.y * _own(38, 97) / 97.0
 	_skirt = Body.hangs(_dressed.get("legs", _by_nature["legs"]))
-	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.TEXTING, Motion.EASY_LEFT, Motion.ONE_POCKET, Motion.BEHIND, Motion.CROSSED, Motion.EASY_LEFT, Motion.ON_HIP, Motion.POCKETS, Motion.HOLDS_ARM, Motion.TEXTING, Motion.CROSSED_LEFT, Motion.EASY_RIGHT, Motion.FRONT]
+	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.ONE_POCKET, Motion.BEHIND, Motion.CROSSED, Motion.EASY_RIGHT, Motion.ON_HIP, Motion.POCKETS, Motion.HOLDS_ARM, Motion.ONE_POCKET]
+	var more: Array[int] = [Motion.TEXTING, Motion.EASY_LEFT, Motion.CROSSED_LEFT, Motion.TEXTING]
 	if uniform:
 		ways = [Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.EASY_RIGHT]
+		more = []
 	elif _dressed.is_empty() and Body.hangs(_by_nature["legs"]) or _by_nature["top"] == "bare":
-		ways = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.LEFT_ON_HIP, Motion.TEXTING, Motion.EASY_LEFT, Motion.HOLDS_ARM, Motion.ON_HIP, Motion.CROSSED_LEFT, Motion.CROSSED]  # (no pockets)
+		ways = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.HOLDS_ARM, Motion.ON_HIP, Motion.CROSSED]  # (no pockets)
+		more = [Motion.LEFT_ON_HIP, Motion.TEXTING, Motion.CROSSED_LEFT]
 	elif not _dressed.is_empty():
 		ways = [Motion.EASY_LEFT, Motion.EASY_RIGHT]  # (you: the hands stay free for whatever comes next)
-	# (Three of them are theirs, never one twice running.)
-	var first := _own(13, ways.size())
-	var on := 1 + _own(39, ways.size() - 1)
-	for k in 3:
-		_ways.append(ways[(first + k * on) % ways.size()])
-	while _ways[0] == Motion.TEXTING:
-		_ways.append(_ways.pop_front())  # (not from the start: a phone is another draw, and only for those who are near)
-	_way = _ways[0]
+		more = []
+	_way = ways[_own(13, ways.size())]
+	# (Two more are theirs. A phone in the hand is nobody's first: it is another draw, for those who are near.)
+	_ways.append(_way)
+	ways.append_array(more)
+	var from := _own(39, ways.size())
+	for k in ways.size():
+		var next := ways[(from + k) % ways.size()]
+		if _ways.size() < 3 and not _ways.has(next):
+			_ways.append(next)
 	_choose_stand()
 	if _dressed.is_empty():
-		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.STROLLING, Motion.TRIM][_own(32, 6)]
+		_manner = _way_of_walking()
 
 	_pelvis = Skeleton3D.new()
 	# (Its bones are put here. Left to itself it goes through all of them again in every picture,
@@ -687,6 +703,39 @@ func _ready() -> void:
 
 	set_process(false)
 	set_pose(pose)
+
+
+## Goes so far (m, to the right) beside their way for so long (s), for somebody who comes towards them.
+func make_room(aside: float, seconds: float) -> void:
+	_room = aside
+	_room_for = seconds
+
+
+func makes_room() -> bool:
+	return _room_for > 0.0
+
+
+func _step_aside(delta: float) -> void:
+	_room_for -= delta
+	_beside = move_toward(_beside, _room if _room_for > 0.0 else 0.0, STEPS_ASIDE * delta)
+	position.x = _beside
+
+
+## How somebody like this walks: by their years, how heavy they are and what they have on, and then each
+## as it falls.
+func _way_of_walking() -> int:
+	if _by_nature["age"] > 0.72:
+		return Motion.OLD
+	if weight > 0.6:
+		return Motion.HEAVY
+	if uniform:
+		return Motion.ANYHOW
+	var top: String = _by_nature["top"]
+	if top in ["blazer", "smart"]:
+		return [Motion.TRIM, Motion.BRISK, Motion.TRIM, Motion.ANYHOW, Motion.STROLLING, Motion.BRISK][_own(32, 6)]
+	if wardrobe == "beach":
+		return [Motion.STROLLING, Motion.SLOUCHED, Motion.SWAYING if _by_nature["woman"] else Motion.STROLLING, Motion.ANYHOW, Motion.STROLLING, Motion.SLOUCHED][_own(32, 6)]
+	return [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe == "night" else Motion.BRISK, Motion.STROLLING, Motion.TRIM][_own(32, 6)]
 
 
 # --- The face ----------------------------------------------------------------------------------
@@ -1281,7 +1330,9 @@ func _process(delta: float) -> void:
 			_passing = ""
 			_show_face()
 	if _shown != _to_show:
-		_shown = _shown.move_toward(_to_show, FEELS_IN * delta * maxf(1.0, _shown.distance_to(_to_show)))
+		var way := _to_show - _shown
+		var step := FEELS_IN * delta * maxf(1.0, way.length())
+		_shown = _to_show if way.length() <= step else _shown + way * (step / way.length())
 		_paint.set_shader_parameter(&"mood", _shown)
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
@@ -1361,6 +1412,8 @@ func animate(speed: float, delta: float) -> void:
 			_come_round(delta)
 		else:
 			_look_that_way()
+	if _room_for > 0.0 or _beside != 0.0:
+		_step_aside(delta)
 	if talk:
 		talk.go_on(self, delta)
 	if speaking() or (pose == "talk" and talk == null and _watched == null):
@@ -1397,6 +1450,7 @@ func animate(speed: float, delta: float) -> void:
 		_moment = fmod(_moment + delta / Motion.upper(pose).seconds, 1.0)
 	var free := (_blend >= 1.0 and not _treads) and _punch <= 0.0 and not carrying and not phoning and not _acts and _aside == 0.0 and twist == 0.0
 	var crouched := low or pose == "crouch"
+	var manner := Motion.LADEN if laden else _manner
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
 	var one: Motion.Gait
@@ -1407,7 +1461,7 @@ func animate(speed: float, delta: float) -> void:
 	if keeps_on and _pace == speed and speed >= Motion.SPEEDS[0]:
 		var key := speed + (100.0 if crouched else 0.0)
 		if _gait_for != key:
-			_gait = Motion.steady(speed, crouched, _manner)
+			_gait = Motion.steady(speed, crouched, manner)
 			_gait_for = key
 		_phase = fposmod(_phase + way * speed * delta / (_gait.cycle * _size), 1.0)
 		step = int(_phase * Motion.KEPT)
@@ -1446,13 +1500,13 @@ func animate(speed: float, delta: float) -> void:
 			var i := 0
 			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
 				i += 1
-			two = Motion.gait(i, crouched, _manner)
+			two = Motion.gait(i, crouched, manner)
 			var cycle := two.cycle
 			if i == 0:
 				share = _pace / Motion.SPEEDS[0]
 				cycle *= share
 			else:
-				one = Motion.gait(i - 1, crouched, _manner)
+				one = Motion.gait(i - 1, crouched, manner)
 				share = minf(1.0, (_pace - Motion.SPEEDS[i - 1]) / (Motion.SPEEDS[i] - Motion.SPEEDS[i - 1]))
 				cycle = lerpf(one.cycle, cycle, share)
 			_phase = fposmod(_phase + way * _pace * delta * (QUICK_STEPS if steps else 1.0) / (cycle * _size), 1.0)

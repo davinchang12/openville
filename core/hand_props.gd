@@ -14,6 +14,8 @@ const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "
 		"umbrella", "umbrella_red", "umbrella_teal", "umbrella_yellow", "newspaper"]
 ## Held out in front with both hands.
 const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn"]
+## They weigh something: whoever walks with one leans away from it.
+const HEAVY := ["bag", "loot", "case", "tool"]
 ## Laid out on the ground they are about to lie down on, and taken up when they are on their
 ## feet again (s after they begin to get up).
 const LAID := ["towel"]
@@ -45,6 +47,7 @@ static func give(body: Node3D, what: String) -> void:
 		_take_up(body)
 	var hand := pelvis.get_node_or_null(HAND)
 	body.carrying = what in BOTH_HANDS
+	body.laden = what in HEAVY
 	body.grip(1, CLOSES.get(what, 0.0))
 	body.grip(0, CLOSES[what] if what in BOTH_HANDS else 0.0)
 	if what == "" or what in LAID:

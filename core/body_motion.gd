@@ -54,12 +54,13 @@ const CARRIES := {EASY_LEFT: -1.0, EASY_RIGHT: 1.0, CROSSED: 1.0, ON_HIP: 1.0, P
 const LIKE := {CROSSED_LEFT: CROSSED, LEFT_ON_HIP: ON_HIP}
 ## How somebody walks, by who they are: as anybody, heavily (wide, from side to side), as the
 ## old do (bent, short steps, the arms hardly moving), as if late, with the hips, with the
-## shoulders hanging, with all the time in the world, and trimly. "arms": how far each swings, "late": how far behind the legs they are
+## shoulders hanging, with all the time in the world, trimly, and with something heavy in the right hand:
+## that arm hangs straight down and hardly swings, and they lean away from it. "arms": how far each swings, "late": how far behind the legs they are
 ## (cycles), "bend" of the elbows, "lean", "head" and "chest" (degrees: on top of the rest),
 ## "roll" and "turn" of the hips, "bob", "wide": the feet apart (m), "toes" (degrees out),
 ## "steps": how long one takes, "sway" of the shoulders (degrees), "knees": how much more
-## bent they stay (degrees).
-enum { ANYHOW, HEAVY, OLD, BRISK, SWAYING, SLOUCHED, STROLLING, TRIM }
+## bent they stay, "over": how far they lean to the left (degrees).
+enum { ANYHOW, HEAVY, OLD, BRISK, SWAYING, SLOUCHED, STROLLING, TRIM, LADEN }
 const MANNERS := [
 	{"arms": [1.0, 0.84], "late": 0.030, "sway": 1.0},
 	{"arms": [0.75, 0.85], "late": 0.045, "bend": 9.0, "hang": 6.0, "lean": -2.5, "roll": 1.35, "turn": 0.9, "bob": 1.25, "wide": 0.024, "toes": 9.0, "steps": 1.05, "sway": 3.6},
@@ -68,7 +69,8 @@ const MANNERS := [
 	{"arms": [0.95, 0.70], "late": 0.050, "bend": 4.0, "hang": 4.0, "lean": -1.5, "head": -2.0, "roll": 1.75, "turn": 1.35, "wide": -0.014, "toes": -1.0, "sway": 1.6},
 	{"arms": [0.55, 0.80], "late": 0.060, "bend": 2.0, "hang": 5.0, "lean": 1.0, "head": 8.0, "chest": -5.0, "roll": 1.1, "bob": 1.3, "wide": 0.010, "toes": 7.0, "steps": 1.08, "sway": 3.0},
 	{"arms": [0.70, 1.05], "late": 0.045, "bend": 3.0, "hang": 2.0, "lean": -2.0, "head": -2.0, "roll": 1.15, "turn": 1.1, "bob": 1.2, "wide": 0.006, "toes": 4.0, "steps": 1.09, "sway": 2.2},
-	{"arms": [0.60, 0.50], "late": 0.020, "bend": 13.0, "hang": 1.0, "lean": 1.5, "head": -1.0, "roll": 0.8, "turn": 0.75, "bob": 0.85, "wide": -0.010, "toes": -1.0, "steps": 0.90, "sway": 0.6}]
+	{"arms": [0.60, 0.50], "late": 0.020, "bend": 13.0, "hang": 1.0, "lean": 1.5, "head": -1.0, "roll": 0.8, "turn": 0.75, "bob": 0.85, "wide": -0.010, "toes": -1.0, "steps": 0.90, "sway": 0.6},
+	{"arms": [1.15, 0.14], "late": 0.030, "bend": -4.0, "hang": 3.0, "lean": 1.0, "roll": 1.15, "bob": 0.9, "wide": 0.008, "steps": 0.96, "sway": 0.8, "over": 4.0}]
 ## From this pace on everybody runs alike (which of SPEEDS).
 const ALIKE := 3
 ## Crouched, the hips are no higher than this (m).
@@ -332,7 +334,7 @@ static func steady(speed: float, low := false, manner := ANYHOW) -> Gait:
 
 static func _gait(speed: float, low: bool, manner: Dictionary) -> Gait:
 	var g := {"arms": manner["arms"]}
-	for key: String in ["late", "bend", "hang", "head", "chest", "wide", "toes", "sway", "knees"]:
+	for key: String in ["late", "bend", "hang", "head", "chest", "wide", "toes", "sway", "knees", "over"]:
 		g[key] = manner.get(key, 0.0)
 	for key: String in ["roll", "turn", "bob"]:
 		g[key] = manner.get(key, 1.0)
@@ -472,6 +474,10 @@ static func _go_at(at: float, g: Dictionary) -> Array:
 	out[Body.HIPS] = hips
 	out[Body.SPINE] = Quaternion.from_euler(Vector3(-g["lean"] * 0.7 + deg_to_rad(g["chest"]) * (1.0 - run), chest_yaw - hips_yaw, -hips_roll * 1.2 + deg_to_rad(g["sway"]) * (1.0 - run) * share * carry))
 	out[Body.HEAD] = Quaternion.from_euler(Vector3(g["lean"] * 0.8 + deg_to_rad(-g["head"] - g["chest"]) * (1.0 - run), -chest_yaw * 0.85, hips_roll * 0.2 - deg_to_rad(g["sway"]) * 0.7 * (1.0 - run) * share * carry))
+	if g["over"] != 0.0:
+		var over := deg_to_rad(g["over"]) * (1.0 - run)
+		out[Body.SPINE] *= Quaternion(Vector3.BACK, over)
+		out[Body.HEAD] = Quaternion(Vector3.BACK, -over * 0.8) * out[Body.HEAD]
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var foot := _foot(fposmod(at + 0.5 * i, 1.0), g)
