@@ -260,6 +260,22 @@ func _by_the_finger() -> void:
 	_menu._play(func() -> void: _world.apply({}))
 	await _until("")
 	touch.visible = false
+	await _dark_for_two()
+
+
+## Put down somewhere else while the dark after the title lasts: it gets light when both are done.
+func _dark_for_two() -> void:
+	while _menu._busy:
+		await _t.frames(1)
+	_menu._dark = 1
+	await _menu._through_the_dark(func() -> void: pass)
+	await _t.frames(40)
+	var stayed: Array = [_menu._veil.color.a, _world.city.get("unseen")]
+	_menu._dark = 0
+	_menu._seen_again()
+	_menu._get_light()
+	await _t.frames(60)
+	_t.check(stayed == [1.0, true] and _menu._veil.color.a < 0.05 and _world.city.get("unseen") == false, "it stays dark for whoever is put down elsewhere meanwhile, and gets light after that (%s, %.2f)" % [stayed, _menu._veil.color.a])
 
 
 ## An action put on a key of the player's own, on the page for it.

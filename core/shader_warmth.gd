@@ -40,6 +40,7 @@ const WHAT_COUNTS_OF_WORDS := ["font", "shaded", "double_sided", "no_depth_test"
 static var _kept: Array[Material] = []
 
 var _todo: Array[Array] = []  # [material or what counts of words, whether many at once, way]
+var _for_later := 0  # so many of those are left when a street has been shown by day and by lamplight
 var _shown: Array[GeometryInstance3D] = []
 var _speck := QuadMesh.new()
 var _specks := MultiMesh.new()
@@ -58,9 +59,10 @@ func setup(world: Node) -> void:
 	var streets := _once(_of_a_city())
 	var looks := _looks(world, streets, later)
 	for some: Array in [streets.values(), looks.values()]:
-		for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
+		for way in [UNLIT, BY_LAMP, BY_BEAM, BY_BOTH]:  # (lamps are met sooner than searchlights)
 			for look: Array in some:
 				_todo.append(look + [way])
+	_for_later = _todo.size() - streets.size() * 2
 	_show_flat(world)
 	for way in [BY_BEAM, BY_BOTH]:
 		var beam := SpotLight3D.new()
@@ -74,8 +76,14 @@ func setup(world: Node) -> void:
 		add_child(lamp)
 
 
-## Shows the next ones, for one picture. False when there is none left.
-func next() -> bool:
+## Is a street drawn from now on without a new program, by day and by lamplight? (What a searchlight
+## wants, and what is in no street, would keep a phone in the dark for three seconds more.)
+func has_shown_a_street() -> bool:
+	return _todo.size() <= _for_later
+
+
+## Shows the next ones, for one picture, `times` as many as usual. False when there is none left.
+func next(times := 1) -> bool:
 	for one in _shown:
 		one.queue_free()
 	_shown.clear()
@@ -84,7 +92,7 @@ func next() -> bool:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		global_transform = camera.global_transform.translated_local(Vector3(0, 0, -AHEAD))
-		for k in mini(AT_A_TIME, _todo.size()):
+		for k in mini(AT_A_TIME * times, _todo.size()):
 			_show(_todo.pop_front())
 	return true
 

@@ -8,6 +8,7 @@ extends Node2D
 ## middle line; the shader gives it its width, so it can be kept wide enough to see on the
 ## whole island and its edges soft at any scale.
 
+const WorkedOut := preload("res://core/worked_out.gd")
 const ROAD := Color("b3bbb9")
 const EDGE := Color("2f3b40")
 const BLOCK := Color("98a3a3")
@@ -181,6 +182,23 @@ func light(amount: float) -> void:
 	_light = amount
 	for item: Node2D in [_land, _drawn]:
 		item.material.set_shader_parameter("light", amount)
+
+
+## The same as land_picture(), looked up where it was worked out before (core/worked_out.gd).
+static func land_kept(gen: RefCounted, resolution: int) -> Image:
+	var kept: Dictionary = WorkedOut.of(&"map", hash([gen.about, resolution]), func() -> Dictionary:
+		var made := land_picture(gen, resolution)
+		made.clear_mipmaps()
+		return {"land": made.save_png_to_buffer(), "depths": (made.get_meta("depths") as Image).save_png_to_buffer()})
+	var image := Image.new()
+	image.load_png_from_buffer(kept["land"])
+	image.convert(Image.FORMAT_RGB8)
+	image.generate_mipmaps()
+	var depths := Image.new()
+	depths.load_png_from_buffer(kept["depths"])
+	depths.convert(Image.FORMAT_L8)
+	image.set_meta("depths", depths)
+	return image
 
 
 ## The picture of the land: how high it is over the sea (red, 32 m from black to white,

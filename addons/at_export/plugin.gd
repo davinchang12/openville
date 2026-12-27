@@ -13,6 +13,9 @@ class Shapes extends EditorExportPlugin:
 	func _export_begin(_features: PackedStringArray, _is_debug: bool, _path: String, _flags: int) -> void:
 		var made := ProjectSettings.globalize_path("res://.godot/shapes.bin")
 		DirAccess.remove_absolute(made)  # (of an export that was broken off)
+		if FileAccess.file_exists(FILE):
+			push_error("%s is made by every export and is not to lie there: it would be an old one" % FILE)
+			return
 		var said := []
 		# (All of it is done in the first picture: with a script that does not even load, it still ends.)
 		var went := OS.execute(OS.get_executable_path(), ["--headless", "--quit-after", "10", "--path", ProjectSettings.globalize_path("res://"), "res://tools/make_shapes.tscn", "--", "--out=" + made], said, true)

@@ -7,6 +7,12 @@ const CarPaint := preload("res://core/car_paint.gd")
 const Plants := preload("res://core/plants.gd")
 const KeptShapes := preload("res://core/kept_shapes.gd")
 const Recipe := preload("res://core/recipe.gd")
+const WorkedOut := preload("res://core/worked_out.gd")
+const WorldGen := preload("res://core/world_gen.gd")
+const CityPlan := preload("res://core/city_plan.gd")
+const FarLand := preload("res://core/far_land.gd")
+const Tile := preload("res://core/terrain_tile.gd")
+const MapSheet := preload("res://core/map_sheet.gd")
 const Model := preload("res://core/model.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
@@ -15,6 +21,7 @@ const VehicleSecurity := preload("res://core/vehicle_security.gd")
 func run(t: Node) -> void:
 	_in_pieces(t)
 	_kept(t)
+	_the_world_kept(t)
 	_painted(t)
 	await _its_own_points(t)
 	await _in_the_world(t)
@@ -77,6 +84,81 @@ func _kept(t: Node) -> void:
 	t.check(KeptShapes.of(Content.vehicles["base.van"]["model"], 1.0).is_empty() and KeptShapes.of(models[0], -1.0).is_empty(), "and nobody is given the shape of another model, or of one with its driver on the other side")
 	KeptShapes.open(KeptShapes.FILE)
 	DirAccess.remove_absolute(FILE)
+
+
+## The land that was worked out before and is read from a file is the land it was: its roads, how high it
+## is anywhere, and what is seen of it from afar.
+func _the_world_kept(t: Node) -> void:
+	const FILE := "user://world_test.bin"
+	t.small_bayport(false)
+	var region: Dictionary = Content.regions["bayport"]
+	var plan: RefCounted = CityPlan.of(region["city"])
+	var world := func() -> Array:
+		var clock := Time.get_ticks_usec()
+		var gen := WorldGen.new(region["world"], plan.bounds(), plan.gates, plan)
+		var first := Vector2i(((gen.origin - Vector2.ONE * gen.size * 0.5) / 256.0).floor())
+		var land := FarLand.new(gen, first, 24, 256.0, 16, [1, 2, 4], 12.0)
+		return [gen, first, land, MapSheet.land_kept(gen, 48), (Time.get_ticks_usec() - clock) / 1000.0]
+	KeptShapes.open("user://no_such_file.bin")
+	WorkedOut.made.clear()
+	WorkedOut.is_exported = true
+	var before: Array = world.call()
+	WorkedOut.is_exported = false
+	KeptShapes.write(FILE, WorkedOut.made)
+	KeptShapes.open(FILE)
+	WorkedOut.missed.clear()
+	var after: Array = world.call()
+	t.check(WorkedOut.missed.is_empty() and WorkedOut.made.size() == WorkedOut.ALL.size(), "all that is worked out of the land is found in the file again (%d bytes; %.0f ms instead of %.0f; missing %s)" % [FileAccess.get_file_as_bytes(FILE).size(), after[4], before[4], WorkedOut.missed])
+	var roads: Dictionary = WorkedOut.variables_of(before[0].roads)
+	var rails: Dictionary = WorkedOut.variables_of(before[0].rails)
+	t.check(roads == WorkedOut.variables_of(after[0].roads) and rails == WorkedOut.variables_of(after[0].rails) and roads["edges"].size() > 2 and rails["points"].size() > 50, "its roads and its railway are the same")
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var off := 0
+	for i in 400:
+		var at: Vector2 = before[0].center + Vector2(dice.randf_range(-2500.0, 2500.0), dice.randf_range(-2500.0, 2500.0))
+		off += int(before[0].height(at.x, at.y) != after[0].height(at.x, at.y))
+	t.check(off == 0, "and it is as high everywhere (%d places are not)" % off)
+	t.check(before[3].get_data() == after[3].get_data() and before[3].get_meta("depths").get_data() == after[3].get_meta("depths").get_data(), "and so is its picture on the map")
+	# (Heights are kept in two bytes each, which over 512 m go by steps of half a metre.)
+	var worst := [0.0, 0.0, 0.0]
+	var others := 0
+	var seen := 0
+	for k in 24 * 24:
+		var key: Vector2i = before[1] + Vector2i(k / 24, k % 24)
+		var here: RefCounted = after[2].tile(key)
+		if k % 7 != 0 and here == null:
+			continue
+		var whole := Tile.new(before[0], key, 256.0, 16, [1, 2, 4], 12.0, false)
+		whole.advance()
+		if whole.indices[0].is_empty() or here == null:
+			others += int(not whole.indices[0].is_empty() or here != null)
+			continue
+		seen += 1
+		others += int(whole.indices != here.indices)
+		for i in whole.verts.size():
+			worst[0] = maxf(worst[0], whole.verts[i].distance_to(here.verts[i]))
+			worst[1] = maxf(worst[1], whole.normals[i].distance_to(here.normals[i]))
+			var one: Color = whole.colors[i]
+			var other: Color = here.colors[i]
+			worst[2] = maxf(worst[2], maxf(maxf(absf(one.r - other.r), absf(one.g - other.g)), maxf(absf(one.b - other.b), absf(one.a - other.a))))
+	t.check(others == 0 and seen > 100 and worst[0] < 0.3 and worst[1] < 0.03 and worst[2] < 0.01, "from afar it is what it was (%d tiles, %d of them others; at worst %.2f m, normals %.3f, colors %.3f off)" % [seen, others, worst[0], worst[1], worst[2]])
+	# (Whoever changes any of it, and has the old file yet, is not given the old land.)
+	for what: String in ["hills", "towns", "railway", "gates", "streets"]:
+		var settings: Dictionary = region["world"].duplicate(true)
+		var city: Dictionary = region["city"].duplicate(true)
+		match what:
+			"hills": settings["mountain_height"] = float(settings.get("mountain_height", 260.0)) + 5.0
+			"towns": settings["settlements"]["changed"] = 1
+			"railway": settings["railway"]["changed"] = 1
+			"streets": city["sidewalk_width"] = float(city.get("sidewalk_width", 3.0)) + 0.5
+		var other: RefCounted = CityPlan.of(city)
+		WorkedOut.missed.clear()
+		var gen := WorldGen.new(settings, other.bounds(), other.gates.slice(1) if what == "gates" else other.gates, other)
+		t.check(gen.about != before[0].about and WorkedOut.missed.has(&"roads") and WorkedOut.missed.has(&"rails"), "with other %s nothing of the old land is taken (%s worked out anew)" % [what, WorkedOut.missed])
+	KeptShapes.open(KeptShapes.FILE)
+	DirAccess.remove_absolute(FILE)
+	t.small_bayport()
 
 
 ## What throws the shadow of a model on the high tier: [how many points it has, up to how far off it is

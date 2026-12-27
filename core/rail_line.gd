@@ -65,8 +65,11 @@ var _across := Vector2i.ZERO
 
 
 ## gen: the ground with its roads, and without this line yet.
-func build(gen: RefCounted, settings: Dictionary) -> void:
+func of(gen: RefCounted) -> void:
 	_gen = gen
+
+
+func build(settings: Dictionary) -> void:
 	var way: Array[Vector2] = []
 	for p: Array in settings["way"]:
 		way.append(Vector2(p[0], p[1]))

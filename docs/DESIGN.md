@@ -148,6 +148,8 @@ core/
   highway_traffic.gd     cars on the roads between towns, near the player; takes over a car that drives out of the city
   terrain.gd       terrain streaming: coarse tiles everywhere, detailed tiles near the player, and a patch of ground at once where one of those is late
   terrain_tile.gd  one tile of the ground being worked out: whole on a worker thread, or a few rows a frame in the browser
+  far_land.gd      the land as it is seen from afar, all of it, out of which the far tiles come
+  worked_out.gd    what of the world is the same at every start (roads, rails, the land from afar, the map's picture): worked out at export and read from there, found by a number for all it depends on
   plants.gd        what grows on the island, from content/base/plants: a kind of tree is one mesh close by, its crown a small dark core with sprays of leaves round it, and from afar all kinds together are one draw of the same lobes with one spray each
   leaves.gd        the pictures of leaves, needles and bark, and of what lies on the ground (blades, fallen leaves, grit), drawn once at the start; where a crown's sprays sit. leaves.gdshaderinc turns them to the eye
   trunks.gd        which trunks, fallen ones and boulders are in the way of whom: shapes near what moves, a way round them for whoever walks or drives off the road, and what a shot or a look meets

@@ -38,6 +38,14 @@ const TITLE_HOUR := 18.15
 const WAITS := 6.0
 ## How long it may stay dark for the street you come out in (ms).
 const LONGEST_DARK := 4000
+## And after the title, for all that would be felt in the first minute: whoever stayed there for some
+## seconds has it by then, and waits for none of it.
+const LONGEST_AFTER_TITLE := 6000
+## How long it takes to get dark (s).
+const GETS_DARK := 0.25
+## A device that makes fewer pictures a second than that builds in long ones while it is dark because you
+## were put down elsewhere. (Any other has the street in half a second as it is, with none of them late.)
+const IN_LONG_ONES_BELOW := 40.0
 
 var _world: Node
 var _shade: Control
@@ -52,6 +60,7 @@ var _open: Array[Dictionary] = []
 var _tab: String = Settings.PAGES[0]
 var _by := "keys"  # "finger", "mouse", "keys" or "pad": what was used last
 var _busy := false  # the screen is dark between two places
+var _light: Tween  # it gets light again
 var _dark := 0  # or because you have been put down somewhere: how many times over
 var _picture: Image  # the game as it was when you paused
 var _mouse_was_ours := false
@@ -82,7 +91,9 @@ func setup(world: Node) -> void:
 		_by = "finger"
 		Row.by_finger = true
 	if get_tree().current_scene == world:
-		world.ready.connect(open_title, CONNECT_ONE_SHOT)
+		world.ready.connect(func() -> void:
+			world.untouched = world.laid_out()
+			open_title(), CONNECT_ONE_SHOT)
 
 
 func _full(made: Control, into: Node) -> Control:
@@ -217,24 +228,52 @@ func _through_the_dark(change: Callable) -> void:
 	if _busy:
 		return
 	_busy = true
-	var down := create_tween()
-	down.tween_property(_veil, "color:a", 1.0, 0.25)
-	await down.finished
+	await _get_dark()
+	if _world.city:
+		_world.city.set("unseen", true)
 	change.call()
-	await _until_it_is_there()
+	await _until_it_is_there(true)
 	_busy = false
-	create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
+	_seen_again()
+	if _dark == 0:  # (or it stays dark for you to wake up elsewhere, which sees to the light itself)
+		_get_light()
+
+
+## In GETS_DARK by the clock, however few pictures that is. (A tween's time is the game's, which counts
+## no more than a few steps for a long picture: a phone took five of them to get dark, two seconds.)
+func _get_dark() -> void:
+	if _light:
+		_light.kill()
+	var before := Time.get_ticks_usec()
+	while _veil.color.a < 1.0:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		var gone := maxf((now - before) / 1e6, get_process_delta_time())
+		_veil.color.a = minf(1.0, _veil.color.a + gone / GETS_DARK)
+		before = now
+
+
+func _get_light() -> void:
+	if _light:
+		_light.kill()
+	_light = create_tween()
+	_light.tween_property(_veil, "color:a", 0.0, 0.5)
+
+
+func _seen_again() -> void:
+	if _world.city and _dark == 0 and not _busy:
+		_world.city.set("unseen", false)
 
 
 ## Three pictures, and then until what is right in front of you stands there and the street is
-## full. (After the title it mostly is.)
-func _until_it_is_there() -> void:
+## full, and after the title until nothing is left to be made that would be felt (core/made_ready.gd).
+func _until_it_is_there(from_title := false) -> void:
 	_world.systems["population"]._look_in = 0.0
 	for i in 3:
 		await get_tree().process_frame
-	var until := Time.get_ticks_msec() + LONGEST_DARK
+	var until := Time.get_ticks_msec() + (LONGEST_AFTER_TITLE if from_title else LONGEST_DARK)
 	while _world.city and _world.city.has_method("wanting") and Time.get_ticks_msec() < until \
-			and (_world.city.wanting() or _world.systems["population"].filling):
+			and (_world.city.wanting() or _world.systems["population"].filling or (from_title and _world.systems["made_ready"].is_at_work())):
 		await get_tree().process_frame
 
 
@@ -242,16 +281,21 @@ func _until_it_is_there() -> void:
 ## when that place is there, or after LONGEST_DARK. The game goes on, without you till then.
 func wake_up_elsewhere() -> void:
 	_dark += 1
+	if _light:
+		_light.kill()
 	_veil.color.a = 1.0
 	if _world.city:
 		_world.city.set("unhurried", true)
+		if Screen.between > 1.0 / IN_LONG_ONES_BELOW:
+			_world.city.set("unseen", true)
 	_world.player.away = true
 	await _until_it_is_there()
 	_dark -= 1
+	_seen_again()
 	if _dark == 0:
 		_world.player.away = false
 	if _dark == 0 and not _busy:
-		create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
+		_get_light()
 
 
 ## What was on the screen a moment ago, small, for the card of a save.

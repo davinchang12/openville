@@ -51,7 +51,8 @@ const TRIES := 6
 const TRIES_AT_FIRST := 40
 const NO_ROOM := 5
 ## While a menu has the screen or it is dark nobody sees them come: one a picture, and more
-## for as long as this share of its time is not over.
+## for as long as this share of its time is not over. (And where the game waits for them, for as long
+## as the city builds.)
 const WHILE_UNSEEN := 0.2
 
 var world: Node
@@ -179,7 +180,7 @@ func _fill(at: Vector3) -> void:
 
 ## The next of them, a person and a car by turns.
 func _fill_on() -> void:
-	var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * WHILE_UNSEEN)
+	var until := Time.get_ticks_usec() + int(world.city.UNSEEN if world.city.unseen else Screen.between * 1e6 * WHILE_UNSEEN)
 	while filling:
 		_a_car_next = not _a_car_next
 		var came := _one(int(_a_car_next)) or _one(int(not _a_car_next))

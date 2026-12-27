@@ -125,6 +125,9 @@ var _sun: DirectionalLight3D
 var _environment: Environment
 var _dynamic_counter := 0
 var _respawn_queue: Array[Dictionary] = []  # {key, spawn, time}
+## What has been laid out (`laid_out`) for as long as nobody has played in it (core/menu.gd: the title a
+## start opens with), and then nothing.
+var untouched := PackedInt64Array()
 
 
 func _ready() -> void:
@@ -687,6 +690,36 @@ func spawn_region_state() -> void:
 	Systems.populate(systems)
 
 
+## Every thing and vehicle there is, by the number the engine knows it by.
+func laid_out() -> PackedInt64Array:
+	var out := PackedInt64Array()
+	for child in dynamic_root.get_children():
+		out.append(child.get_instance_id())
+	return out
+
+
+## Has nobody played in what was laid out, and has the town's traffic, which goes on under the title,
+## left it as it was? Then it need not be laid out again.
+func _is_as_laid_out() -> bool:
+	if untouched.is_empty() or untouched != laid_out() or not _respawn_queue.is_empty():
+		return false
+	for child in dynamic_root.get_children():
+		if child.is_in_group("vehicle") and not String(child.key).begins_with("own:"):
+			var off: Vector3 = child.global_position - child.home.origin
+			if Vector2(off.x, off.z).length() > 0.05 or child.health < 100.0:
+				return false
+	return true
+
+
+## (Those who can be played go about in their cars, whoever plays: core/leads.gd.)
+func _put_back_own_cars() -> void:
+	for child in dynamic_root.get_children():
+		if String(child.key).begins_with("own:"):
+			dynamic_root.remove_child(child)
+			child.queue_free()
+	systems["leads"].populate()
+
+
 ## What something in a region's "spawns" is known by in a save: the "key" it is given
 ## there, or what it is and where it stands. (Not its place in the list: that is another
 ## one as soon as a line is put in above it.)
@@ -1028,12 +1061,17 @@ func load_game() -> bool:
 ## The world and the player as a save has them; as the region starts out where it says
 ## nothing, so {} is a new game.
 func apply(data: Dictionary) -> void:
+	var as_laid_out := _is_as_laid_out()
 	if player.vehicle:
 		player.exit_vehicle()
 	player.get_up()
 	systems["leads"].begin(data.get("systems", {}).get("leads", {}))  # (who you are, before what you have)
 
-	spawn_region_state()
+	if as_laid_out:
+		_put_back_own_cars()
+	else:
+		spawn_region_state()
+	untouched.clear()
 	var world: Dictionary = data.get("world", {})
 	for gone in world.get("removed", []):
 		var node := _find_by_key(String(gone))

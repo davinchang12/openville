@@ -137,7 +137,10 @@ func _process(delta: float) -> void:
 		_get_in(car)
 	if _car and (not is_instance_valid(_car) or not _car.is_inside_tree() or _car.wrecked or _car.sunk or _car.global_position.distance_to(_player.global_position) > LEFT):
 		_car = null
-	if _car == null or station == OFF or not _has_one(_car):
+	# (The engine mixes the songs itself, 93 ms ahead in a browser: in the long pictures the city makes
+	# while the screen is dark they would break up. They go on from where they are by then.)
+	var broken_up: bool = _world.city != null and _world.city.get("unseen") == true
+	if _car == null or station == OFF or not _has_one(_car) or broken_up:
 		if _inside.playing or _outside.playing:
 			_inside.stop()
 			_outside.stop()

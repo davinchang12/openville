@@ -469,9 +469,16 @@ func _check_layers(t: Node) -> void:
 	_city.unhurried = true
 	_city._held = true
 	var dark: float = _city._allowance()
+	var missing: float = _city._nearest_missing
+	_city.unseen = true
+	_city._nearest_missing = 0.0
+	var waited_for: float = _city._allowance()
+	_city._nearest_missing = missing
+	_city.unseen = false
 	_city.unhurried = false
 	_city._held = false
 	t.check(dark > on_time and _city._allowance() == 0.0, "in the dark after you are put down it takes all the time there is, and in the light no more than before (%.1f ms)" % (dark / 1000.0))
+	t.check(waited_for > dark * 2.0, "and far more while the game waits for it (%.1f ms)" % (waited_for / 1000.0))
 	Screen.by_the_clock = clock
 	_main.quality.apply()
 	_city.settle(_main.player.global_position)
