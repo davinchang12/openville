@@ -18,6 +18,15 @@ static func add(what: String, from: int) -> void:
 
 static func said(stretch: String, pictures: int) -> void:
 	var names := all.keys()
+	var sum := 0
+	for what: String in names:
+		sum += int(all[what][0])
+	var from := Time.get_ticks_usec()
+	for i in 2000:
+		add("(a span)", Time.get_ticks_usec())
+	print("BASE %s (a span) %.4f ms a picture, 1.0 calls" % [stretch, (Time.get_ticks_usec() - from) / 2000000.0])
+	print("BASE %s (sum) %.2f ms a picture, 1.0 calls" % [stretch, sum / 1000.0 / pictures])
+	all.erase("(a span)")
 	names.sort_custom(func(a: String, b: String) -> bool: return all[a][0] > all[b][0])
 	for what: String in names:
 		if all[what][0] > 20 * pictures:

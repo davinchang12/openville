@@ -5,36 +5,37 @@ on:
 permissions:
   contents: read
 jobs:
-  engine:
+  cost:
+    name: cost ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: ./.github/actions/web-engine
-        with: {godot: 4.7.2-stable}
-  seen:
-    needs: engine
-    name: seen ${{ matrix.n }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
-    env: {ARMS: "haste=cf097f27:- again=cf097f27:- both=cf097f27+13eda2607c:-"}
+        n: [1, 2, 3, 4, 5, 6]
+    env: {ARMS: "plain=cf097f27:- top=cf097f27:top deep=cf097f27:base"}
     steps:
-      - uses: actions/checkout@v4
+      - id: cpu
+        run: |
+          grep -m1 "model name" /proc/cpuinfo
+          if grep -qE "7763|8370C" /proc/cpuinfo; then echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.cpu.outputs.go
+        uses: actions/checkout@v4
         with: {persist-credentials: false, fetch-depth: 0}
-      - uses: ./.github/actions/web-engine
+      - if: steps.cpu.outputs.go
+        uses: ./.github/actions/web-engine
         with: {godot: 4.7.2-stable}
       - name: The builds
+        if: steps.cpu.outputs.go
         run: sh tests/scout_build.sh
-      - uses: actions/setup-python@v5
+      - if: steps.cpu.outputs.go
+        uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - name: A browser
+        if: steps.cpu.outputs.go
         run: |
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
       - name: Play
-        run: python tests/scout_seen.py pace 72 haste=build/haste again=build/again both=build/both
+        if: steps.cpu.outputs.go
+        run: python tests/scout_cost.py pace 45 plain=build/plain top=build/top deep=build/deep

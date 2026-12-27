@@ -93,6 +93,10 @@ lanes: seek metres_to
 bodies_ready: _process
 around: ground
 """
+if len(sys.argv) > 2 and sys.argv[2] == "top":
+    # (Only what the engine itself calls: nothing in it is counted twice, and few are timed.)
+    WHAT = "\n".join(f"{path.stem}: {' '.join(its)}" for path in sorted(pathlib.Path("core").glob("*.gd"))
+        if (its := re.findall(r"^func (_process|_physics_process|_integrate_forces)\(", path.read_text(), re.M)))
 SP = 'const Spans := preload("res://core/spans.gd")\n'
 for line in WHAT.strip().splitlines():
     name, functions = line.split(": ")
@@ -116,15 +120,15 @@ for line in WHAT.strip().splitlines():
                 if part.strip(): args.append(re.match(r"\s*(\w+)", part)[1])
                 part = ""
             else: part += c
-        call = f"{one}__timed({', '.join(args)})"
+        call = f"{one}__timed_{name}({', '.join(args)})"
         gives = m[4] and m[4].strip() != "void"
         typed = f"var out__: {m[4]} = {call}" if gives else call
-        new = m[0] + "\tvar from__ := Time.get_ticks_usec()\n\t" + typed + f'\n\tSpans.add("{name}.{one}", from__)\n' + ("\treturn out__\n" if gives else "") + "\n\n"
-        new += f"{m[1] or ''}func {one}__timed({m[2]}){m[3] or ''}:\n"
+        new = m[0] + "\tvar from__ := Time.get_ticks_usec()\n\t" + typed + f'\n\tSpans_{name}.add("{name}.{one}", from__)\n' + ("\treturn out__\n" if gives else "") + "\n\n"
+        new += f"{m[1] or ''}func {one}__timed_{name}({m[2]}){m[3] or ''}:\n"
         text = text[:m.start()] + new + text[m.end():]
     at = re.compile(r"^(const|var|signal|static var|static func|class|enum|func|@onready) ", re.M).search(text).start()
     # (not between a comment and what it is about: that does no harm to a scout)
-    path.write_text(text[:at] + SP + text[at:])
+    path.write_text(text[:at] + SP.replace("Spans", f"Spans_{name}", 1) + text[at:])
 p = pathlib.Path("tests/pace.gd"); s = p.read_text()
 def sub(a, b):
     global s
