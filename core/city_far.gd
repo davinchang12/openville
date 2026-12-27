@@ -1,8 +1,9 @@
 extends RefCounted
 ## The city from afar: for each square of blocks one mesh of its houses, a box or two each with
-## the windows drawn on by core/facade.gdshader, and one of what is small: its trees, its gardens and
-## what stands on the roofs (core/rooftops.gd). With the houses is a clump for each crown and a strip
-## for each hedge, or a city far away would have no green in it. A block that stands there in full
+## the windows drawn on by core/facade.gdshader and the ground round them, one of what is small: its
+## trees, its gardens and what stands on the roofs (core/rooftops.gd), and one that takes the place of
+## that from very far away: a clump for each crown, what joins those along a street, and the largest
+## of what lies on the ground, or a city far away would have no green in it. A block that stands there in full
 ## just now is folded away in it by the shader (its number is in the vertices): so nothing here is
 ## ever made anew, whatever comes and goes around you.
 
@@ -13,6 +14,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Buildings := preload("res://core/city_buildings.gd")
 const StreetTrees := preload("res://core/street_trees.gd")
 const Rooftops := preload("res://core/rooftops.gd")
+const Pieces := preload("res://core/city_pieces.gd")
 
 ## Blocks each way in a square.
 const SQUARE := 4
@@ -23,6 +25,14 @@ const ROOF := 7
 ## Where a browser draws it, the small things of a square are there up to so many metres, from its
 ## middle: beyond it they are a few pixels, and they are most of what there is to draw.
 const TREES_UP_TO := 450.0
+## From there on what lies on the ground is so much higher (m), or it flickers with the ground, and is
+## not worth drawing if it is smaller than that (square metres).
+const RAISED := 0.5
+const WORTH_IT := 8.0
+## Trees of a street that stand no further apart than this (m) are one row from there.
+const A_ROW := 13.0
+## Grass near by has blades and their shade, which make it darker than its color.
+const IN_BLADES := 0.2
 ## The windows of a row of shops are counted from here, for core/facade.gdshader to know it by.
 const SHOPS := 1000.0
 
@@ -34,11 +44,14 @@ var _next := 0
 var _next_lot := 0
 var _houses := Part.new()
 var _trees := Part.new()
+var _green := Part.new()
+var _verges: Array
 
 
 func _init(lots: CityLots, blocks: Array[Dictionary]) -> void:
 	_lots = lots
 	_blocks = blocks
+	_verges = lots.cfg.get("streets", {}).get("verges", [])
 
 
 ## The city's blocks in squares, each to be made at one go.
@@ -56,8 +69,8 @@ static func squares(lots: CityLots) -> Array[Array]:
 	return out
 
 
-## A few buildings more, and in the end the mesh of all their houses and then of the trees. True once
-## that is there too.
+## A few buildings more, and in the end the mesh of all their houses and then of the trees and of the
+## green from very far away. True once that is there too.
 func step() -> bool:
 	if _next < _blocks.size():
 		var b := _blocks[_next]
@@ -74,7 +87,10 @@ func step() -> bool:
 	if _houses.mesh == null:
 		_houses.make()
 		return _trees.v.is_empty()
-	_trees.make()
+	if _trees.mesh == null:
+		_trees.make()
+		return _green.v.is_empty() or Materials.high_quality
+	_green.make()
 	return true
 
 
@@ -84,6 +100,15 @@ func mesh() -> MeshInstance3D:
 		var trees := _trees.drawn("Trees")
 		if not Materials.high_quality:
 			trees.visibility_range_end = TREES_UP_TO
+		if _green.mesh:
+			var green := _green.drawn("Green")
+			green.visibility_range_begin = TREES_UP_TO
+			# (How far off a mesh is goes by the middle of its box: one box for both, or there is a
+			# place from which neither is seen.)
+			var room := _trees.mesh.get_aabb().merge(_green.mesh.get_aabb())
+			trees.custom_aabb = room
+			green.custom_aabb = room
+			out.add_child(green)
 		out.add_child(trees)
 	return out
 
@@ -124,10 +149,22 @@ func _add_ground(b: Dictionary) -> void:
 	var number: int = b["number"]
 	var plain := MeshBatcher.face_code(PLAIN, 0, number)
 	_shape(CityBlock.patch(b["quad"], CityPlan.CURB_HEIGHT), Transform3D.IDENTITY, CityBlock.paving(), plain)
-	var lift := 0.05
-	for ground: Array in b["grounds"]:
-		_shape(CityBlock.patch(ground[0], CityPlan.CURB_HEIGHT + lift), Transform3D.IDENTITY, ground[1], plain)
-		lift += 0.05
+	for n in b["grounds"].size():
+		var ground: Array = b["grounds"][n]
+		var color: Color = ground[1]
+		_shape(CityBlock.patch(ground[0], CityPlan.CURB_HEIGHT + 0.05 + 0.05 * CityBlock.level(ground, n)), Transform3D.IDENTITY, color.darkened(IN_BLADES) if ground[2] == "foliage" else color, plain)
+	for piece: Dictionary in b["pieces"]:
+		for part: Array in Pieces.from_afar(piece):
+			_on_the_ground(part[0], part[1], part[2], plain)
+	if b["shore"] == "" and _verges.has(b["district"]):
+		var q: PackedVector2Array = b["quad"]
+		for k in 4:
+			# (Grass along the kerb, from near one corner to near the next.)
+			var way := (q[(k + 1) % 4] - q[k]).normalized()
+			var into := Vector2(-way.y, way.x)
+			var a := q[k] + way * 4.0 + into * 0.24
+			var c := q[(k + 1) % 4] - way * 4.0 + into * 0.24
+			_on_the_ground(CityBlock.patch(PackedVector2Array([a, c, c + into, a + into]), CityPlan.CURB_HEIGHT + 0.1), Transform3D.IDENTITY, CityLots.GRASS.darkened(IN_BLADES), plain)
 	if b.has("sea"):
 		# (What holds the promenade up, seen from the water.)
 		var piece: Dictionary = b["pieces"][0]
@@ -135,21 +172,63 @@ func _add_ground(b: Dictionary) -> void:
 		if b["shore"] != "verge":
 			_shape(_unit("front"), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(piece["length"], down, 1.0)), Vector3(float(piece["length"]) * 0.5, -down * 0.5, 0.5)), Color("a59c8c"), plain)
 	var style := _lots.style_of(b["district"])
+	var rows := {}  # which way a side of the block looks -> the crowns along it
 	for tree: Array in b["trees"]:
-		_tree(style, tree[0], tree[1], plain)
+		var crown := _tree(style, tree[0], tree[1], plain)
+		if tree[1] != Vector3.ZERO and crown.basis != Basis():
+			rows.get_or_add(tree[1], []).append(crown)
+	for out: Vector3 in rows:
+		_row(rows[out], out, plain)
 	for strip: Array in CityBlock.medians(_lots.plan, b["at"]):
 		for tree: Array in CityBlock.palms_on(strip):
 			_tree(style, tree[0], tree[1], plain)
 
 
-func _tree(style: Dictionary, foot: Vector3, lean: Vector3, plain: float) -> void:
+## A tree, and where its crown is; that of a palm is nothing one sees as part of a row.
+func _tree(style: Dictionary, foot: Vector3, lean: Vector3, plain: float) -> Transform3D:
+	var crown := Transform3D()
 	var parts := StreetTrees.from_afar(StreetTrees.at_place(style, foot, lean))
 	for k in parts.size():
 		var part: Array = parts[k]
 		var on := Transform3D(Basis(), foot) * (part[1] as Transform3D)
 		if k == 0:
-			_shape(_unit("tuft" if part[0] == "fronds" else "clump"), on, part[2], plain)
+			_shape(_unit("tuft" if part[0] == "fronds" else "clump"), on, part[2], plain, Transform2D(), _green)
+			if part[0] != "fronds":
+				crown = on
 		_shape(_unit(part[0]), on, part[2], plain, Transform2D(), _trees)
+	return crown
+
+
+## From very far away the trees along a street grow together: leaves from each crown to the next, under
+## a ridge, on the side of a block that looks `out`.
+func _row(crowns: Array, out: Vector3, plain: float) -> void:
+	var along := out.cross(Vector3.UP)
+	crowns.sort_custom(func(one: Transform3D, other: Transform3D) -> bool: return one.origin.dot(along) < other.origin.dot(along))
+	for n in crowns.size() - 1:
+		var a: Transform3D = crowns[n]
+		var c: Transform3D = crowns[n + 1]
+		if a.origin.distance_to(c.origin) > A_ROW:
+			continue
+		var v := PackedVector3Array()
+		var up := PackedVector3Array()
+		for side: Vector3 in [out, -out]:
+			# (Seen from its own side: left, then right.)
+			var left := a if side.cross(Vector3.UP).dot(along) < 0.0 else c
+			var right := c if side.cross(Vector3.UP).dot(along) < 0.0 else a
+			var ends: Array[Vector3] = []
+			for one: Transform3D in [left, right]:
+				ends.append(one.origin + side * 1.5 - Vector3(0, one.basis.y.length() * 0.36, 0))
+				ends.append(one.origin + Vector3(0, one.basis.y.length() * 0.24, 0))
+			v.append_array([ends[0], ends[1], ends[3], ends[0], ends[3], ends[2]])
+			for k in 6:
+				up.append((side + Vector3.UP).normalized())
+		_shape([v, up], Transform3D.IDENTITY, StreetTrees.LEAF_DARK.lerp(StreetTrees.LEAF_LIGHT, 0.35), plain, Transform2D(), _green)
+
+
+## What lies on the ground: a little over it for as far as one sees the small things, and more beyond.
+func _on_the_ground(shape: Array, at: Transform3D, color: Color, plain: float) -> void:
+	_shape(shape, at, color, plain, Transform2D(), _trees)
+	_shape(shape, Transform3D(Basis(), Vector3(0, RAISED, 0)) * at, color, plain, Transform2D(), _green)
 
 
 func _add_lot(lot: Dictionary, number: int) -> void:
@@ -163,8 +242,12 @@ func _add_lot(lot: Dictionary, number: int) -> void:
 	if lot["kind"] == "villa":
 		for one: Array in Buildings.Villas.garden_from_afar(lot):
 			var is_bar: bool = one[0] == "bar"
+			var size := (one[1] as Transform3D).basis.get_scale()
+			if one[0] == "mat" and not one[3] and size.x * size.z > WORTH_IT:
+				_on_the_ground(_unit("mat"), at * (one[1] as Transform3D), one[2], plain)
+				continue
 			if one[3] or is_bar:
-				_shape(_unit("mat"), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _houses if one[3] else _trees)
+				_shape(_unit("mat"), at * (one[1] as Transform3D), (one[2] as Color).darkened(IN_BLADES) if one[3] and not is_bar else one[2], plain, Transform2D(), _houses if one[3] else _trees)
 			if is_bar or not one[3]:
 				_shape(_unit(one[0]), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _trees)
 	for thing: Array in Buildings.atop(lot):

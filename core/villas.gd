@@ -25,6 +25,12 @@ const HEDGES := [Color("4c8a3d"), Color("3b7233"), Color("5f9440")]
 ## What a family has collected, one thing in each garden.
 const THINGS := ["hoop", "boat", "washing", "shed", "trampoline", "swing", "dish"]
 const FLOOR := 3.1
+## What a lawn is like: cut short, long, in the shade, dry.
+const LAWNS := [Color("5f8f3f"), Color("527d38"), Color("456c33"), Color("87944a"), Color("6c9443")]
+## What grows along the hedge at the back, under the trees there: so much of the garden (m), and its green.
+const BED := 2.4
+const PLANTED := Color("3a5c2d")
+const SOIL := Color("6d5a45")
 
 
 # --- What stands there ------------------------------------------------------------------------
@@ -105,6 +111,15 @@ static func house(lot: Dictionary) -> Dictionary:
 			one["roof"] = Color("d9d5cb")
 	_garden_firm(out, w, d)
 	return out
+
+
+## Where along x its drive comes out, and how wide that is, for who wants no more of it than that.
+static func gate(lot: Dictionary) -> Vector2:
+	var w: float = lot["w"]
+	var side := 1.0 if dice_of(lot).randf() < 0.5 else -1.0
+	var wide := minf(w * 0.52, 9.6)
+	var wing_wide := minf(w - wide - 4.4, 6.4)
+	return Vector2(-side * (w * 0.5 - wide * 0.5 - 1.6) + side * (wide + wing_wide) * 0.5, minf(wing_wide - 0.9, 4.6))
 
 
 static func masses(lot: Dictionary) -> Array:
@@ -478,29 +493,64 @@ static func _garden_dice(lot: Dictionary) -> int:
 
 
 ## What one sees of a garden from any distance: the color of its hedge and its lawn, its drive (in two
-## strips for the wheels, or all of it), and the small tree beside the house: {at, tall, which}, or none.
-static func _grounds(made: Dictionary, w: float, own: RandomNumberGenerator) -> Dictionary:
+## strips for the wheels, or all of it), the small tree beside the house: {at, tall, which}, or none, and
+## what is "behind" the house: {what: "pool" (size, bean), "table" or "rows" of vegetables, at}.
+static func _grounds(made: Dictionary, w: float, d: float, own: RandomNumberGenerator) -> Dictionary:
 	var out := {"hedge": HEDGES[own.randi() % HEDGES.size()],
-		"lawn": Color("6f9f4d").lerp([Color("7fa84c"), Color("5f9148"), Color("8a9f4e")][own.randi() % 3], own.randf()),
+		"lawn": (LAWNS[own.randi() % LAWNS.size()] as Color).lerp(LAWNS[own.randi() % LAWNS.size()], own.randf() * 0.5),
 		"drive": DRIVES[own.randi() % DRIVES.size()], "deep": 10.0 if made["kind"] == "modern" else 5.1,
 		"strips": own.randf() < 0.35 and made["kind"] != "modern", "tree": {}}
 	if own.randf() < 0.55:
 		out["tree"] = {"at": Vector3(-float(made["side"]) * (w * 0.5 - 1.5), 0, 1.9), "which": own.randi() % 4, "tall": own.randf_range(1.5, 2.1)}
+	var back: float = made["back"]
+	var yard := d - back - 1.0
+	var mx: float = made["main"]["at"].x
+	var luck := own.randf()
+	if luck < 0.55 and yard > 3.8:
+		# (It ends short of the trees along the hedge.)
+		var size := Vector2(minf(made["main"]["size"].x - 1.0, 7.5), minf(yard - 1.8, 4.0)).snappedf(0.5)
+		out["behind"] = {"what": "pool", "at": Vector3(mx, 0, back + 0.8 + size.y * 0.5), "size": size, "bean": own.randf() < 0.5}
+	elif luck < 0.75 and yard > 3.8:
+		out["behind"] = {"what": "rows", "at": Vector3(mx, 0, back + 1.9)}
+	else:
+		out["behind"] = {"what": "table", "at": Vector3(mx + own.randf_range(-1.5, 1.5), 0, back + minf(yard * 0.5 + 0.4, 2.2))}
 	return out
 
 
+## The lawn of a lot in strips from the pavement to the hedge at the back: [from, to, color] each. In the
+## shade of the house and of the trees behind it the green is another one.
+static func _lawn(made: Dictionary, d: float, looks: Dictionary) -> Array:
+	var lawn: Color = looks["lawn"]
+	var front: float = float(made["front"]) - 1.0
+	var back: float = made["back"]
+	return [[0.0, front, lawn], [front, back, lawn.lerp(PLANTED, 0.6)], [back, d - BED, lawn.lerp(LAWNS[1], 0.4)], [d - BED, d, PLANTED]]
+
+
 ## The same garden from across the city: [[which of core/city_far.gd's shapes, where, color, whether it is
-## seen from everywhere]]. Its lawn, its drive and its path, and what is round it.
+## seen from everywhere]]. Its lawn, its drive and its path, what is behind the house, and what is round it.
 static func garden_from_afar(lot: Dictionary) -> Array:
 	var made := house(lot)
 	var w: float = lot["w"]
 	var d: float = lot["d"]
-	var looks := _grounds(made, w, _dice(_garden_dice(lot)))
+	var looks := _grounds(made, w, d, _dice(_garden_dice(lot)))
 	var on := func(size: Vector3, at: Vector3, turn := 0.0) -> Transform3D:
 		return _on(at) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), Vector3.ZERO)
-	var out := [["mat", on.call(Vector3(w - 0.1, 0.1, d), Vector3(0, 0.02, d * 0.5)), looks["lawn"], true],
-		["mat", on.call(Vector3(made["gate_wide"], 0.1, looks["deep"]), Vector3(made["gate"], 0.08, float(looks["deep"]) * 0.5)), looks["drive"], false],
-		["mat", on.call(Vector3(1.2, 0.1, made["front"]), Vector3(made["door"], 0.08, float(made["front"]) * 0.5)), PAVING.darkened(0.1), false]]
+	var out := []
+	for strip: Array in _lawn(made, d, looks):
+		out.append(["mat", on.call(Vector3(w - 0.1, 0.1, strip[1] - strip[0]), Vector3(0, 0.02, (strip[0] + strip[1]) * 0.5)), strip[2], true])
+	out.append(["mat", on.call(Vector3(made["gate_wide"], 0.1, looks["deep"]), Vector3(made["gate"], 0.08, float(looks["deep"]) * 0.5)), looks["drive"], false])
+	out.append(["mat", on.call(Vector3(1.2, 0.1, made["front"]), Vector3(made["door"], 0.08, float(made["front"]) * 0.5)), PAVING.darkened(0.1), false])
+	var behind: Dictionary = looks["behind"]
+	var there: Vector3 = behind["at"]
+	match String(behind["what"]):
+		"pool":
+			var size: Vector2 = behind["size"]
+			out.append(["mat", on.call(Vector3(size.x + 1.4, 0.1, size.y + 0.9), there + Vector3(0, 0.08, 0)), PAVING.lightened(0.2), false])
+			out.append(["mat", on.call(Vector3(size.x - 0.4, 0.1, size.y - 0.3), there + Vector3(0, 0.2, 0)), POOL, false])
+		"rows":
+			out.append(["mat", on.call(Vector3(PATCH.x, 0.1, PATCH.y), there + Vector3(0, 0.08, 0)), SOIL.lerp(PLANTED, 0.35), false])
+		_:
+			out.append(["mat", on.call(Vector3(TERRACE.x, 0.1, TERRACE.y), there + Vector3(0, 0.08, 0)), looks["drive"], false])
 	var fence: String = made["fence"]
 	var walled := fence == "wall" or fence == "slats"
 	var round_it: Color = TIMBER[0].lerp(Color("a8a398"), 0.3) if walled else looks["hedge"]
@@ -524,9 +574,10 @@ static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice:
 	var front: float = made["front"]
 	var side: float = made["side"]
 	var fence: String = made["fence"]
-	var looks := _grounds(made, w, own)
+	var looks := _grounds(made, w, d, own)
 	var hedge: Color = looks["hedge"]
-	kit.put(kit.unit("slab"), Transform3D(Basis.from_scale(Vector3(w - 0.1, 1, d)), Vector3(0, 0.045, d * 0.5)), looks["lawn"], "foliage")
+	for strip: Array in _lawn(made, d, looks):
+		kit.put(kit.unit("slab"), Transform3D(Basis.from_scale(Vector3(w - 0.1, 1, strip[1] - strip[0])), Vector3(0, 0.045, (strip[0] + strip[1]) * 0.5)), strip[2], "foliage")
 	# The drive goes up to the garage: all of it, or two strips for the wheels.
 	var drive: Color = looks["drive"]
 	var deep: float = looks["deep"]
@@ -567,19 +618,21 @@ static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice:
 		kit.segment(at, at + Vector3(0, tall + 0.4, 0), 0.16, Color("7a5c42"), "trunk")
 		var crown := StreetTrees.small_crown(which, 2.4)
 		kit.put(crown, _on(at + Vector3(0, tall + 0.7, 0)) * Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(2.3, 2.5, 2.3)), Vector3.ZERO), StreetTrees.LEAF_LIGHT, "foliage")
-	_behind(kit, made, d, own)
+	_behind(kit, made, looks, own)
 
 
-## Behind the house: a pool with something to lie on, or a table under a parasol.
-static func _behind(kit: RefCounted, made: Dictionary, d: float, own: RandomNumberGenerator) -> void:
-	var back: float = made["back"]
-	var yard := d - back - 1.0
-	var mx: float = made["main"]["at"].x
-	if own.randf() < 0.6 and yard > 3.0:
-		var pool := Vector2(minf(made["main"]["size"].x - 1.0, 7.5), snappedf(minf(yard - 1.3, 4.0), 0.5))
-		pool.x = snappedf(pool.x, 0.5)
-		var bean := own.randf() < 0.5
-		var on := _on(Vector3(mx, 0, back + 0.5 + yard * 0.5)) * Transform3D(Basis(Vector3.UP, PI if own.randf() < 0.5 else 0.0), Vector3.ZERO)
+## How big a bed of vegetables is, and the paving under a table (m).
+const PATCH := Vector2(5.2, 3.0)
+const TERRACE := Vector2(4.2, 3.2)
+
+## Behind the house: a pool with something to lie on, beds of vegetables, or a table under a parasol.
+static func _behind(kit: RefCounted, made: Dictionary, looks: Dictionary, own: RandomNumberGenerator) -> void:
+	var behind: Dictionary = looks["behind"]
+	var there: Vector3 = behind["at"]
+	if behind["what"] == "pool":
+		var pool: Vector2 = behind["size"]
+		var bean: bool = behind["bean"]
+		var on := _on(there) * Transform3D(Basis(Vector3.UP, PI if own.randf() < 0.5 else 0.0), Vector3.ZERO)
 		var round_it := func(grown: float) -> Array:
 			if bean:
 				return _bean(pool.x + grown * 1.6, pool.y + grown)
@@ -589,9 +642,15 @@ static func _behind(kit: RefCounted, made: Dictionary, d: float, own: RandomNumb
 		kit.put(CityShapes.keep(["pool", pool, bean], func() -> Array: return CityShapes.extrude(round_it.call(0.0), 0.0, 0.1)), on, POOL, "light", MAIN, POOL * 0.35)
 		for k in 2:
 			_box(kit, Vector3(0.6, 0.28, 1.7), on * Vector3(pool.x * 0.5 + 0.9, 0.2, k * 1.2 - 0.6), WHITE, "plastic", FINE)
+	elif behind["what"] == "rows":
+		kit.flat(PATCH, there + Vector3(0, 0.062, 0), SOIL)
+		for k in 3:
+			var green: Color = [Color("5f9440"), Color("7fa648"), Color("3f7238")][own.randi() % 3]
+			_box(kit, Vector3(PATCH.x - 0.5, 0.26, 0.5), there + Vector3(0, 0.18, (k - 1) * 0.95), green, "foliage")
 	else:
-		var table := Vector3(mx + own.randf_range(-1.5, 1.5), 0, back + yard * 0.5 + 0.4)
+		var table := there
 		var shade: Color = Shophouse.GOODS[own.randi() % Shophouse.GOODS.size()]
+		kit.flat(TERRACE, table + Vector3(0, 0.062, 0), looks["drive"])
 		kit.put(_made(["garden table"], func() -> Array:
 			var parts := [_part("box", Vector3(0.07, 2.5, 0.07), Vector3(0, 1.25, 0), WHITE), _part("drum", Vector3(1.2, 0.07, 1.2), Vector3(0, 0.75, 0), WHITE)]
 			for k in 4:

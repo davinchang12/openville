@@ -87,7 +87,7 @@ core/
   city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
   city_lots.gd     what stands on every block of a planned city, every address and landmark, worked out at the start and not built yet
   city_stream.gd   a planned city coming and going around you: blocks in full near by, a few milliseconds of work a frame, silhouettes beyond
-  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building (villas.gd houses in gardens, yards.gd sheds and containers, office_towers.gd offices and towers, all made of city_parts.gd; how big each part of a house is stands in city_masses.gd, for near and far alike); city_far.gd its silhouette, change_over.gd how one gives way to the other
+  city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building (villas.gd houses in gardens, yards.gd sheds and containers, office_towers.gd offices and towers, all made of city_parts.gd; how big each part of a house is stands in city_masses.gd, for near and far alike); city_far.gd its silhouette: houses and ground, the small things of up to 450 m away, and the green that takes their place beyond; change_over.gd how one gives way to the other
   population.gd    how many people and cars are around you, and which, by district, hour and quality step
   district_name.gd the name of the district or town you come into, said once
   old_places.gd    a save from before the city had its shape of today: what would stand in a wall is put on the street

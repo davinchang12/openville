@@ -220,6 +220,11 @@ static func patch(q: PackedVector2Array, y: float) -> Array:
 	return [v, n]
 
 
+## Over how many others a piece of ground lies, as the nth of a block's.
+static func level(ground: Array, n: int) -> int:
+	return ground[3] if ground.size() > 3 else n
+
+
 static func paving() -> Color:
 	return Content.color("sidewalk").lerp(Color("d8cbb4"), 0.45)
 
@@ -231,10 +236,9 @@ func _floor() -> void:
 	_kit.put(CityShapes.extrude(plan, 0.0, GROUND), at, paving())
 	_kit.put(CityShapes.rim(plan, 0.2, 0.0, GROUND + 0.02, [Content.color("concrete").lightened(0.25)]), at, Color.WHITE)
 	# (Low: the shade in the sun lies on it, and under the floors of the shops.)
-	var lift := 0.012
-	for ground: Array in block["grounds"]:
-		_kit.put(patch(ground[0], GROUND + lift), Transform3D.IDENTITY, ground[1], ground[2])
-		lift += 0.008
+	for n in block["grounds"].size():
+		var ground: Array = block["grounds"][n]
+		_kit.put(patch(ground[0], GROUND + 0.012 + 0.008 * level(ground, n)), Transform3D.IDENTITY, ground[1], ground[2])
 	if block["shore"] == "" and _verges:
 		_verge()
 	if block["shore"] == "" and _kit.takes(StreetKit.FINE):

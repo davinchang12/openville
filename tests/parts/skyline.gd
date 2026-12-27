@@ -168,6 +168,8 @@ func _check_both(t: Node) -> void:
 				where = _where(lot, near, far)
 			tallest = maxf(tallest, absf(high.x - high.y))
 		print("  %s: up to %.0f %% of its roof is not as high from afar, its top %.1f m%s" % [kind, off * 100.0, tallest, where])
+		# (A fifth: ribs and ledges a hand wide go round the steps and screens of a tower's crown, and are
+		# left out from afar. They are up to 16 % of the places on it, and less than a pixel from there.)
 		t.check(off < 0.2 and tallest < 1.5, "a %s is the same one from near and from far (%.0f %%, %.1f m)" % [kind, off * 100.0, tallest])
 
 
@@ -239,6 +241,7 @@ func _heights(lot: Dictionary, faces: PackedVector3Array) -> PackedFloat32Array:
 func _check_cost(t: Node) -> void:
 	var houses := 0
 	var small := 0
+	var green := 0
 	var longest := 0
 	var steps := 0
 	var all := 0
@@ -255,8 +258,9 @@ func _check_cost(t: Node) -> void:
 				break
 		houses += far._houses.v.size() / 3
 		small += far._trees.v.size() / 3
-	print("COST Bayport from afar: %d triangles of houses, %d of trees and what is on roofs, in %d steps of %.2f ms, the longest %.1f ms" % [houses, small, steps, all / 1000.0 / steps, longest / 1000.0])
-	t.check(houses < 115000 and small < 145000, "all of the city from afar is light enough (%d and %d triangles)" % [houses, small])
+		green += far._green.v.size() / 3
+	print("COST Bayport from afar: %d triangles of houses, %d of trees and what is on roofs, or %d of those from very far, in %d steps of %.2f ms, the longest %.1f ms" % [houses, small, green, steps, all / 1000.0 / steps, longest / 1000.0])
+	t.check(houses < 105000 and small < 150000 and green < 45000, "all of the city from afar is light enough (%d and %d triangles, or %d in place of those)" % [houses, small, green])
 
 
 ## A row of Jakarta's: roofs of tiles and of tin, tanks and washing, and no two the same.

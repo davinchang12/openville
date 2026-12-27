@@ -24,6 +24,8 @@ func run(look: Node) -> void:
 	await look._shot("skyline_60_strip", _node(0, 3, 60.0), _node(-4, 6, 4.0), 65)
 	await look._shot("skyline_60_downtown", _node(1, -1, 60.0), _node(-3, -3, 30.0), 65)
 	await look._shot("skyline_60_beach", _node(4, -2, 60.0), _node(1, 2, 6.0), 65)
+	await look._shot("skyline_60_homes", _node(-7, 6, 60.0), _node(-10, 4, 0.0), 65)
+	await look._shot("skyline_park", _node(-5, 5, 24.0), _node(-4, 4, 0.0), 65)
 	await look._shot("skyline_200", Vector3(420, 200, 460), Vector3(-160, 0, -20), 60)
 	await look._shot("skyline_200_homes", _node(-4, 9, 200.0), _node(-9, 1, 0.0), 60)
 	await look._shot("skyline_hill", _hill(), Vector3(-60, 40, 0), 50)
