@@ -1,0 +1,107 @@
+name: Scout skyline
+on:
+  push:
+    branches: [scout/skyline]
+permissions:
+  contents: read
+concurrency:
+  group: scout-skyline-${{ github.sha }}
+  cancel-in-progress: false
+env:
+  GODOT_VERSION: 4.7.2-stable
+  LOW: --rendering-method gl_compatibility --rendering-driver opengl3
+  HIGH: --rendering-method forward_plus --rendering-driver vulkan
+  BEFORE: 0787c8afce393bac5a513d4c2c0f85c3f3272f40
+jobs:
+  draw:
+    name: ${{ matrix.code }} ${{ matrix.tier }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [before, after]
+        tier: [low, high]
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 0}
+      - name: The code from before
+        if: matrix.code == 'before'
+        run: rm -rf core content tests/parts && git checkout $BEFORE -- core content tests/parts
+      - name: Software renderers, a screen that is not there, Godot
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: It can be read at all
+        timeout-minutes: 5
+        run: GODOT=./godot sh tools/check_scripts.sh
+      - name: Draw
+        run: |
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          mkdir look
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" \
+            ./godot --path . ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
+            res://tests/look.tscn -- --quality=${{ matrix.tier }} --stage=skyline,jakarta --out="$PWD/look" > look/drawn.log 2>&1 \
+            || echo "::error::stopped with $?"
+          grep -E "^LOOK|^WHOSE|NOT_DRAWN" look/drawn.log
+          tail -n 5 look/drawn.log
+          ! grep -m 5 "SCRIPT ERROR\|SHADER ERROR" look/drawn.log
+          grep "^DONE" look/drawn.log
+          ! grep "^NOT_DRAWN" look/drawn.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "sky-${{ matrix.code }}-${{ matrix.tier }}", path: look, retention-days: 5}
+  turns:
+    name: by turns
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false, fetch-depth: 0}
+      - name: Software renderers, a screen that is not there, Godot
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: It can be read at all
+        run: GODOT=./godot sh tools/check_scripts.sh
+      - name: Pictures and blocks by turns
+        run: |
+          mkdir -p ../was && git archive $BEFORE | tar -x -C ../was && cp tests/look_skyline.gd tests/look.gd ../was/tests/
+          for w in ../was .; do ./godot --headless --path $w --import > /dev/null 2>&1 || true; done
+          for turn in 1 2 3; do for w in ../was .; do
+            echo "== turn $turn $w"
+            for what in skyline_200_homes skyline_strip_near skyline_downtown_near; do
+              timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path $w $LOW --audio-driver Dummy --fixed-fps 60 \
+                res://tests/look.tscn -- --quality=low --stage=skyline --only=$what --time --out=/tmp > t.log 2>&1 || echo "stopped"
+              grep "TIMED ${what} \|SCRIPT ERROR" t.log | head -3
+            done
+          done; done
+          for turn in 1 2; do for w in ../was .; do
+            echo "== blocks, turn $turn $w"
+            ./godot --headless --path $w res://tests/parts.tscn -- --part=city 2>&1 | grep -E "COST|FAIL|longest|MB|SEED" | head -40
+          done; done
+      - name: How many solid boxes moved
+        if: always()
+        timeout-minutes: 12
+        run: |
+          cat > ../patch.py <<'PY'
+          import sys
+          p = sys.argv[1] + "/tests/parts/buildings.gd"
+          s = open(p).read()
+          i = s.index("func _solids(")
+          s = s[:i] + s[i:].replace("\tout.sort()\n", "\tout.sort()\n\tvar to := FileAccess.open(OS.get_environment(\"SOLIDS\") + \"/%d_\" % DirAccess.get_files_at(OS.get_environment(\"SOLIDS\")).size() + String(node.name), FileAccess.WRITE)\n\tto.store_string(\"\\n\".join(out))\n\tto.close()\n", 1)
+          open(p, "w").write(s)
+          PY
+          mkdir -p ../solids/was ../solids/now
+          python3 ../patch.py ../was; python3 ../patch.py .
+          SOLIDS=$(realpath ../solids/was) ./godot --headless --path ../was res://tests/parts.tscn -- --part=buildings > /dev/null 2>&1 || true
+          SOLIDS=$(realpath ../solids/now) ./godot --headless --path . res://tests/parts.tscn -- --part=buildings > /dev/null 2>&1 || true
+          for f in ../solids/now/*; do
+            n=$(basename "$f"); sort "../solids/was/$n" > a; sort "$f" > b
+            echo "COST SOLIDS $n: $(wc -l < a) before, $(wc -l < b) now, $(comm -23 a b | wc -l) of the old gone, $(comm -13 a b | wc -l) new"
+            comm -23 a b | head -5; echo --; comm -13 a b | head -5
+          done
