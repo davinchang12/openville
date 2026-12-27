@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--each] [--share=0.5] [--check [--than=build/main [--first=pace]]]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--each] [--at-once] [--new-looks] [--share=0.5] [--check [--than=build/main [--first=pace]]]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -14,7 +14,9 @@ player's device, faster or slower; how long its graphics card takes nobody can t
 Without it the pictures are real and the times are not. --slow slows the page's thread down,
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
-goes to, which itself takes time. --each times every script of the game, and says who it was in the longest pictures. --share plays only that much of each stretch. --check fails
+goes to, which itself takes time. --each times every script of the game, and says who it was in the longest pictures. --at-once is somebody who presses
+Play as soon as there is something to press: the first minute from there. --new-looks has it draw what it never drew before, and fails when that is not
+there in the first picture (not with --hollow). --share plays only that much of each stretch. --check fails
 when the game takes more than LIMITS; with --than, only if it is also dearer than that other
 build, the two played by turns (TURNS), --first being the folder with the first go of this one.
 Every time is in milliseconds.
@@ -49,6 +51,7 @@ SLOWER = 1.25  # times main, over all goes: too slow
 SUSPECT = 1.15  # and from here on they are played again
 TURNS = [["main", "this"], ["main"], ["this", "main"]]  # after a first go of this one; on to the next while something is suspect
 MORE = 3  # hitches, or shaders
+LATE = 50  # ms of work: a picture everybody sees come late
 FEW = 30  # frames: a median of fewer says nothing
 # Put down somewhere else, the city is built round you first: with so much time a picture, so a
 # picture takes four times as long until it stands. How long that is goes by the machine, and
@@ -63,12 +66,16 @@ BUILDING, STANDING, LIT = ", the city being built", ", the city standing", ", in
 # (December 2026: a laptop 490 to 970, a phone 2800 to 4300.)
 DARK = "until the light comes back"
 LONGER = 300  # ms, than on main
+# Whoever presses Play waits in the dark for the street, in ms (--at-once: December 2026, a laptop 3100
+# to 3800, a phone 6300 to 6700).
+WAITS = "from Play until one can move"
 LIMITS = {
     "browser": {
         "steps, physics and scripts": 0.55,  # yardsticks, the median of a stretch
         "work": 0.95,  # the same, with all that drawing takes
         STANDS: 400,  # yardsticks, once
         DARK: 1500,  # ms, once
+        WAITS: 4500,
         "hitch": 50,  # ms; and so many yardsticks:
         "hitch in yardsticks": 4.5,
         "hitches": 4,  # in the whole route
@@ -78,17 +85,22 @@ LIMITS = {
         "steps, physics and scripts": 0.65,
         "work": 1.0,
         DARK: 4700,
+        WAITS: 7500,
         "hitch": 120,
         "hitch in yardsticks": 3.0,
         "hitches": 6,
         "shaders": 12,
     },
 }
+# Straight from Play much is still being made. (December 2026: a laptop up to 0.76 and 0.97, a phone 0.66.)
+AT_ONCE = {"steps, physics and scripts": 0.9, "work": 1.2}
 DEARER, PERHAPS, ONCE, FINE = "too slow", "cannot be told from chance", "in one go only", "as on main"
 COMPARED = ["#### Held against main, by turns on this machine: {order}", "",
             "Whether what is over a limit is this build's doing is told by the mean of these goes: over {slower} times main is too slow. "
             "Over {again} times, both are played again, up to three goes each. (Evened out: as if every picture had the usual number of steps of the game in it.)", "",
             "| what is over a limit | this, as it came | this, evened out | main, evened out | times main | |", "|---|---|---|---|---|---|"]
+# (The last ones are the graphics card's side: a program that did not work out, or was used wrongly.)
+ERRORS = ["SCRIPT ERROR", "PAGE ERROR", "Parse Error", "SHADER ERROR", "shader compilation failed", "Program linking failed", "unable to bind shader", "GL_INVALID", "WebGL: INVALID"]
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
 # Every turn of the page's own loop: when, and how long it kept the thread.
 WATCH = """(() => {
@@ -213,10 +225,10 @@ def share(values: list, part: float) -> float:
     return sorted(values)[min(int(len(values) * part), len(values) - 1)] if values else 0.0
 
 
-def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float, each: bool) -> dict:
+def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float, each: bool, at_once: bool, new_looks: bool = False) -> dict:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Isolated, directory=build))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    said, stretches = [], []
+    said, stretches, start = [], [], {}
     done = threading.Event()
 
     def heard(message) -> None:
@@ -225,6 +237,8 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             return  # (it takes itself apart, not without complaints)
         if text.startswith("PACE {"):
             stretches.append(json.loads(text[5:]))
+        elif text.startswith("PACE_START {"):
+            start.update(json.loads(text[11:]))
         else:
             said.append(text)
             if text.startswith("PACE_DONE"):
@@ -236,7 +250,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         page.set_default_timeout(300_000)
         page.on("console", heard)
         page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
-        page.add_init_script(f"window.share = {part:g}; window.each = {int(each)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
+        page.add_init_script(f"window.share = {part:g}; window.each = {int(each)}; window.atOnce = {int(at_once)}; window.newLooks = {int(new_looks)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
         tools = page.context.new_cdp_session(page)
         tools.send("Performance.enable")
         if slow > 1:
@@ -256,11 +270,11 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
             if waited % 60 == 0 and not hollow:
                 page.screenshot(path=str(out / f"{name}_{waited}s.png"), timeout=60_000)
         functions = _functions(tools.send("Profiler.stop")["profile"], begun, page.evaluate("[turns, marks]")) if profiled else []
-        turns, marks, programs, sounds = page.evaluate("[turns, marks, window.programs || [], sounds]")
+        turns, marks, programs, sounds, start["seen"] = page.evaluate("[turns, marks, window.programs || [], sounds, openville.started]")
         browser.close()
     server.shutdown()
-    errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
-    return {"stretches": stretches, "turns": turns, "marks": marks, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
+    errors = [line for line in said if any(sign in line for sign in ERRORS)]
+    return {"stretches": stretches, "turns": turns, "marks": marks, "start": start, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
 
 
 def turns_of(got: dict, stretch: dict) -> list:
@@ -299,6 +313,23 @@ def evenness(stretch: dict) -> dict:
         if len(off) >= FEW:
             out[name] = (sum(abs(one) > OFF for one in off) / len(off), math.sqrt(statistics.mean(one * one for one in off)), len(off))
     return out
+
+
+def first_minute(got: dict) -> dict:
+    """From the page's first moment to a minute after one can move: when (ms), the programs made and how late the pictures were."""
+    start, until = got["start"], got["start"]["moves"] + 60_000
+    waits = [program["took"] for program in got["programs"] if start["pressed"] <= program["at"] < start["moves"]]
+    plays = [program["took"] for program in got["programs"] if start["moves"] <= program["at"] < until]
+    late = [took for stretch in got["stretches"] for at, took in turns_of(got, stretch) if at < until and took > LATE]
+    return {"seen": start["seen"], "pressed": start["pressed"], "moves": start["moves"], "before": sum(program["at"] < start["pressed"] for program in got["programs"]),
+            "waits": waits, "plays": plays, "late": late}
+
+
+def told(got: dict) -> list:
+    one = first_minute(got)
+    many = lambda all_: f"{len(all_)} ({sum(all_):.0f} ms, the longest {max(all_, default=0):.0f})"
+    return ["", "| the title is seen after | Play is pressed | one can move | shaders made before Play | in the dark after it | in the first minute one can move | pictures over 50 ms in it |", "|---|---|---|---|---|---|---|",
+            f"| {one['seen'] / 1000:.1f} s | {one['pressed'] / 1000:.1f} s | {one['moves'] / 1000:.1f} s, {(one['moves'] - one['pressed']) / 1000:.1f} after Play | {one['before']} | {many(one['waits'])} | {many(one['plays'])} | {many(one['late'])} |", ""]
 
 
 def report(got: dict) -> list:
@@ -373,6 +404,8 @@ def figures(got: dict, limits: dict) -> tuple:
     times, hitches, shaders = {}, [], []
     # (One for all of it: timed for so short a while, a single one is a tenth off either way.)
     yard = statistics.median(one["yardstick"] for one in got["stretches"])
+    if got["start"].get("moves"):
+        times["the start", WAITS] = (got["start"]["moves"] - got["start"]["pressed"],) * 2
     for index, one in enumerate(got["stretches"]):
         turns = turns_of(got, one)
         if not one["frames"]:
@@ -398,7 +431,7 @@ def figures(got: dict, limits: dict) -> tuple:
 
 
 def words(what: str, took: float) -> str:
-    return f"{took:.0f} ms" if what == DARK else f"{took:.0f} yardsticks" if what == STANDS else f"{took:.2f} yardsticks a picture"
+    return f"{took:.0f} ms" if what in (DARK, WAITS) else f"{took:.0f} yardsticks" if what == STANDS else f"{took:.2f} yardsticks a picture"
 
 
 def over_limits(got: dict, limits: dict) -> list:
@@ -438,7 +471,7 @@ def held_against(ours: list, theirs: list, limits: dict) -> list:
         if not there:
             continue  # (main had no such spell, and how long it took is held against main as well)
         dearer = (lambda one, other, _times: one > other + LONGER) if what == DARK else (lambda one, other, times: one > other * times)
-        judge(f"{stretch}: {what}", what, [one[0] for one in here], [one[1] for one in here], [one[1] for one in there], dearer, ".0f" if what in (STANDS, DARK) else ".2f")
+        judge(f"{stretch}: {what}", what, [one[0] for one in here], [one[1] for one in here], [one[1] for one in there], dearer, ".0f" if what in (STANDS, DARK, WAITS) else ".2f")
     for k, what in ((1, "hitches"), (2, "shaders")):
         here, there = [len(go[k]) for go in mine], [len(go[k]) for go in mains]
         judge(what, what, here, here, there, lambda one, other, _times: one > other + MORE, "d")
@@ -494,15 +527,27 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     slow, quality, hollow = float(options.get("slow", 1)), options.get("quality", "browser"), "hollow" in options
     screen = float(options.get("screen", 0))
-    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + ("_each" if "each" in options else "") + (f"_on_{screen:g}" if screen else "")
-    title = f"{quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else "") + (f", on a screen of {screen:g} a second" if screen else "")
+    name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + ("_each" if "each" in options else "") + ("_at_once" if "at-once" in options else "") + (f"_on_{screen:g}" if screen else "")
+    title = f"{quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else "") + (f", on a screen of {screen:g} a second" if screen else "") + (", Play pressed at once" if "at-once" in options else "")
+
+    limits = LIMITS[quality] | (AT_ONCE if "at-once" in options else {})
 
     def play(build: str, name: str) -> tuple:
-        got = measure(build, out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options, screen, float(options.get("share", 1)), "each" in options)
+        got = measure(build, out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options, screen, float(options.get("share", 1)), "each" in options, "at-once" in options)
         (out / f"{name}.json").write_text(json.dumps(got))
-        table = [f"### {title}", ""] + report(got) + got["functions"] + [line for line in got["said"] if line.startswith("EACH ")]
+        table = [f"### {title}", ""] + (told(got) if got["start"].get("moves") else []) + report(got) + got["functions"] + [line for line in got["said"] if line.startswith("EACH ")]
         (out / f"{name}.md").write_text("\n".join(table) + "\n")
         return got, table
+
+    if "new-looks" in options:
+        got = measure(sys.argv[1], out, "new_looks", slow, quality, (480, 270), False, False, 0, 1, False, False, True)
+        looks = [line for line in got["said"] if line.startswith("NEW_LOOK ")]
+        print("\n".join(looks))
+        wrong = got["errors"] + [line for line in looks if not line.startswith("NEW_LOOK PASS")]
+        if wrong or not looks or not got["done"]:
+            print("\n".join(["What is drawn in a way that is new is not there, or not right:"] + wrong + got["said"][-40:]))
+            return 1
+        return 0
 
     if "than" in options:
         builds = {"this": sys.argv[1], "main": options["than"]}
@@ -515,12 +560,12 @@ def main() -> int:
         before = pathlib.Path(options.get("first", ""), f"{name}.json")
         first = json.loads(before.read_text()) if before.is_file() else {"done": False, "errors": []}
         print(f"### {title}, once more")
-        return by_turns(turn, [first] if first["done"] and not first["errors"] else [], LIMITS[quality])
+        return by_turns(turn, [first] if first["done"] and not first["errors"] else [], limits)
     got, table = play(sys.argv[1], name)
     print("\n".join(table))
     if faults(got):
         return 1
-    slow_now = over_limits(got, LIMITS[quality]) if "check" in options else []
+    slow_now = over_limits(got, limits) if "check" in options else []
     if slow_now:
         print("\nTo be looked into:\n- " + "\n- ".join(slow_now))
     return 1 if slow_now else 0
