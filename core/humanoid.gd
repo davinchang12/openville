@@ -142,11 +142,12 @@ const SHIFTS := 0.8
 const SHIFTING := ["stand", "phone", "talk", "film", "read", "serve", "umbrella", "shield"]
 const STOPS := 0.42
 const SETS_OFF := 0.3
-## Whoever stands nearer to the camera than this (m) moves in every picture, beyond that as often as
-## there is another row of the table. Nearer than the second their feet are put one after the other where
-## they stop, turn and set off (where they only shift: as near as the first). Next to each other (m) no
-## two stand the same way.
+## Whoever stands nearer to the camera than this (m) moves in every picture (the back, with the arms on it,
+## and the head; nearer than the second all of them), beyond that as often as there is another row of the
+## table. Nearer than the third their feet are put one after the other where they stop, turn and set off
+## (where they only shift: as near as the first). Next to each other (m) no two stand the same way.
 const EVERY_PICTURE := 9.0
+const EVERY_BONE := 4.5
 const FEET_SEEN := 16.0
 const BESIDE := 2.2
 ## A foot that is not where it should be is lifted and put there: how long that takes (s; in a turn as
@@ -1174,12 +1175,14 @@ func animate(speed: float, delta: float) -> void:
 			_come_round(delta)
 		else:
 			_look_that_way()
-	if _row >= 0 and speed == 0.0 and _pace == 0.0 and _behind == 0.0 and not _steps and not is_processing():
+	if _row >= 0 and speed == 0.0 and _pace == 0.0 and _behind == 0.0 and not _steps and not _leant and not is_processing():
 		# (As they were a moment ago, to the next row of their table.)
 		var on := _idle + delta / (_row_of.seconds * _slowly)
 		if int(on * Motion.KEPT) == _row:
 			_idle = on
 			_stands_for -= delta
+			if _far_off < EVERY_PICTURE:
+				_between_rows()
 			return
 	if _close and weighs:
 		_carry_weight(speed, delta)
@@ -1305,11 +1308,16 @@ func animate(speed: float, delta: float) -> void:
 	else:
 		for bone in Body.BONES:
 			_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
-	if _close and at == step and share > 0.0:
-		var next := (step + 1) % Motion.KEPT * Body.BONES
+	if (_close or _treads) and _pace > 0.01:
+		# (Between two rows, as `_plant` has it.)
+		var next := (step + 1) % Motion.KEPT
 		var part := _phase * Motion.KEPT - step
+		var walks := at == step
+		var then := next * Body.BONES
 		for bone: int in STEPPING:
-			_to[bone] = _to[bone].slerp(slower[next + bone].slerp(faster[next + bone], share), part)
+			var turn := slower[from + bone].slerp(slower[then + bone], part) if walks else slower[from + bone]
+			_to[bone] = turn.slerp(faster[to + bone].slerp(faster[then + bone], part), share) if share > 0.0 else turn
+		_hips_to = (one.hips[at].lerp(one.hips[next], part) if walks else one.hips[at]).lerp(two.hips[step].lerp(two.hips[next], part), share)
 	if _aside != 0.0:
 		# The hips go most of the way round to it, the back brings the shoulders home.
 		var turn := Quaternion(Vector3.UP, _aside * 0.8)
@@ -1324,12 +1332,12 @@ func animate(speed: float, delta: float) -> void:
 	_show()
 
 
-## As a row of a table has whoever stands. (Those last for several pictures: further off only a new one is
-## told to the skeleton, up close they go from one to the next.)
+## As a row of a table has whoever stands. (Those last for several pictures: only a new one is told to the
+## skeleton.)
 func _hold_still(still: Motion.Gait, at: int) -> void:
 	var turns := still.turns
 	var row := at * Body.BONES
-	if _far_off < EVERY_PICTURE:
+	if _far_off < EVERY_BONE:
 		var next := (at + 1) % Motion.KEPT
 		var part := _idle * Motion.KEPT - at
 		var then := next * Body.BONES
@@ -1337,14 +1345,27 @@ func _hold_still(still: Motion.Gait, at: int) -> void:
 			_pelvis.set_bone_pose_rotation(bone, turns[row + bone].slerp(turns[then + bone], part))
 		_pelvis.set_bone_pose_position(Body.HIPS, still.hips[at].lerp(still.hips[next], part))
 		_row = -1
-	elif at != _row or still != _row_of or _steps or is_processing():
-		_row = at
-		_row_of = still
-		for bone in Body.BONES:
-			_pelvis.set_bone_pose_rotation(bone, turns[row + bone])
-		_pelvis.set_bone_pose_position(Body.HIPS, still.hips[at])
+	else:
+		if at != _row or still != _row_of or _steps or is_processing():
+			_row = at
+			_row_of = still
+			for bone in Body.BONES:
+				_pelvis.set_bone_pose_rotation(bone, turns[row + bone])
+			_pelvis.set_bone_pose_position(Body.HIPS, still.hips[at])
+		if _far_off < EVERY_PICTURE:
+			_between_rows()
 	if _steps:
 		_set_feet()
+
+
+## Up close the back and the head go from one row to the next.
+func _between_rows() -> void:
+	var turns := _row_of.turns
+	var row := _row * Body.BONES
+	var next := (_row + 1) % Motion.KEPT * Body.BONES
+	var part := _idle * Motion.KEPT - _row
+	_pelvis.set_bone_pose_rotation(Body.SPINE, turns[row + Body.SPINE].slerp(turns[next + Body.SPINE], part))
+	_pelvis.set_bone_pose_rotation(Body.HEAD, turns[row + Body.HEAD].slerp(turns[next + Body.HEAD], part))
 
 
 # --- The feet of whoever stands, stops and sets off ----------------------------------------------

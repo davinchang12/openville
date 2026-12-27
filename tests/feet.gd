@@ -9,12 +9,22 @@ const GOES := 12
 const PACE := 1.35
 
 
+## How far what is on the ground of a foot, before and now, goes over it (m, INF: nothing is).
+static func slid(before: Transform3D, now: Transform3D, ankle: float) -> float:
+	var least := INF
+	# (What a foot can stand on: the heel, the ball, the tip of the toes.)
+	for point: Vector3 in [Vector3(0, -ankle, 0.068), Vector3(0, -ankle, -0.14), Vector3(0, -ankle + 0.011, -0.18)]:
+		var from := before * point
+		var to := now * point
+		if from.y < 0.004 and to.y < 0.004:
+			least = minf(least, Vector2(to.x - from.x, to.z - from.z).length())
+	return least
+
+
 ## For each of PARTS: what a foot slides on the ground each time (m; "mean", "worst"), the most in one
 ## picture ("slip"), and the most an ankle goes in one ("jump").
 static func measured(parent: Node, humanoid: GDScript, person_script: GDScript) -> Dictionary:
 	var ankle: float = humanoid.get_script_constant_map()["Body"].ANKLE
-	# (What a foot can stand on: the heel, the ball, the tip of the toes.)
-	var points: Array[Vector3] = [Vector3(0, -ankle, 0.068), Vector3(0, -ankle, -0.14), Vector3(0, -ankle + 0.011, -0.18)]
 	var out := {}
 	for part: String in PARTS:
 		out[part] = {"mean": 0.0, "worst": 0.0, "slip": 0.0, "jump": 0.0}
@@ -36,9 +46,9 @@ static func measured(parent: Node, humanoid: GDScript, person_script: GDScript) 
 		var room := 3.4 + 0.11 * go
 		var stops := -1
 		var last: Array[Transform3D] = []
-		var slid := {}
+		var sums := {}
 		for part: String in PARTS:
-			slid[part] = [0.0, 0.0]
+			sums[part] = [0.0, 0.0]
 		for i in 60 * 8:
 			var pace := 0.0
 			if room > 0.02:
@@ -58,20 +68,15 @@ static func measured(parent: Node, humanoid: GDScript, person_script: GDScript) 
 				if last.size() == 2:
 					var before := last[which]
 					out[part]["jump"] = maxf(out[part]["jump"], foot.origin.distance_to(before.origin))
-					var least := INF
-					for point in points:
-						var was := before * point
-						var now := foot * point
-						if was.y < 0.004 and now.y < 0.004:
-							least = minf(least, Vector2(now.x - was.x, now.z - was.z).length())
+					var least := slid(before, foot, ankle)
 					if least < INF:
 						out[part]["slip"] = maxf(out[part]["slip"], least)
-						slid[part][which] += least
+						sums[part][which] += least
 					last[which] = foot
 				else:
 					last.append(foot)
 		for part: String in PARTS:
-			var most := maxf(slid[part][0], slid[part][1])
+			var most := maxf(sums[part][0], sums[part][1])
 			out[part]["mean"] += most / GOES
 			out[part]["worst"] = maxf(out[part]["worst"], most)
 		person.free()

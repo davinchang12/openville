@@ -322,6 +322,7 @@ func _shifts() -> void:
 		row.append(one)
 		ways.append({})
 	var was: Array[PackedVector3Array] = []
+	var stood: Array = []
 	var alike := 0
 	var asked := 0
 	var jump := 0.0
@@ -337,18 +338,19 @@ func _shifts() -> void:
 				one._process(STEP)
 			ways[i][one._way] = true
 			shifting += 1 if one._blend < 1.0 else 0
-			var now := PackedVector3Array([_joint(one, Body.HEAD), _joint(one, Body.HIPS), _palm(one, 0), _palm(one, 1), _sole(one, 0), _sole(one, 1), one.foot(0).origin, one.foot(1).origin])
+			var now := PackedVector3Array([_joint(one, Body.HEAD), _joint(one, Body.HIPS), _palm(one, 0), _palm(one, 1)])
+			var feet: Array[Transform3D] = [one.foot(0), one.foot(1)]
 			if step > 0:
 				for k in 4:
 					jump = maxf(jump, now[k].distance_to(was[i][k]))
 				for which in 2:
-					# (On the ground, before and after.)
-					if now[4 + which].y < 0.004 and was[i][4 + which].y < 0.004:
-						var goes := now[6 + which] - was[i][6 + which]
-						slid = maxf(slid, Vector2(goes.x, goes.z).length())
+					var by := Feet.slid(stood[i][which], feet[which], Body.ANKLE)
+					slid = maxf(slid, by if by < INF else 0.0)
 				was[i] = now
+				stood[i] = feet
 			else:
 				was.append(now)
+				stood.append(feet)
 		busy = maxi(busy, shifting)
 		if step % 30 == 0 and step > 60:
 			for i in row.size() - 1:
