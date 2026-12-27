@@ -340,6 +340,7 @@ func _signals() -> void:
 	for k: int in lights:
 		_kit.push(lights[k])
 		_kit.put(CityShapes.keep(["signal pole"], _signal_pole), Transform3D.IDENTITY, Color("4a4f55"), "metal")
+		_kit.put(CityShapes.keep(["signal foot"], _signal_foot), Transform3D.IDENTITY, Color("4a4f55"), "metal", StreetKit.FINE)
 		_kit.put(CityShapes.keep(["signal head"], _signal_head), Transform3D.IDENTITY, Color("24272b"), "plastic")
 		_kit.put(CityShapes.keep(["signal hoods"], _signal_hoods), Transform3D.IDENTITY, Color("24272b"), "plastic", StreetKit.FINE)
 		for lamp in 3:
@@ -347,10 +348,15 @@ func _signals() -> void:
 		_kit.pop()
 
 
-## A foot, a round pole that gets thinner, a cap on it, and two arms to what hangs in front.
+## A round pole that gets thinner.
 static func _signal_pole() -> Array:
-	var up := CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.34, 0), Vector3(0, 0.44, 0), Vector3(0, 4.12, 0), Vector3(0, 4.18, 0)]), PackedFloat32Array([0.11, 0.105, 0.062, 0.048, 0.012]), 8)
-	var parts := [[up, Transform3D.IDENTITY, Color.WHITE]]
+	return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 4.12, 0)]), PackedFloat32Array([0.062, 0.048]), 8)
+
+
+## Its foot, a cap on it, and two arms to what hangs in front.
+static func _signal_foot() -> Array:
+	var parts := [[CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.34, 0), Vector3(0, 0.44, 0)]), PackedFloat32Array([0.11, 0.105, 0.062]), 8), Transform3D.IDENTITY, Color.WHITE],
+		[CityShapes.tube(PackedVector3Array([Vector3(0, 4.12, 0), Vector3(0, 4.18, 0)]), PackedFloat32Array([0.048, 0.012]), 8), Transform3D.IDENTITY, Color.WHITE]]
 	for y: float in [SIGNAL_AT.y - 0.34, SIGNAL_AT.y + 0.34]:
 		parts.append([StreetKit.unit("rod"), StreetKit.sized(Vector3(0.05, 0.12, 0.05), Vector3(0, y, -0.08), Vector3(90, 0, 0)), Color.WHITE])
 	return StreetKit.joined(parts).slice(0, 2)
@@ -386,7 +392,7 @@ static func _signal_hoods() -> Array:
 
 static func _signal_lens() -> Array:
 	var sheet := CityShapes.Sheet.new()
-	const AROUND := 12
+	const AROUND := 10
 	for k in AROUND:
 		var a := Vector3(cos(TAU * k / AROUND), sin(TAU * k / AROUND), 0)
 		var b := Vector3(cos(TAU * (k + 1) / AROUND), sin(TAU * (k + 1) / AROUND), 0)

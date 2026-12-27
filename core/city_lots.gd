@@ -647,16 +647,17 @@ func _park(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 		var spot := func(across: float, down: float) -> Vector2:
 			return _in(q, across if k % 3 == 0 else 1.0 - across, down if k < 2 else 1.0 - down)
 		b["grounds"].append([_part_of(q, 0.0 if k % 3 == 0 else 0.5, 0.0 if k < 2 else 0.5, 0.5 if k % 3 == 0 else 1.0, 0.5 if k < 2 else 1.0), kinds[(k + first) % 4], "foliage", 1])
-		for group in (3 if large else 1):
-			var at: Vector2 = [Vector2(0.1, 0.1), Vector2(0.38, 0.09), Vector2(0.09, 0.37)][group] + Vector2(own.randf_range(0.0, 0.05), own.randf_range(0.0, 0.05)) if large else Vector2(own.randf_range(0.17, 0.24), own.randf_range(0.17, 0.24))
+		var lies_so := own.randi() % 2
+		for group in (2 if large else 1):
+			var at: Vector2 = [[Vector2(0.09, 0.1), Vector2(0.36, 0.08)], [Vector2(0.1, 0.09), Vector2(0.08, 0.35)]][lies_so][group] + Vector2(own.randf_range(0.0, 0.07), own.randf_range(0.0, 0.06)) if large else Vector2(own.randf_range(0.17, 0.24), own.randf_range(0.17, 0.24))
 			var about: Vector2 = spot.call(at.x, at.y)
 			var wide := 6.5 if large else 4.2
 			var turn := own.randf() * TAU
 			var under := PackedVector2Array()
 			for corner in 4:
 				under.append(about + Vector2.from_angle(turn + corner * TAU / 4.0) * wide * own.randf_range(0.9, 1.2))
-			b["grounds"].append([under, PLANTED, "foliage", 2])
-			for n in (own.randi_range(4, 6) if large else own.randi_range(2, 4)):
+			b["grounds"].append([under, (kinds[(k + first) % 4] as Color).lerp(PLANTED, 0.5), "foliage", 2])
+			for n in (own.randi_range(3, 6) if large else own.randi_range(2, 4)):
 				plant.call(about + Vector2.from_angle(turn + n * 2.4) * wide * own.randf_range(0.3, 0.8), 3.6)
 	for k in 4:
 		var way: Vector3 = OUT[k]

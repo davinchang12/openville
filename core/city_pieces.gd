@@ -160,7 +160,7 @@ static func from_afar(piece: Dictionary, sides := 10) -> Array:
 			return [[_plate(11.0, OVER + 0.1, sides), piece["at"], GRAVEL], [_plate(3.6, OVER + 0.35, 6), piece["at"], Color("4c8a3d")]]
 		"pool":
 			var size: Vector2 = piece["size"]
-			return [[_plate(1.0, OVER, 4), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(size.x * 1.3, 1, size.y * 1.3)), Vector3.ZERO), POOL]]
+			return [[_plate(1.0, OVER, 4), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(size.x, 1, size.y)), Vector3.ZERO), POOL]]
 		"pitch":
 			var q: PackedVector2Array = piece["quad"]
 			var lines := []

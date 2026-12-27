@@ -33,6 +33,8 @@ const RAISED := 0.5
 const WORTH_IT := 8.0
 ## Trees of a street that stand no further apart than this (m) are one row from there.
 const A_ROW := 13.0
+## A crown is so much wider and higher from there than it is: a tree by itself would be lost.
+const FULLER := Vector3(1.35, 1.1, 1.35)
 ## Grass near by has blades and their shade, which make it darker than its color.
 const IN_BLADES := 0.2
 ## The windows of a row of shops are counted from here, for core/facade.gdshader to know it by.
@@ -175,12 +177,21 @@ func _add_ground(b: Dictionary) -> void:
 			_shape(_unit("front"), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(piece["length"], down, 1.0)), Vector3(float(piece["length"]) * 0.5, -down * 0.5, 0.5)), Color("a59c8c"), plain)
 	var style := _lots.style_of(b["district"])
 	var rows := {}  # which way a side of the block looks -> the crowns along it
+	var behind := [[], []]  # the same of the trees along the hedges at the back, of the gardens on either side
 	for tree: Array in b["trees"]:
 		var crown := _tree(style, tree[0], tree[1], plain)
-		if tree[1] != Vector3.ZERO and crown.basis != Basis():
+		if crown.basis == Basis():
+			continue
+		if tree[1] != Vector3.ZERO:
 			rows.get_or_add(tree[1], []).append(crown)
+		elif b["mode"] == "villas":
+			var lot: Dictionary = b["lots"][0]
+			behind[int(((lot["at"] as Transform3D).affine_inverse() * (tree[0] as Vector3)).z > float(lot["d"]))].append(crown)
 	for out: Vector3 in rows:
 		_row(rows[out], out, plain)
+	if b["mode"] == "villas":
+		for row: Array in behind:
+			_row(row, (b["lots"][0]["at"] as Transform3D).basis.z, plain)
 	for strip: Array in CityBlock.medians(_lots.plan, b["at"]):
 		for tree: Array in CityBlock.palms_on(strip):
 			_tree(style, tree[0], tree[1], plain)
@@ -197,7 +208,7 @@ func _tree(style: Dictionary, foot: Vector3, lean: Vector3, plain: float) -> Tra
 		var part: Array = parts[k]
 		var on := Transform3D(Basis(), foot) * (part[1] as Transform3D)
 		if k == 0:
-			_shape(_unit("tuft" if part[0] == "fronds" else "clump"), on, part[2], plain, Transform2D(), _green)
+			_shape(_unit("clump"), on * Transform3D(Basis.from_scale(FULLER), Vector3.ZERO), part[2], plain, Transform2D(), _green)
 			if part[0] != "fronds":
 				crown = on
 		_shape(_unit(part[0]), on, part[2], plain, Transform2D(), _trees)
@@ -440,8 +451,8 @@ func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows :=
 
 ## Pieces of a box 1 m each way round its middle, with windows from (0, 0) to (1, 1): the
 ## walls facing along z ("front") and those along x ("side"); and for
-## a tree its "stem" (from the ground up) and a "lump" or "fronds", with what there is of those from
-## everywhere, a "clump" and a "tuft"; and a "mat" and a "bar" for gardens.
+## a tree its "stem" (from the ground up) and a "lump" or "fronds", with what there is of either from
+## very far away, a "clump"; and a "mat" and a "bar" for gardens.
 static func _unit(what: String) -> Array:
 	if _shapes.has(what):
 		return _shapes[what]
@@ -471,17 +482,12 @@ static func _unit(what: String) -> Array:
 					v.append(p)
 					n.append((p + Vector3(0, 0.1, 0)).normalized())
 					uv.append(Vector2.ZERO)
-		"clump", "tuft":
-			# (No higher and no wider than what it is of, so that it is lost in that nearer by.)
-			var is_tuft := what == "tuft"
-			var sides := 4 if is_tuft else 3
-			var ring := []
-			for k in sides + 1:
-				ring.append(Vector3(cos(k * TAU / sides), 0, sin(k * TAU / sides)) * (0.36 if is_tuft else 0.48) - Vector3(0, 0.16 if is_tuft else 0.0, 0))
-			for k in sides:
-				for p: Vector3 in [Vector3(0, 0.12, 0), ring[k], ring[k + 1]] if is_tuft else [Vector3(0, 0.46, 0), ring[k], ring[k + 1], ring[k], Vector3(0, -0.36, 0), ring[k + 1]]:
+		"clump":
+			# (Nobody is under it here either.)
+			for k in 4:
+				for p: Vector3 in [Vector3(0, 0.42, 0), Vector3(cos(k * TAU / 4.0) * 0.5, -0.24, sin(k * TAU / 4.0) * 0.5), Vector3(cos((k + 1) * TAU / 4.0) * 0.5, -0.24, sin((k + 1) * TAU / 4.0) * 0.5)]:
 					v.append(p)
-					n.append((p + Vector3(0, 0.5 if is_tuft else 0.1, 0)).normalized())
+					n.append((p + Vector3(0, 0.4, 0)).normalized())
 					uv.append(Vector2.ZERO)
 		"mat", "bar":
 			# (A piece of ground, or the top of a hedge or a fence along x; and that one's two sides.)
