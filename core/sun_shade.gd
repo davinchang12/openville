@@ -325,8 +325,8 @@ func _process(delta: float) -> void:
 ## tile, or to draw one. Says how long that takes besides (µs), -1: there was nothing to do.
 func _step() -> float:
 	if _gathering:
-		if _gathering.go_on(GATHER):
-			_gathering.map.kept[_gathering.tile] = [_gathering.solid_mesh(), _gathering.thin_mesh(), _gathering.to_sun]
+		if _gather(_gathering, GATHER):
+			_gathering.map.kept[_gathering.tile] = _gathered(_gathering) + [_gathering.to_sun]
 			_gathering = null
 		return 0.0
 	if _due.is_empty():
@@ -338,7 +338,7 @@ func _step() -> float:
 	var map: Map = _due[-1][1]
 	var tile: Vector2i = _due[-1][2]
 	if not map.kept.has(tile) or _to_sun.dot(map.kept[tile][2]) < KEEPS:
-		_gathering = Gathering.new(map, Rect2i(tile, Vector2i.ONE), _to_sun, true)
+		_gathering = _begin_gathering(map, Rect2i(tile, Vector2i.ONE), _to_sun, true)
 		return 0.0
 	if _since < PICTURES or not _maps.all(func(one: Map) -> bool: return one.is_free()):
 		return -1.0  # (nothing was drawn since)
@@ -433,9 +433,9 @@ func _wanting() -> Array[Array]:
 ## Draws so many tiles of a map, side by side on it. `kept`: what throws shade there, if that is known.
 func _draw(map: Map, tiles: Rect2i, kept: Array = []) -> void:
 	if kept.is_empty():
-		var all := Gathering.new(map, tiles, _to_sun, false)
-		all.go_on(INF)
-		kept = [all.solid_mesh(), all.thin_mesh()]
+		var all := _begin_gathering(map, tiles, _to_sun, false)
+		_gather(all, INF)
+		kept = _gathered(all)
 	var way := Vector2(_to_sun.x, _to_sun.z).normalized()
 	var on := Vector2(posmod(tiles.position.x, TILES), posmod(tiles.position.y, TILES)) / TILES
 	var size := Vector2(tiles.size) / TILES
@@ -453,74 +453,79 @@ func _draw(map: Map, tiles: Rect2i, kept: Array = []) -> void:
 			map.old.erase(tile)
 
 
-## Finds what throws its shade on a piece of the ground, as much of it at a time as there is time for.
-## `for_long`: and what will while the sun goes on as far as KEEPS.
+## What throws its shade on a piece of the ground, as far as that is found.
 class Gathering:
 	var map: Map
 	var tile: Vector2i
 	var to_sun: Vector3
-	var _piece: Rect2
-	var _way: Vector2
-	var _steep: float
-	var _wider := 0.0  # m to a metre of how long the shade is
-	var _chunks: Rect2i
-	var _next := 0
-	var _solids := _packed(GROUND, Vector3.ZERO, Vector3.RIGHT, Vector3.BACK, 0.0, 0.0, 0.0)
-	var _thins := PackedFloat32Array()
+	var piece: Rect2
+	var way: Vector2
+	var steep: float
+	var wider := 0.0  # m to a metre of how long the shade is
+	var chunks: Rect2i
+	var next := 0
+	var solid: PackedFloat32Array
+	var thin: PackedFloat32Array
 
-	func _init(p_map: Map, tiles: Rect2i, p_to_sun: Vector3, for_long: bool) -> void:
-		map = p_map
-		tile = tiles.position
-		to_sun = p_to_sun
-		_piece = Rect2(Vector2(tiles.position) * map.side, Vector2(tiles.size) * map.side)
-		_way = Vector2(to_sun.x, to_sun.z).normalized()
-		_steep = steepness(to_sun)
-		if for_long:
-			_steep = maxf(tan(atan(_steep) - acos(KEEPS)), LOWEST)
-			_wider = tan(acos(KEEPS)) / maxf(Vector2(to_sun.x, to_sun.z).length(), 0.1)  # (seen from above it turns the faster the higher it is)
-		var furthest := (_tallest + 4.0) / _steep
-		var all := _piece.merge(Rect2(_piece.position + _way * furthest, _piece.size)).grow(STICKS_OUT + furthest * _wider)
-		var from := Vector2i((all.position / CHUNK).floor())
-		_chunks = Rect2i(from, Vector2i((all.end / CHUNK).floor()) - from + Vector2i.ONE)
 
-	## For so long (µs). True when that was all.
-	func go_on(so_long: float) -> bool:
-		var began := Time.get_ticks_usec()
-		var fine := map.texel == NEAR
-		while _next < _chunks.get_area():
-			var chunk := _chunks.position + Vector2i(_next % _chunks.size.x, _next / _chunks.size.x)
-			_next += 1
-			var is_grown := fine and _grown.has(chunk)
-			if not is_grown and not _tall.has(chunk):
-				continue
-			var far := (maxf(_tall.get(chunk, 0.0), TREES if is_grown else 0.0) + 4.0) / _steep
-			var box := Rect2(Vector2(chunk) * CHUNK, Vector2.ONE * CHUNK).grow(STICKS_OUT)
-			if box.merge(Rect2(box.position - _way * far, box.size)).grow(far * _wider).intersects(_piece):
-				if _solid.has(chunk):
-					_solids.append_array(_solid[chunk])
-				if _thin.has(chunk):
-					_thins.append_array(_thin[chunk])
-				if is_grown:
-					_thins.append_array(_grown[chunk])
-			if Time.get_ticks_usec() - began > so_long:
-				return false
-		return true
+## `for_long`: and what will while the sun goes on as far as KEEPS.
+static func _begin_gathering(map: Map, tiles: Rect2i, to_sun: Vector3, for_long: bool) -> Gathering:
+	var g := Gathering.new()
+	g.map = map
+	g.tile = tiles.position
+	g.to_sun = to_sun
+	g.piece = Rect2(Vector2(tiles.position) * map.side, Vector2(tiles.size) * map.side)
+	g.way = Vector2(to_sun.x, to_sun.z).normalized()
+	g.steep = steepness(to_sun)
+	if for_long:
+		g.steep = maxf(tan(atan(g.steep) - acos(KEEPS)), LOWEST)
+		g.wider = tan(acos(KEEPS)) / maxf(Vector2(to_sun.x, to_sun.z).length(), 0.1)  # (seen from above it turns the faster the higher it is)
+	g.solid = _packed(GROUND, Vector3.ZERO, Vector3.RIGHT, Vector3.BACK, 0.0, 0.0, 0.0)
+	var furthest := (_tallest + 4.0) / g.steep
+	var all := g.piece.merge(Rect2(g.piece.position + g.way * furthest, g.piece.size)).grow(STICKS_OUT + furthest * g.wider)
+	var from := Vector2i((all.position / CHUNK).floor())
+	g.chunks = Rect2i(from, Vector2i((all.end / CHUNK).floor()) - from + Vector2i.ONE)
+	return g
 
-	func solid_mesh() -> MultiMesh:
-		return _mesh(_solids)
 
-	func thin_mesh() -> MultiMesh:
-		if _thins.is_empty():
-			_thins = crown(Vector3(_piece.position.x - 1000.0, 0, 0), 1.0, 0.0, 1.0)  # (none is on it: see _process)
-		return _mesh(_thins)
+## For so long (µs). True when that was all.
+static func _gather(g: Gathering, so_long: float) -> bool:
+	var began := Time.get_ticks_usec()
+	var fine := g.map.texel == NEAR
+	while g.next < g.chunks.get_area():
+		var chunk := g.chunks.position + Vector2i(g.next % g.chunks.size.x, g.next / g.chunks.size.x)
+		g.next += 1
+		var is_grown: bool = fine and _grown.has(chunk)
+		if not is_grown and not _tall.has(chunk):
+			continue
+		var tall: float = maxf(_tall.get(chunk, 0.0), TREES if is_grown else 0.0)
+		var far := (tall + 4.0) / g.steep
+		var box := Rect2(Vector2(chunk) * CHUNK, Vector2.ONE * CHUNK).grow(STICKS_OUT)
+		if box.merge(Rect2(box.position - g.way * far, box.size)).grow(far * g.wider).intersects(g.piece):
+			if _solid.has(chunk):
+				g.solid.append_array(_solid[chunk])
+			if _thin.has(chunk):
+				g.thin.append_array(_thin[chunk])
+			if is_grown:
+				g.thin.append_array(_grown[chunk])
+		if Time.get_ticks_usec() - began > so_long:
+			return false
+	return true
 
-	static func _mesh(with: PackedFloat32Array) -> MultiMesh:
+
+## [the mesh of what is solid, of what is thin].
+static func _gathered(g: Gathering) -> Array:
+	if g.thin.is_empty():
+		g.thin = crown(Vector3(g.piece.position.x - 1000.0, 0, 0), 1.0, 0.0, 1.0)  # (none is on it: see _process)
+	var out := []
+	for all: PackedFloat32Array in [g.solid, g.thin]:
 		var many := MultiMesh.new()
 		many.transform_format = MultiMesh.TRANSFORM_3D
 		many.mesh = _flat
-		many.instance_count = with.size() / EACH
-		many.buffer = with
-		return many
+		many.instance_count = all.size() / EACH
+		many.buffer = all
+		out.append(many)
+	return out
 
 
 ## Tells the shaders which part of each map is there: the widest square of tiles round the camera
