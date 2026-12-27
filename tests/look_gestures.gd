@@ -41,7 +41,9 @@ func run(look: Node) -> void:
 	var spares: bool = Screen.sparing
 	Screen.sparing = false
 	await _stand()
+	await _shift()
 	await _walk()
+	await _feet()
 	await _talk()
 	await _scene()
 	await _moods()
@@ -118,6 +120,49 @@ func _stand() -> void:
 	_clear(made)
 
 
+## One of them close by, who shifts to another way of standing, in every one of 48 pictures.
+func _shift() -> void:
+	var body := _person(Likeness.PEOPLE[3], _middle, PI - 0.3, true)
+	body.set("_stands_for", 0.1)
+	await _strip("gest_shift", Vector2i(130, 270), 48, 12, STEP, _middle + Vector3(0, 1.25, 5.0), _middle + Vector3(0, 0.90, 0), 22.0,
+		func(delta: float) -> void: body.animate(0.0, delta))
+	body.free()
+
+
+## One who sets off, stops and turns round, from the side, every tenth of a second: the camera stays, so
+## that what a foot does on the ground shows.
+func _feet() -> void:
+	var whose: Node3D = Node3D.new()
+	_main.add_child(whose)
+	whose.global_position = _middle + Vector3(-0.9, 0, 0)
+	whose.rotation.y = -PI * 0.5
+	var body := Humanoid.new()
+	body.configure("red", "denim", "skin", false)
+	body.comes_round = true
+	whose.add_child(body)
+	body.set("_stands_for", INF)
+	for step in 40:
+		body.animate(0.0, STEP)
+	body.be_close(true)
+	var person := PersonScript.new()
+	person.speed = 1.35
+	var now := {"room": 1.7, "still": 0.0}
+	await _strip("gest_feet", Vector2i(300, 240), 36, 6, 0.1, _middle + Vector3(0.1, 0.75, 5.2), _middle + Vector3(0.1, 0.62, 0), 25.0,
+		func(delta: float) -> void:
+			var pace := 0.0
+			if now["room"] > 0.02:
+				pace = person._eased(1.35, now["room"], delta)
+				now["room"] -= pace * delta
+			else:
+				now["still"] += delta
+				if now["still"] > 0.8 and whose.rotation.y < 0.0:
+					whose.rotation.y = PI * 0.25
+			whose.position.x += pace * delta
+			body.animate(pace, delta))
+	person.free()
+	whose.free()
+
+
 ## Five who walk, from the side, a tenth of a second apart: one of no kind, an old man, a heavy one, a
 ## woman, and one with a bag in his hand.
 func _walk() -> void:
@@ -157,7 +202,7 @@ func _talk() -> void:
 			var how: Array = Likeness.PEOPLE[[2, 1, 5][i]]
 			who.append(Strangers.make(_main, _main, dice, _middle, &"pedestrian", {"shirt": how[0], "pants": how[1], "skin": how[2], "hijab": how[3], "build": how[4]}))
 		for i in many:
-			var turn := TAU * i / many + (PI * 0.5 if many == 2 else 0.4)
+			var turn := TAU * i / many + (PI * 0.5 if many == 2 else PI)
 			var out := Vector3(sin(turn), 0, cos(turn)) * (0.42 + 0.09 * many)
 			who[i].do({"pose": "talk", "company": who, "face": atan2(out.x, out.z), "seconds": 60.0})
 			who[i].needed = true
@@ -169,15 +214,15 @@ func _talk() -> void:
 				one._work(delta)
 		for i in 60:
 			goes.call(STEP)
-		await _strip("gest_talk_%d" % many, Vector2i(220, 300), 14, 7, 0.8, _middle + Vector3(0, 1.35, 4.6), _middle + Vector3(0, 0.98, 0), 25.0, goes)
+		await _strip("gest_talk_%d" % many, Vector2i(250, 300), 14, 7, 0.8, _middle + Vector3(0, 1.35, 4.6), _middle + Vector3(0, 0.98, 0), 25.0, goes)
 		_clear(who)
 
 
 ## Two of a scene who have lines in turn, as core/mission_run.gd has them say them.
 func _scene() -> void:
 	var made: Array[Node3D] = [
-		_person(Likeness.PEOPLE[0], _middle + Vector3(-0.55, 0, 0), PI * 1.5 + 0.35, true),
-		_person(Likeness.PEOPLE[1], _middle + Vector3(0.55, 0, 0), PI * 0.5 - 0.35, true)]
+		_person(Likeness.PEOPLE[0], _middle + Vector3(-0.42, 0, 0), PI * 1.5 + 0.35, true),
+		_person(Likeness.PEOPLE[1], _middle + Vector3(0.42, 0, 0), PI * 0.5 - 0.35, true)]
 	var turn := {"left": 0.0, "whose": 1}
 	var goes := func(delta: float) -> void:
 		turn["left"] -= delta
@@ -190,8 +235,8 @@ func _scene() -> void:
 			speaks.speak(3.2, hears)
 		for body in made:
 			body.animate(0.0, delta)
-	await _strip("gest_scene", Vector2i(260, 300), 12, 6, 0.6, _middle + Vector3(0, 1.45, 3.4), _middle + Vector3(0, 1.28, 0), 24.0, goes)
-	await _strip("gest_scene_near", Vector2i(230, 230), 14, 7, 0.4, _middle + Vector3(0.15, 1.62, 1.25), _middle + Vector3(-0.55, 1.60, 0), 17.0, goes)
+	await _strip("gest_scene", Vector2i(300, 300), 12, 6, 0.6, _middle + Vector3(0, 1.45, 3.4), _middle + Vector3(0, 1.22, 0), 26.0, goes)
+	await _strip("gest_scene_near", Vector2i(230, 230), 14, 7, 0.4, _middle + Vector3(0.15, 1.62, 1.25), _middle + Vector3(-0.42, 1.60, 0), 17.0, goes)
 	_clear(made)
 
 

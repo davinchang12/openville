@@ -3,6 +3,7 @@ extends SceneTree
 ## sixty who do what a street does, near and far. (Run on an older core/ too, on the same machine.)
 ## Run with: godot --headless --path . -s res://tests/bench_moves.gd
 
+const Feet := preload("res://tests/feet.gd")
 const STEP := 1.0 / 60.0
 const MANY := 60
 const STEPS := 600
@@ -30,6 +31,7 @@ func _run() -> void:
 	await process_frame
 	# What each of them does: how fast they go (m/s), the pose, how far off they are (m).
 	var kinds := {
+		"standing, 5 m": func(_i: int) -> Array: return [0.0, "stand", 5.0],
 		"standing, 10 m": func(_i: int) -> Array: return [0.0, "stand", 10.0],
 		"walking, 10 m": func(i: int) -> Array: return [1.1 + 0.1 * (i % 6), "stand", 10.0],
 		"talking, 10 m": func(_i: int) -> Array: return [0.0, "talk", 10.0],
@@ -60,6 +62,9 @@ func _run() -> void:
 				took += Time.get_ticks_usec() - from
 			least = minf(least, took / float(STEPS / GOES * MANY))
 		print("BENCH a person %s: %.2f us a picture" % [what, least])
+	for part: Dictionary in [Feet.measured(root, humanoid, load("res://core/person.gd"))]:
+		for what: String in part:
+			print("BENCH feet, %s: %.1f cm slid a time, %.1f at the most; %.1f mm in one picture at the most, an ankle %.1f cm" % [what, part[what]["mean"] * 100.0, part[what]["worst"] * 100.0, part[what]["slip"] * 1000.0, part[what]["jump"] * 100.0])
 	print("BENCH bones set and shown: %s" % _shown(bodies))
 	quit()
 

@@ -5,6 +5,8 @@ const Humanoid := preload("res://core/humanoid.gd")
 const Body := preload("res://core/body_mesh.gd")
 const Motion := preload("res://core/body_motion.gd")
 const Props := preload("res://core/hand_props.gd")
+const PersonScript := preload("res://core/person.gd")
+const Feet := preload("res://tests/feet.gd")
 const STEP := 1.0 / 60.0
 
 var _t: Node
@@ -19,6 +21,9 @@ func run(t: Node) -> void:
 	_tones()
 	_dressed()
 	_stances()
+	_shifts()
+	_every_picture()
+	_on_their_feet()
 	_walks()
 	_crowd()
 	_comes_round()
@@ -36,6 +41,7 @@ func _made(shirt := "red", pants := "denim", skin := "skin", hijab := false, cap
 	body.configure(shirt, pants, skin, hijab)
 	body.cap = cap
 	_t.add_child(body)
+	body._stands_for = INF  # (they stand as they are told to: `_shifts` is about how they go on)
 	return body
 
 
@@ -290,6 +296,99 @@ func _stances() -> void:
 			body.animate(0.0, STEP)
 		up.append(_palm(body, 1).y / body._size)
 	_t.check(up[0] > 1.1 and up[1] < 0.95, "arms are crossed only with nothing in the hands (a hand %.2f m up, %.2f with something in it)" % up)
+	body.free()
+
+
+## How far apart two are in how they hold themselves: the most by which a limb of one is turned from
+## the other's (degrees).
+func _unlike(one: Node3D, other: Node3D) -> float:
+	var most := 0.0
+	for bone in Body.BONES:
+		most = maxf(most, rad_to_deg(one._pelvis.get_bone_pose_rotation(bone).angle_to(other._pelvis.get_bone_pose_rotation(bone))))
+	return most
+
+
+## Nobody stands one way for good, nobody does what whoever is next to them does, and going from one way
+## to another nothing jumps and no foot slides.
+func _shifts() -> void:
+	var row: Array[Node3D] = []
+	var ways: Array[Dictionary] = []
+	for i in 8:
+		var one := _made(["red", "blue", "white", "mustard", "navy", "teal_dark", "green", "yellow"][i], "denim", ["skin_light", "skin_tan", "skin_dark"][i % 3])
+		one.position.x = i * 0.9
+		one._stands_for = 1.0 + i
+		one.be_close(true)
+		one.settle()
+		row.append(one)
+		ways.append({})
+	var was: Array[PackedVector3Array] = []
+	var alike := 0
+	var asked := 0
+	var jump := 0.0
+	var slid := 0.0
+	var together := 0
+	var busy := 0
+	for step in 60 * 45:
+		var shifting := 0
+		for i in row.size():
+			var one := row[i]
+			one.animate(0.0, STEP)
+			if one.is_processing():
+				one._process(STEP)
+			ways[i][one._way] = true
+			shifting += 1 if one._blend < 1.0 else 0
+			var now := PackedVector3Array([_joint(one, Body.HEAD), _joint(one, Body.HIPS), _palm(one, 0), _palm(one, 1), _sole(one, 0), _sole(one, 1), one.foot(0).origin, one.foot(1).origin])
+			if step > 0:
+				for k in 4:
+					jump = maxf(jump, now[k].distance_to(was[i][k]))
+				for which in 2:
+					# (On the ground, before and after.)
+					if now[4 + which].y < 0.004 and was[i][4 + which].y < 0.004:
+						var goes := now[6 + which] - was[i][6 + which]
+						slid = maxf(slid, Vector2(goes.x, goes.z).length())
+				was[i] = now
+			else:
+				was.append(now)
+		busy = maxi(busy, shifting)
+		if step % 30 == 0:
+			for i in row.size() - 1:
+				asked += 1
+				alike += 1 if _unlike(row[i], row[i + 1]) < 12.0 else 0
+	var fewest: int = ways.map(func(one: Dictionary) -> int: return one.size()).min()
+	_t.check(fewest >= 2 and ways.reduce(func(sum: int, one: Dictionary) -> int: return sum + one.size(), 0) >= 20, "in three quarters of a minute everybody has stood in more than one way (%d at the least)" % fewest)
+	_t.check(alike == 0, "two who stand side by side are never in the same pose (%d of %d times)" % [alike, asked])
+	_t.check(busy <= 5, "nor do they all shift at once (%d of 8 at the most)" % busy)
+	_t.check(jump < 0.035, "from one way to stand to another nothing jumps (%.1f cm in a picture at the most)" % (jump * 100.0))
+	_t.check(slid < 0.004, "and a foot is lifted and put down, not slid (%.1f mm in a picture at the most)" % (slid * 1000.0))
+	for one in row:
+		one.free()
+
+
+## Setting off, stopping and turning round, what is on the ground of a foot stays where it is, and
+## nothing jumps.
+func _on_their_feet() -> void:
+	var feet := Feet.measured(_t, Humanoid, PersonScript)
+	for part: String in Feet.PARTS:
+		var one: Dictionary = feet[part]
+		_t.check(one["worst"] < {"setting off": 0.08, "stopping": 0.04, "turning": 0.08}[part], "%s, a foot stays where it is on the ground (it slides %.1f cm a time, %.1f at the most)" % [part, one["mean"] * 100.0, one["worst"] * 100.0])
+		_t.check(one["jump"] < 0.11, "and no leg jumps (an ankle goes %.1f cm in a picture at the most, %s)" % [one["jump"] * 100.0, part])
+
+
+## Whoever stands close by moves in every picture, not only when their table has another row.
+func _every_picture() -> void:
+	var body := _made()
+	body.settle()
+	var still := 0
+	var most := 0.0
+	var last := Transform3D.IDENTITY
+	for step in 300:
+		body.animate(0.0, STEP)
+		var now: Transform3D = body._pelvis.get_bone_global_pose(Body.HEAD)
+		if step > 0:
+			still += 1 if now == last else 0
+			most = maxf(most, rad_to_deg(now.basis.get_rotation_quaternion().angle_to(last.basis.get_rotation_quaternion())))
+		last = now
+	_t.check(still < 5 and most < 1.6, "somebody who stands close by moves in every picture (all but %d of 300), the head by %.1f degrees at the most" % [still, most])
 	body.free()
 
 

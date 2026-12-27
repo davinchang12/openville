@@ -135,8 +135,36 @@ const PICK_UP := 16.0
 const STEPPING := [Body.HIPS, Body.THIGH_L, Body.THIGH_R, Body.SHIN_L, Body.SHIN_R, Body.FOOT_L, Body.FOOT_R]
 const RUN_IN := ["shorts", "leggings", "slim"]
 const SETTLES := 26.0
-## Coming round (rad/s): at the most, and the last little of it. On the spot the feet step
-## meanwhile as if going this fast (m/s), in quick short steps (so many times as often).
+## How long somebody stands one way before they shift to another (s, from and to), and how long that
+## takes; and the same coming to a stop, and setting off.
+const STANDS := Vector2(4.5, 13.0)
+const SHIFTS := 0.8
+const SHIFTING := ["stand", "phone", "talk", "film", "read", "serve", "umbrella", "shield"]
+const STOPS := 0.42
+const SETS_OFF := 0.3
+## Whoever stands nearer to the camera than this (m) moves in every picture, beyond that as often as
+## there is another row of the table; and nearer than that their feet are put one after the other.
+const EVERY_PICTURE := 9.0
+const FEET_SEEN := 16.0
+## A foot that is not where it should be is lifted and put there: how long that takes (s; in a turn as
+## little as the second of these), how high it goes (m, and so much more for each metre it covers).
+## One that is off by less than CLOSE_BY (m; a radian counts as so many of them) stays.
+const LIFTED := Vector2(0.34, 0.20)
+const LIFT := Vector2(0.012, 0.10)
+const CLOSE_BY := 0.015
+const TOES_COUNT := 0.14
+## How fast a foot rolls on the ground (radians/s).
+const ROLLS := 5.0
+## Under somebody who turns, a foot on the ground is wrung no further than this (radians). Whoever is
+## carried along by what they stand on (m/s, a train), or is this far (m) from their feet, has them
+## under them.
+const WRUNG := 0.9
+const CARRIED := 1.0
+const TOO_FAR := 0.95
+## Setting off no faster than this (m/s) the foot that carries stays where it is until its step is over.
+const UNHURRIED := 2.4
+## Coming round (rad/s): at the most, and the last little of it. Across a street, on the spot, the feet
+## step meanwhile as if going this fast (m/s), in quick short steps (so many times as often).
 const ROUND := Vector2(4.6, 1.2)
 const ON_THE_SPOT := 0.5
 const QUICK_STEPS := 2.2
@@ -241,6 +269,41 @@ var _manner := Motion.ANYHOW
 ## How they stand.
 var _stand: Motion.Gait
 var _way := Motion.LOOSE
+## The ways they have of standing, which of them it is, how much longer yet (s), and a number of their
+## own that is another each time.
+var _ways: Array[int] = []
+var _which := 0
+var _stands_for := 0.0
+var _beat := 0.0
+## How fast they breathe, beside others.
+var _slowly := 1.0
+## Which row of which table the bones are as (-1: of none).
+var _row := -1
+var _row_of: Motion.Gait
+## How far off the camera is (m), and whether the bones go over to the next way to stand (not by `_process`,
+## as from pose to pose: `animate` takes them there).
+var _far_off := 0.0
+var _eases := false
+## Their feet stand where they stood and are put where they should be one after the other. Where in the
+## world each ankle is with the sole level (y: how high, on a body 1.76 m tall, Body.ANKLE on the ground),
+## which way its toes point, and how far up they are (radians); which foot is in the air (-1: none), how far
+## that is on its way, and out of what.
+var _steps := false
+var _stood: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _toes: Array[float] = [0.0, 0.0]
+var _tips: Array[float] = [0.0, 0.0]
+var _lifts := -1
+var _lift := 0.0
+var _lift_from := Vector3.ZERO
+var _lift_toes := 0.0
+var _lift_tip := 0.0
+var _was_at := Vector3.ZERO
+var _legs: Array[Quaternion] = []
+## They set off: each foot stays until its step is over, then goes over to the walk (how far: 0 to 1,
+## -1: it stays yet). And how long the last step of theirs took (s).
+var _sets_off := false
+var _gone: Array[float] = [-1.0, -1.0]
+var _took := 0.0
 ## Frames let go by between two moves, and the time in them.
 var _every := 1
 var _frame := 0
@@ -524,15 +587,23 @@ func _ready() -> void:
 	_idle = _own(4, 97) / 97.0
 	_phase = _own(5, 97) / 97.0
 	_moment = _own(14, 97) / 97.0
+	_beat = _own(36, 97) / 97.0
+	_slowly = 0.8 + 0.4 * _own(37, 97) / 97.0
+	_stands_for = STANDS.y * _own(38, 97) / 97.0
 	_skirt = Body.hangs(_dressed.get("legs", _by_nature["legs"]))
-	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.ONE_POCKET, Motion.BEHIND, Motion.CROSSED, Motion.EASY_RIGHT, Motion.ON_HIP, Motion.POCKETS, Motion.HOLDS_ARM, Motion.ONE_POCKET]
+	var ways: Array[int] = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.TEXTING, Motion.EASY_LEFT, Motion.ONE_POCKET, Motion.BEHIND, Motion.CROSSED, Motion.EASY_LEFT, Motion.ON_HIP, Motion.POCKETS, Motion.HOLDS_ARM, Motion.TEXTING, Motion.CROSSED_LEFT, Motion.EASY_RIGHT, Motion.FRONT]
 	if uniform:
 		ways = [Motion.BELT, Motion.BELT, Motion.BEHIND, Motion.EASY_RIGHT]
 	elif _dressed.is_empty() and Body.hangs(_by_nature["legs"]) or _by_nature["top"] == "bare":
-		ways = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.EASY_LEFT, Motion.HOLDS_ARM, Motion.ON_HIP, Motion.CROSSED]  # (no pockets)
+		ways = [Motion.LOOSE, Motion.EASY_RIGHT, Motion.FRONT, Motion.LEFT_ON_HIP, Motion.TEXTING, Motion.EASY_LEFT, Motion.HOLDS_ARM, Motion.ON_HIP, Motion.CROSSED_LEFT, Motion.CROSSED]  # (no pockets)
 	elif not _dressed.is_empty():
 		ways = [Motion.EASY_LEFT, Motion.EASY_RIGHT]  # (you: the hands stay free for whatever comes next)
-	_way = ways[_own(13, ways.size())]
+	# (Three of them are theirs, never one twice running.)
+	var first := _own(13, ways.size())
+	var on := 1 + _own(39, ways.size() - 1)
+	for k in 3:
+		_ways.append(ways[(first + k * on) % ways.size()])
+	_way = _ways[0]
 	_choose_stand()
 	if _dressed.is_empty():
 		_manner = Motion.OLD if _by_nature["age"] > 0.72 else Motion.HEAVY if weight > 0.6 else Motion.ANYHOW if uniform else [Motion.ANYHOW, Motion.BRISK, Motion.SWAYING if _by_nature["woman"] else Motion.SLOUCHED, Motion.SLOUCHED if wardrobe in ["night", "beach"] else Motion.BRISK, Motion.STROLLING, Motion.TRIM][_own(32, 6)]
@@ -655,13 +726,20 @@ func _turn_head(delta: float) -> void:
 func grip(hand: int, closed: float) -> void:
 	holding[hand] = closed
 	_choose_stand()
+	if _pelvis:
+		_take_in_hand()
 	close_hands()
 
 
 ## Their own way to stand, unless its hands are where they cannot be with something in them.
 func _choose_stand() -> void:
 	var busy: bool = holding[0] > 0.0 or holding[1] > 0.0
-	_stand = Motion.standing(Motion.EASY_LEFT if busy and Motion.HANDS.has(_way) else _way)
+	_stand = Motion.standing(_hands_free() if busy and Motion.HANDS.has(_way) else _way)
+
+
+## On the same leg, with the hands at nothing.
+func _hands_free() -> int:
+	return Motion.EASY_RIGHT if float(Motion.CARRIES.get(_way, -1.0)) > 0.0 else Motion.EASY_LEFT
 
 
 ## The hands as the pose has them, or round what is in them.
@@ -715,7 +793,7 @@ func _at_rest() -> Motion.Gait:
 	if low or pose == "crouch":
 		return Motion.standing(Motion.CROUCHED)
 	# (One arm up, the other neither holds on to it nor stays folded.)
-	return Motion.standing(Motion.EASY_LEFT) if (phoning or Motion.UPPER.has(pose)) and Motion.HANDS.has(_way) else _stand
+	return Motion.standing(_hands_free()) if (phoning or Motion.UPPER.has(pose)) and Motion.HANDS.has(_way) else _stand
 
 
 func set_pose(p_pose: String) -> void:
@@ -727,15 +805,18 @@ func set_pose(p_pose: String) -> void:
 	_limp = null
 	# (Raising the arms or getting low, they walk on: the legs keep their step.)
 	var walks_on := on_their_feet() and pose != p_pose
+	var stood := walks_on and _pace == 0.0 and not _loose
 	pose = p_pose
 	if _pelvis == null:
 		return
+	if stood and _on_foot and _far_off < FEET_SEEN and not _at_rest().feet.is_empty():
+		_keep_feet()
+	else:
+		_let_go()
 	if comes_round:
 		_come_round(0.0)
-	_from.clear()
-	for bone in Body.BONES:
-		_from.append(_pelvis.get_bone_pose_rotation(bone))
-	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
+	_go_from_here()
+	_eases = false
 	if _loose:
 		_loose_from = _pelvis.transform
 		_loose_to = _from.duplicate()
@@ -824,6 +905,8 @@ func _to_grip(out: Array[Quaternion], i: int) -> Vector3:
 
 ## At once in the pose they were going into.
 func settle() -> void:
+	_let_go()
+	_eases = false
 	if (_limp or _loose) and pose in FELLED:
 		_lie_as_posed()
 	_blend = 1.0
@@ -869,7 +952,7 @@ func _raise(how: Motion.Upper) -> void:
 
 ## Shows what the pose has them hold, made the first time.
 func _take_in_hand() -> void:
-	var calls := phoning or pose == "phone"
+	var calls := phoning or pose == "phone" or (pose == "stand" and _way == Motion.TEXTING and not low and not carrying and holding == [0.0, 0.0])
 	if calls and _phone == null:
 		_phone = _telephone()
 	if _phone:
@@ -918,6 +1001,19 @@ func _telephone() -> BoneAttachment3D:
 
 ## Puts the bones where they are wanted, or as far on the way there as they have come.
 func _show() -> void:
+	_put_bones()
+	_row = -1
+	if _steps:
+		_set_feet()
+
+
+func _put_bones() -> void:
+	if _eases:
+		var part := smoothstep(0.0, 1.0, _blend)
+		for bone in Body.BONES:
+			_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(_to[bone], part))
+		_pelvis.set_bone_pose_position(Body.HIPS, _hips_from.lerp(_hips_to, part))
+		return
 	if _blend >= 1.0:
 		for bone in Body.BONES:
 			_pelvis.set_bone_pose_rotation(bone, _to[bone])
@@ -969,7 +1065,7 @@ func _process(delta: float) -> void:
 		return
 	if _risen < 1.0:
 		_rise_on(delta)
-	elif _blend < 1.0:
+	elif _blend < 1.0 and not _eases:
 		_blend = minf(1.0, _blend + delta / _change)
 		_show()
 	if _behind != 0.0 and not on_their_feet():
@@ -990,7 +1086,7 @@ func _process(delta: float) -> void:
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
 		_show_face()
-	if _blend >= 1.0 and _risen >= 1.0 and _jolt <= 0.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or on_their_feet()):
+	if (_blend >= 1.0 or _eases) and _risen >= 1.0 and _jolt <= 0.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or on_their_feet()):
 		set_process(false)
 
 
@@ -1054,8 +1150,8 @@ func animate(speed: float, delta: float) -> void:
 	if _look <= 0.0:
 		_look = 0.5
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-		var far := camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
-		_every = 1 if far < FAR[0] else (2 if far < FAR[1] else 3)
+		_far_off = camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
+		_every = 1 if _far_off < FAR[0] else (2 if _far_off < FAR[1] else 3)
 	if comes_round and (_behind != 0.0 or get_parent_node_3d().rotation.y != _owner_faced):
 		if _every == 1 and _moved_in - moved < UP_TO_DATE:
 			_come_round(delta)
@@ -1065,9 +1161,27 @@ func animate(speed: float, delta: float) -> void:
 		_carry_weight(speed, delta)
 	var keeps_on := speed == _asked
 	_asked = speed
-	# (Coming round where they stand, they step.)
+	_took = delta
+	if _eases:
+		_blend = minf(1.0, _blend + delta / _change)
+		_eases = _blend < 1.0
+	# (Coming round where they stand, they step: from near one foot after the other is put where it
+	# should be, and so they stop. Setting off, the leg goes first that nothing rests on.)
 	var goes := speed
 	var steps := _behind != 0.0 and speed == 0.0 and absf(_behind) > NEEDS_STEPS
+	if speed == 0.0:
+		if (_pace > 0.0 or steps) and (not _steps or _sets_off) and _minds_feet():
+			_keep_feet()
+			if _pace > 0.0:
+				_pace = 0.0
+				_ease_into(STOPS)
+				_stands_for = maxf(_stands_for, 1.5)
+				if _runs:
+					_runs = false
+					close_hands()
+		steps = steps and not _steps
+	elif _pace == 0.0:
+		_set_off(speed)
 	if steps:
 		goes = ON_THE_SPOT
 		if _pace == 0.0:
@@ -1088,7 +1202,7 @@ func animate(speed: float, delta: float) -> void:
 		way = -1.0 if back else 1.0
 	if _acts and Motion.upper(pose).seconds > 0.0:
 		_moment = fmod(_moment + delta / Motion.upper(pose).seconds, 1.0)
-	var free := _blend >= 1.0 and _punch <= 0.0 and not carrying and not phoning and not _acts and _aside == 0.0 and twist == 0.0
+	var free := (_blend >= 1.0 and not _sets_off) and _punch <= 0.0 and not carrying and not phoning and not _acts and _aside == 0.0 and twist == 0.0
 	var crouched := low or pose == "crouch"
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
@@ -1105,6 +1219,7 @@ func animate(speed: float, delta: float) -> void:
 		_phase = fposmod(_phase + way * speed * delta / (_gait.cycle * _size), 1.0)
 		step = int(_phase * Motion.KEPT)
 		if free:
+			_row = -1
 			var turns := _gait.turns
 			var row := step * Body.BONES
 			for bone in Body.BONES:
@@ -1120,9 +1235,18 @@ func animate(speed: float, delta: float) -> void:
 		# Between two: standing and the slowest walk, or two speeds.
 		one = _at_rest()
 		two = one
-		_idle = fmod(_idle + delta / one.seconds, 1.0)
+		_idle = fmod(_idle + delta / (one.seconds * _slowly), 1.0)
 		at = int(_idle * Motion.KEPT)
 		step = at
+		if _pace == 0.0 and _blend >= 1.0 and not low and pose in SHIFTING:
+			_stands_for -= delta
+			if _stands_for <= 0.0:
+				_shift()
+				one = _at_rest()
+				two = one
+				free = free and _blend >= 1.0
+		if _steps and not _sets_off:
+			_step_on(one, delta)
 		if _pace > 0.01:
 			var i := 0
 			while i < Motion.SPEEDS.size() - 1 and _pace > Motion.SPEEDS[i]:
@@ -1140,19 +1264,19 @@ func animate(speed: float, delta: float) -> void:
 			step = int(_phase * Motion.KEPT)
 			if i > 0:
 				at = step
+	if free and share == 0.0:
+		_hold_still(one, at)
+		return
 	_hips_to = one.hips[at].lerp(two.hips[step], share)
 	var from := at * Body.BONES
 	var to := step * Body.BONES
-	if free and share == 0.0:
-		var still := one.turns
-		for bone in Body.BONES:
-			_pelvis.set_bone_pose_rotation(bone, still[from + bone])
-		_pelvis.set_bone_pose_position(Body.HIPS, _hips_to)
-		return
 	var slower := one.turns
 	var faster := two.turns
-	for bone in Body.BONES:
-		_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
+	if share == 0.0:
+		_to = slower.slice(from, from + Body.BONES)
+	else:
+		for bone in Body.BONES:
+			_to[bone] = slower[from + bone].slerp(faster[to + bone], share)
 	if _close and at == step and share > 0.0:
 		var next := (step + 1) % Motion.KEPT * Body.BONES
 		var part := _phase * Motion.KEPT - step
@@ -1170,6 +1294,244 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+
+
+## As a row of a table has whoever stands. (Those last for several pictures: further off only a new one is
+## told to the skeleton, up close they go from one to the next.)
+func _hold_still(still: Motion.Gait, at: int) -> void:
+	var turns := still.turns
+	var row := at * Body.BONES
+	if _far_off < EVERY_PICTURE:
+		var next := (at + 1) % Motion.KEPT
+		var part := _idle * Motion.KEPT - at
+		var then := next * Body.BONES
+		for bone in Body.BONES:
+			_pelvis.set_bone_pose_rotation(bone, turns[row + bone].slerp(turns[then + bone], part))
+		_pelvis.set_bone_pose_position(Body.HIPS, still.hips[at].lerp(still.hips[next], part))
+		_row = -1
+	elif at != _row or still != _row_of or _steps or is_processing():
+		_row = at
+		_row_of = still
+		for bone in Body.BONES:
+			_pelvis.set_bone_pose_rotation(bone, turns[row + bone])
+		_pelvis.set_bone_pose_position(Body.HIPS, still.hips[at])
+	if _steps:
+		_set_feet()
+
+
+# --- The feet of whoever stands, stops and sets off ----------------------------------------------
+
+## From here on the bones go from how they are now.
+func _go_from_here() -> void:
+	_from.clear()
+	for bone in Body.BONES:
+		_from.append(_pelvis.get_bone_pose_rotation(bone))
+	if _turned != Vector2.ZERO and _from[Body.HEAD].is_equal_approx(_head_is):
+		_from[Body.HEAD] = _head_was  # (`_turn_head` puts the rest on top of it)
+	_hips_from = _pelvis.get_bone_pose_position(Body.HIPS)
+
+
+## To how `animate` will have them, in so many seconds. (Out of another pose they are on their way there.)
+func _ease_into(seconds: float) -> void:
+	if _blend < 1.0 and not _eases:
+		return
+	_go_from_here()
+	_blend = 0.0
+	_change = seconds
+	_eases = true
+
+
+## Another of their ways to stand: the weight goes over, the hands do something else, and the feet follow.
+func _shift() -> void:
+	_beat = fmod(_beat + 0.381966, 1.0)
+	_stands_for = lerpf(STANDS.x, STANDS.y, _beat)
+	_which = (_which + 1) % _ways.size()
+	if _ways[_which] == _way or _every > 2:
+		return
+	_way = _ways[_which]
+	_choose_stand()
+	if _minds_feet():
+		_keep_feet()
+	_ease_into(SHIFTS)
+	_take_in_hand()
+	close_hands()
+
+
+## Near enough for anybody to see where they put their feet, and on them.
+func _minds_feet() -> bool:
+	return _far_off < FEET_SEEN and not _loose and heading == 0.0 and _aside == 0.0 and is_inside_tree() and not _at_rest().feet.is_empty()
+
+
+## Their feet stay on the ground where they are, from now on until each has been put elsewhere.
+func _keep_feet() -> void:
+	if _pelvis == null or not is_inside_tree():
+		return
+	var here := global_transform
+	for i in 2:
+		var at := foot(i)
+		var ahead := -at.basis.z.normalized()
+		_tips[i] = asin(clampf(ahead.y, -1.0, 1.0))
+		ahead = (here.basis * Vector3(ahead.x, 0.0, ahead.z)).normalized()
+		var over := Motion.rolled(_tips[i])
+		_stood[i] = here * at.origin - ahead * over.x * _size
+		_stood[i].y = maxf(Body.ANKLE, Body.ANKLE + at.origin.y / _size - over.y)
+		_toes[i] = atan2(-ahead.x, -ahead.z)
+	_was_at = here.origin
+	_lifts = -1
+	_sets_off = false
+	_steps = true
+
+
+## The feet are where the pose and the walk have them again.
+func _let_go() -> void:
+	_steps = false
+	_sets_off = false
+
+
+## The leg first that nothing rests on.
+func _set_off(speed: float) -> void:
+	var first := 1 if Motion.CARRIES.get(_way, 1.0 if _beat < 0.5 else -1.0) < 0.0 else 0
+	if _steps and _lifts >= 0:
+		first = _lifts
+	# (Its step on the ground is over, the other's a third.)
+	_phase = fposmod(Motion.ON_THE_GROUND + 0.02 + 0.14 * _beat - 0.5 * first, 1.0)
+	if speed > UNHURRIED or not _minds_feet():
+		_let_go()
+		return
+	if not _steps:
+		_keep_feet()
+	_sets_off = true
+	_gone[0] = -1.0
+	_gone[1] = -1.0
+	_ease_into(SETS_OFF)
+
+
+## Where a foot of somebody who stands so should be, in the world.
+func _should_stand(still: Motion.Gait, i: int, here: Transform3D) -> Vector3:
+	var out := here * (still.feet[i] * _size)
+	out.y = Body.ANKLE
+	return out
+
+
+func _step_on(still: Motion.Gait, delta: float) -> void:
+	var here := global_transform
+	if still.feet.is_empty() or here.origin.distance_to(_was_at) > CARRIED * delta + 0.01:
+		_let_go()
+		return
+	_was_at = here.origin
+	var faces := here.basis.get_euler().y
+	if _lifts < 0:
+		var most := CLOSE_BY
+		var left := 0.0
+		for i in 2:
+			var side := -1.0 if i == 0 else 1.0
+			var to := _should_stand(still, i, here)
+			var off := Vector2(to.x - _stood[i].x, to.z - _stood[i].z).length()
+			off += absf(wrapf(faces - side * still.toes[i] - _toes[i], -PI, PI)) * TOES_COUNT
+			left = maxf(left, off + absf(_tips[i]))
+			if _stood[i].y > Body.ANKLE + 0.01:
+				off += 1.0  # (in the air as it is)
+			elif off > CLOSE_BY and Motion.CARRIES.get(_way, 0.0) == side:
+				off += 0.05  # (it will carry: until then the other does)
+			if off > most:
+				most = off
+				_lifts = i
+		if _lifts < 0:
+			# (What little is left, without anybody seeing it.)
+			for i in 2:
+				_stood[i] = _stood[i].move_toward(_should_stand(still, i, here), 0.05 * delta)
+				var toes := faces - (-1.0 if i == 0 else 1.0) * still.toes[i]
+				_toes[i] = toes + move_toward(wrapf(_toes[i] - toes, -PI, PI), 0.0, 0.4 * delta)
+				_tips[i] = move_toward(_tips[i], 0.0, ROLLS * delta)
+			_steps = left > 0.001 or _blend < 1.0 or _behind != 0.0
+			return
+		_lift = 0.0
+		_lift_from = _stood[_lifts]
+		_lift_toes = _toes[_lifts]
+		_lift_tip = _tips[_lifts]
+	var to := _should_stand(still, _lifts, here)
+	var toes := faces - (-1.0 if _lifts == 0 else 1.0) * still.toes[_lifts]
+	var far := Vector2(to.x - _lift_from.x, to.z - _lift_from.z).length()
+	_lift = minf(1.0, _lift + delta / lerpf(LIFTED.x, LIFTED.y, clampf(absf(_behind), 0.0, 1.0)))
+	var share := smoothstep(0.0, 1.0, _lift)
+	var up := sin(PI * _lift)
+	_stood[_lifts] = _lift_from.lerp(to, share) + Vector3(0.0, up * (LIFT.x + LIFT.y * far), 0.0)
+	_toes[_lifts] = lerp_angle(_lift_toes, toes, share)
+	_tips[_lifts] = lerpf(_lift_tip, 0.0, share) - up * minf(0.30, 0.08 + far)
+	var other := 1 - _lifts
+	_tips[other] = move_toward(_tips[other], 0.0, ROLLS * delta)
+	var wrung := wrapf(_toes[other] - faces, -PI, PI)
+	if absf(wrung) > WRUNG:
+		_toes[other] = faces + signf(wrung) * WRUNG
+	if _lift >= 1.0:
+		_lifts = -1
+
+
+## The legs to where the feet are, from wherever the hips have come to: no higher than the legs are
+## long, and a little over the foot that is down while the other is in the air.
+func _set_feet() -> void:
+	if _legs.is_empty():
+		_legs.resize(Body.BONES)
+	var here := global_transform
+	if _sets_off:
+		_go_over(here)
+	var hips := _pelvis.get_bone_pose_rotation(Body.HIPS)
+	var middle := _pelvis.get_bone_pose_position(Body.HIPS) + Vector3(0.0, Body.HIP_HEIGHT, 0.0)
+	if _lifts >= 0 and not _sets_off:
+		middle.x += (0.016 if _lifts == 0 else -0.016) * sin(PI * _lift)
+	var there := here.affine_inverse()
+	var faces := here.basis.get_euler().y
+	var inside := _pelvis.transform.affine_inverse()
+	var ankles: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var sinks := 0.0
+	for i in 2:
+		var over := Motion.rolled(_tips[i])
+		var at := there * (_stood[i] + Vector3(-sin(_toes[i]), 0.0, -cos(_toes[i])) * over.x * _size)
+		at.y = (_stood[i].y + over.y - Body.ANKLE) * _size
+		ankles[i] = inside * at + Vector3(0.0, Body.HIP_HEIGHT, 0.0)
+		var socket := middle + hips * Vector3(-0.092 if i == 0 else 0.092, 0.0, 0.0)
+		var off := Vector2(ankles[i].x - socket.x, ankles[i].z - socket.z).length_squared()
+		if off > TOO_FAR * TOO_FAR:
+			_let_go()  # (put somewhere else since)
+			return
+		# (Less for one that leaves the ground.)
+		var rests := clampf(1.0 - (_stood[i].y - Body.ANKLE) / 0.03, 0.0, 1.0)
+		sinks = maxf(sinks, (socket.y - ankles[i].y - sqrt(maxf(0.09, Motion.LEG * Motion.LEG * 0.997 - off))) * rests)
+	middle.y -= sinks
+	_pelvis.set_bone_pose_position(Body.HIPS, middle - Vector3(0.0, Body.HIP_HEIGHT, 0.0))
+	for i in 2:
+		Motion.reach(_legs, i, middle, hips, ankles[i], _tips[i], (1.0 if i == 0 else -1.0) * wrapf(_toes[i] - faces, -PI, PI))
+		_pelvis.set_bone_pose_rotation(Body.THIGH_L + i, _legs[Body.THIGH_L + i])
+		_pelvis.set_bone_pose_rotation(Body.SHIN_L + i, _legs[Body.SHIN_L + i])
+		_pelvis.set_bone_pose_rotation(Body.FOOT_L + i, _legs[Body.FOOT_L + i])
+
+
+## Setting off: whichever foot is on the ground stays there and only rolls over its toes, as the walk has
+## it do; whichever goes is on its way from there to where the walk has it.
+func _go_over(here: Transform3D) -> void:
+	var all := true
+	for i in 2:
+		var at := foot(i)
+		var ahead := -at.basis.z.normalized()
+		var tip := asin(clampf(ahead.y, -1.0, 1.0))
+		if _gone[i] < 0.0:
+			if fposmod(_phase + 0.5 * i, 1.0) < Motion.ON_THE_GROUND and _pace < UNHURRIED + 0.4:
+				_tips[i] = move_toward(_tips[i], minf(tip, 0.0), ROLLS * _took)
+				all = false
+				continue
+			_gone[i] = 0.0
+		var share := minf(1.0, _took / maxf(0.02, SETS_OFF * (1.0 - _gone[i])))
+		_gone[i] = minf(1.0, _gone[i] + _took / SETS_OFF)
+		all = all and _gone[i] >= 1.0
+		ahead = (here.basis * Vector3(ahead.x, 0.0, ahead.z)).normalized()
+		var over := Motion.rolled(tip)
+		var to := here * at.origin - ahead * over.x * _size
+		to.y = Body.ANKLE + at.origin.y / _size - over.y
+		_stood[i] = _stood[i].lerp(to, share)
+		_toes[i] = lerp_angle(_toes[i], atan2(-ahead.x, -ahead.z), share)
+		_tips[i] = lerpf(_tips[i], tip, share)
+	if all:
+		_let_go()
 
 
 ## Between two rows of its table a foot on the ground goes back and forth by up to a centimetre or
@@ -1248,7 +1610,7 @@ func _may_wait() -> bool:
 
 ## Tips the body over about its feet by `lean`. (Not while it is still getting up.)
 func _lean_over() -> void:
-	if _blend < 1.0 or (lean == Vector2.ZERO and not _leant):
+	if (_blend < 1.0 and not _eases) or (lean == Vector2.ZERO and not _leant):
 		return
 	_leant = lean != Vector2.ZERO
 	var over := Basis.from_euler(Vector3(lean.x, 0.0, lean.y))
@@ -1275,6 +1637,8 @@ func fall(going: Vector3, how: StringName, lands_in := 0.0, yours := false) -> b
 	if _limp or not Limp.room_for(get_global_position(), eye, yours):
 		return _limp != null
 	_falls += 1
+	_let_go()
+	_eases = false
 	_limp = Limp.new()
 	_limp.begin(_pelvis, _size, going, how, fposmod(_own(41, 1000) / 1000.0 + _falls * 0.382, 1.0), eye, yours, lands_in)
 	_loose = true
@@ -1456,6 +1820,8 @@ func _give_way(bones: Array, sinks: bool, to: Array[Quaternion]) -> void:
 	_jolt_to = to
 	_jolts = bones
 	_sinks = sinks
+	if sinks:
+		_let_go()
 	_jolt_was.clear()
 	for bone: int in _jolts:
 		_jolt_was.append(_pelvis.get_bone_pose_rotation(bone))
