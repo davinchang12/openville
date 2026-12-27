@@ -928,7 +928,7 @@ static func _top(woman: bool, top: String, tucked: bool, near: bool) -> Loft:
 				# (Behind the skin of the neck, which is round.)
 				# Only as wide as it is open there: beside that the cloth lies before the neck.
 				var throat := minf(0.0, 10.5 * p.x * p.x - 0.028)
-				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.412) * 0.62, 0.0325 - 0.004 * float(woman))
+				var wide: float = minf((p.y - 1.385) * 0.55 if how["collar"] == "camp" else (p.y - 1.412) * 0.62 + maxf(0.0, p.y - 1.452) * 1.3, 0.048 - 0.004 * float(woman))
 				p.z = lerpf(p.z, maxf(p.z, lerpf(throat, -0.076, smoothstep(1.472, 1.446, p.y))), smoothstep(wide + 0.001, wide - 0.009, absf(p.x)))
 				out.points[n] = p
 	if open:

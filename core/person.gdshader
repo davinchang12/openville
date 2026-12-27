@@ -347,7 +347,7 @@ void fragment() {
 	float pixel = max(length(vec2(px.y, py.y)) + length(vec2(px.x, py.x)), 0.0002);
 	vec2 front = vec2(abs(p.x), p.y);
 	bool ahead = p.z < 0.0;
-	if (part == TOP && hair.w > 0.5 && p.y > scarf_ends(front.x) + 0.006) {
+	if (part == TOP && hair.w > 0.5 && p.y > scarf_ends(front.x) + 0.024) {
 		part = CLOTH; // (what of the top comes through a headscarf, as they move, is of the scarf)
 		sleeve = false;
 	}
@@ -668,7 +668,8 @@ void fragment() {
 					float collar = p.y - (ahead ? 1.428 + 0.85 * abs(front.x - 0.036) : 1.466);
 					float low = style == 7.0 ? 1.385 : 1.412;
 					if (ahead) {
-						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.62), 0.0, 0.0325 - 0.004 * woman); // (no wider than the collar is open)
+						// (No wider than the collar is open; close by it goes on under the points of that.)
+						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.62) + (near ? 1.3 * max(0.0, p.y - 1.452) : 0.0), 0.0, (near ? 0.048 : 0.0325) - 0.004 * woman);
 						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;
