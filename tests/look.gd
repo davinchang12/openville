@@ -1683,6 +1683,9 @@ func _jakarta() -> void:
 	_main.remove_child(here)
 	here.queue_free()
 	Materials.set_streets(Rect2(-46, -46, 248, 248), -1.0, cfg.get("streets", {}))
+	var by_day := _main.find_child("SunShade", true, false)
+	if by_day:
+		by_day.begin(true)  # (before it is built, as core/main.gd: who builds says what throws shade)
 	var theirs: Node3D = load("res://core/city_builder.gd").build(cfg)
 	_main.add_child(theirs)
 	if "city" in _main:
@@ -1698,9 +1701,7 @@ func _jakarta() -> void:
 		parked.setup(world)
 		_main.add_child(parked)
 		_main.systems["parked"] = parked
-	var by_day := _main.find_child("SunShade", true, false)
 	if by_day:
-		by_day.begin(true)
 		by_day._solids_of_villages()
 	await _shot("street_jakarta", Vector3(1.5, 1.9, 30), Vector3(3.0, 2.6, 0), 70)
 	await _shot("street_jakarta_corner", Vector3(47.5, 2.4, 61), Vector3(66, 4.0, 40), 70)
