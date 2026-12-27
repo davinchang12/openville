@@ -444,7 +444,7 @@ func take_in(number: int, id: String, body: Dictionary, at: Transform3D, key: St
 	_real[number] = car
 	_gone.erase(number)
 	_kept.erase(number)
-	_set(number, true)
+	_tell(number, true)
 	return car
 
 
@@ -452,13 +452,13 @@ func take_in(number: int, id: String, body: Dictionary, at: Transform3D, key: St
 func let_out(number: int) -> Dictionary:
 	var car: CharacterBody3D = _real[number]
 	_real.erase(number)
-	_set(number, false)
+	_tell(number, false)
 	var out := {"id": car.vehicle_id, "at": car.global_transform}
 	out.merge(car.give_body())
 	return out
 
 
-func _set(number: int, taken: bool) -> void:
+func _tell(number: int, taken: bool) -> void:
 	_told[number] = taken
 	_in_sight[number] = taken
 	var there := _near.find(number)

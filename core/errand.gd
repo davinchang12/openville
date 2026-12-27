@@ -382,7 +382,7 @@ func _is_free_for(seconds: float) -> bool:
 	var spot: Vector3 = car.lanes.point_at(_lane, here)
 	var way := lane_way(car.lanes, _lane)
 	var side := way.cross(Vector3.UP)
-	var reach := maxf(_halts_at - here, 0.0) + car._front + 1.5
+	var reach: float = maxf(_halts_at - here, 0.0) + car._front + 1.5
 	for group: StringName in [car.ON_WHEELS, &"vehicle"]:
 		for other: Node3D in Nearby.around(group, spot, COMING):
 			if other == car or not other.is_inside_tree():

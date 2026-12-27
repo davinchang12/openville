@@ -140,10 +140,10 @@ func _clear() -> void:
 	_parked._gone.clear()
 	for bay in _bays:
 		_parked._kept.erase(bay["number"])
-		_parked._set(bay["number"], false)
+		_parked._tell(bay["number"], false)
 		var near: PackedInt32Array = _parked.bays_by((bay["at"] as Transform3D).origin, (bay["at"] as Transform3D).origin, 30.0)
 		for number in near:
-			_parked._set(number, false)
+			_parked._tell(number, false)
 	for person: Node3D in _main.npc_root.get_children():
 		if person.passing or person.needed:
 			person.free()
