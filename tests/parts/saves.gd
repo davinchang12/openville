@@ -25,6 +25,7 @@ func run(t: Node) -> void:
 	_old_ones()
 	_broken_ones()
 	await _slots()
+	await _straight_from_the_title()
 	await _by_itself()
 	await _at_the_wheel()
 	_wanted()
@@ -122,6 +123,34 @@ func _slots() -> void:
 	_saving.start_new(3)
 	_t.check(_saving.load_from(1) and GameState.money == 2000, "a new game loses nothing of the last one: what only the game had kept is in its own slot")
 	await _t.frames(2)
+
+
+## Whoever starts from the title a start opens with goes into what the start laid out: it is not
+## laid out a second time, and is the same as if it were.
+func _straight_from_the_title() -> void:
+	_saving.start_new(3)
+	var anew := _laid_out()
+	var car: Variant = _world.dynamic_root.get_children().filter(func(one: Node) -> bool: return one.is_in_group("vehicle"))[0]
+	await _t.frames(60)
+	_world.untouched = _world.dynamic_root.get_child_count()
+	_saving.start_new(3)
+	_t.check(is_instance_valid(car) and car.is_inside_tree() and _world.untouched == -1, "a new game from the title a start opens with goes into what is laid out already")
+	var kept := _laid_out()
+	var moved := anew.keys().filter(func(key: String) -> bool: return not kept.has(key) or kept[key][0] != anew[key][0] or (kept[key][1] as Vector2).distance_to(anew[key][1]) > 0.1)
+	_t.check(kept.size() == anew.size() and anew.size() > 50 and moved.is_empty(), "and all is there, and where it is when it is laid out anew (%d things %s)" % [kept.size(), moved])
+	_world.untouched = _world.dynamic_root.get_child_count()
+	car.global_position.x += 1.0
+	_saving.start_new(3)
+	_t.check(_laid_out() == anew, "after one was pushed under the title everything is laid out anew")
+	_saving.load_from(1)
+
+
+## What is laid out in the world: what it is known by -> [what it is, where].
+func _laid_out() -> Dictionary:
+	var out := {}
+	for child: Node3D in _world.dynamic_root.get_children():
+		out[str(child.get("key"))] = ["%s %s" % [child.get("vehicle_id"), child.get("item_id")], Vector2(child.global_position.x, child.global_position.z)]
+	return out
 
 
 func _by_itself() -> void:

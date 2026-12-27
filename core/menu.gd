@@ -91,7 +91,9 @@ func setup(world: Node) -> void:
 		_by = "finger"
 		Row.by_finger = true
 	if get_tree().current_scene == world:
-		world.ready.connect(open_title, CONNECT_ONE_SHOT)
+		world.ready.connect(func() -> void:
+			world.untouched = world.dynamic_root.get_child_count()
+			open_title(), CONNECT_ONE_SHOT)
 
 
 func _full(made: Control, into: Node) -> Control:
