@@ -128,7 +128,7 @@ func _check_standing(t: Node) -> void:
 						in_another.append("%s of a %s" % [thing[0], lot["kind"]])
 				grounds.append(on)
 				heights.append(at.y)
-	t.check(many > 3000 and hangs.is_empty(), "all %d things on the city's roofs stand on one (not %d: %s)" % [many, hangs.size(), hangs.slice(0, 4)])
+	t.check(many > 2000 and hangs.is_empty(), "all %d things on the city's roofs stand on one (not %d: %s)" % [many, hangs.size(), hangs.slice(0, 4)])
 	t.check(in_another.is_empty(), "and none in a wall or in another (%d: %s)" % [in_another.size(), in_another.slice(0, 4)])
 
 

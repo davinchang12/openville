@@ -216,6 +216,7 @@ func _lay(at: Vector2i) -> void:
 	b["mode"] = "shore" if b["shore"] != "" else String(place.get("blocks", "rows" if not landmark.is_empty() else _weighed(theirs.get("blocks", {"rows": 1}))))
 	if b["shore"] != "":
 		_shore(b, place)
+		_keep_trees_on(b, 0.0)
 		return
 	call(MODES[b["mode"]], b, place, landmark)
 	_pavement(b)
@@ -811,8 +812,13 @@ func _pavement(b: Dictionary) -> void:
 			if _clear(spot, _avoid, 3.0) and _clear(spot, doors, plan.walk + 1.8) and _clear(spot, placed, 1.3):
 				b["scooters"].append([spot, rad_to_deg(frame.basis.get_euler().y) + 25.0 + _dice.randf_range(-8.0, 8.0)])
 	_trees_between_lamps(b)
-	# (Where streets meet at a sharp angle a place can lie out over the kerb.)
-	b["trees"] = (b["trees"] as Array).filter(func(tree: Array) -> bool: return Geometry2D.is_point_in_polygon(Vector2(tree[0].x, tree[0].z), CityPlan.inset(q, 0.5, 0.5, 0.5, 0.5)))
+	_keep_trees_on(b, 0.5)
+
+
+## Where streets meet at a sharp angle a place can lie out over the kerb: no tree stands there.
+func _keep_trees_on(b: Dictionary, margin: float) -> void:
+	var ground := CityPlan.inset(b["quad"], margin, margin, margin, margin)
+	b["trees"] = (b["trees"] as Array).filter(func(tree: Array) -> bool: return Geometry2D.is_point_in_polygon(Vector2(tree[0].x, tree[0].z), ground))
 
 
 ## What goes in and out by a door as wide as a car or a gate: no tree stands before one.

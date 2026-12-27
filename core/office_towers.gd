@@ -142,6 +142,7 @@ static func tower(lot: Dictionary) -> Dictionary:
 		mast["solid"] = false
 		mast["bare"] = true
 		all.append(mast)
+		all.append(_shine(Vector3.ONE * 0.9, _slab_mast(all[1]) + Vector3(0, 5.55, 0), Color("ff4a3a")))
 	return {"shape": shape, "all": all, "tops": tops, "crowns": crowns, "shafts": shafts}
 
 

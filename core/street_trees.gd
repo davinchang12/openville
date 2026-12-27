@@ -30,7 +30,7 @@ const NAMES := ["round", "wide", "tall", "loose"]
 const WAYS := 3
 ## The trees along so much of a street (m) are mostly of one kind, as somebody planted them.
 const PLANTED := 85.0
-const SPRAYS := 66
+const SPRAYS := 54
 
 
 # --- Which one stands where -------------------------------------------------------------------------
@@ -78,7 +78,7 @@ static func put(kit: RefCounted, one: Dictionary) -> void:
 	var which: int = one["which"]
 	var on := Transform3D(Basis(Vector3.UP, one["turn"]).scaled(Vector3.ONE * float(one["size"])), Vector3.ZERO)
 	var top := on * _crown_at(name)
-	kit.put(CityShapes.keep(["trunk", name, which], _trunk.bind(name, which, 7)), on, BARK, "trunk")
+	kit.put(CityShapes.keep(["trunk", name, which], _trunk.bind(name, which, 6)), on, BARK, "trunk")
 	kit.put(CityShapes.keep(["crown", name, which], _crown_of.bind(name, which)), top, LEAF_LIGHT, "foliage")
 	kit.put(CityShapes.keep(["crown's shade", name, which], _shade.bind(name, which)), on, LEAF_LIGHT, "paint", MeshBatcher.SHADE)
 	kit.put(CityShapes.keep(["crown from afar", name, which], _crown_of.bind(name, which, true)), top, LEAF_LIGHT, "foliage", MeshBatcher.FAR)
@@ -91,9 +91,9 @@ static func _put_palm(kit: RefCounted, one: Dictionary) -> void:
 	for k in 6:
 		var t := maxf(k / 5.0, 0.05)
 		points.append(way * t * t + Vector3(0, top.y * t, 0))
-	kit.put(CityShapes.tube(points, PackedFloat32Array([0.28, 0.2, 0.16, 0.145, 0.135, 0.125, 0.15]), 7), Transform3D.IDENTITY, PALM_BARK, "trunk")
+	kit.put(CityShapes.tube(points, PackedFloat32Array([0.28, 0.2, 0.16, 0.145, 0.135, 0.125, 0.15]), 6), Transform3D.IDENTITY, PALM_BARK, "trunk")
 	var kind: int = one["which"]
-	var head: Array = CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, FROND_LIGHT), 2.6))
+	var head: Array = CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, FROND_LIGHT, 13, 7), 2.6))
 	var on := Transform3D(Basis(Vector3.UP, one["turn"]).scaled(Vector3.ONE * float(one["size"])), top)
 	kit.put(head, on, LEAF_LIGHT, "foliage")
 	kit.put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), on, LEAF_LIGHT, "paint", MeshBatcher.SHADE)
@@ -184,7 +184,7 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 			var up := clampf(0.45 + at.y * 1.5, 0.0, 1.0)
 			Leaves.put(out, at, (at * 0.6 + Vector3(0, 0.4, 0)).normalized(), _leaf(dark.lerp(light, up), blossom, up * 0.8), Leaves.AFAR + Leaves.BROAD, half)
 		return out
-	var unit := CityShapes.ball(7, 4)
+	var unit := CityShapes.ball(6, 3)
 	var heart := _heart(all)
 	var area := 0.0
 	for lobe: Array in all:
@@ -245,7 +245,7 @@ static func _trunk(name: String, which: int, sides: int) -> Array:
 		if name == "tall":
 			from = parts.lerp(middle, 0.25 + 0.3 * k)
 		var knee := from.lerp(end, 0.45) + Vector3(0, (end.y - from.y) * 0.16, 0)
-		_limb(sheet, [from, knee, end], [thick * 0.62, thick * 0.44, thick * 0.12], 4)
+		_limb(sheet, [from, knee, end], [thick * 0.62, thick * 0.44, thick * 0.12], 3)
 	return sheet.shape()
 
 

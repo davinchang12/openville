@@ -499,8 +499,8 @@ static func garden_from_afar(lot: Dictionary) -> Array:
 	var on := func(size: Vector3, at: Vector3, turn := 0.0) -> Transform3D:
 		return _on(at) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(size), Vector3.ZERO)
 	var out := [["mat", on.call(Vector3(w - 0.1, 0.1, d), Vector3(0, 0.02, d * 0.5)), looks["lawn"], true],
-		["mat", on.call(Vector3(made["gate_wide"], 0.1, looks["deep"]), Vector3(made["gate"], 0.08, float(looks["deep"]) * 0.5)), looks["drive"], true],
-		["mat", on.call(Vector3(1.2, 0.1, made["front"]), Vector3(made["door"], 0.08, float(made["front"]) * 0.5)), PAVING.darkened(0.1), true]]
+		["mat", on.call(Vector3(made["gate_wide"], 0.1, looks["deep"]), Vector3(made["gate"], 0.08, float(looks["deep"]) * 0.5)), looks["drive"], false],
+		["mat", on.call(Vector3(1.2, 0.1, made["front"]), Vector3(made["door"], 0.08, float(made["front"]) * 0.5)), PAVING.darkened(0.1), false]]
 	var fence: String = made["fence"]
 	var walled := fence == "wall" or fence == "slats"
 	var round_it: Color = TIMBER[0].lerp(Color("a8a398"), 0.3) if walled else looks["hedge"]

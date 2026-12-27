@@ -1,8 +1,8 @@
 extends RefCounted
 ## The city from afar: for each square of blocks one mesh of its houses, a box or two each with
-## the windows drawn on by core/facade.gdshader, and one of what is small: the stems of its trees,
-## the tops of their crowns and what stands on the roofs (core/rooftops.gd). The crowns themselves are
-## with the houses, or a city far away would have no green in it. A block that stands there in full
+## the windows drawn on by core/facade.gdshader, and one of what is small: its trees, its gardens and
+## what stands on the roofs (core/rooftops.gd). With the houses is a clump for each crown and a strip
+## for each hedge, or a city far away would have no green in it. A block that stands there in full
 ## just now is folded away in it by the shader (its number is in the vertices): so nothing here is
 ## ever made anew, whatever comes and goes around you.
 
@@ -146,7 +146,10 @@ func _tree(style: Dictionary, foot: Vector3, lean: Vector3, plain: float) -> voi
 	var parts := StreetTrees.from_afar(StreetTrees.at_place(style, foot, lean))
 	for k in parts.size():
 		var part: Array = parts[k]
-		_shape(_unit(part[0]), Transform3D(Basis(), foot) * (part[1] as Transform3D), part[2], plain, Transform2D(), _houses if k == 0 else _trees)
+		var on := Transform3D(Basis(), foot) * (part[1] as Transform3D)
+		if k == 0:
+			_shape(_unit("tuft" if part[0] == "fronds" else "clump"), on, part[2], plain)
+		_shape(_unit(part[0]), on, part[2], plain, Transform2D(), _trees)
 
 
 func _add_lot(lot: Dictionary, number: int) -> void:
@@ -159,7 +162,10 @@ func _add_lot(lot: Dictionary, number: int) -> void:
 	var plain := MeshBatcher.face_code(PLAIN, 0, number)
 	if lot["kind"] == "villa":
 		for one: Array in Buildings.Villas.garden_from_afar(lot):
-			_shape(_unit(one[0]), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _houses if one[3] else _trees)
+			if one[3]:
+				_shape(_unit("mat"), at * (one[1] as Transform3D), one[2], plain)
+			if not one[3] or one[0] != "mat":
+				_shape(_unit(one[0]), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _trees)
 	for thing: Array in Buildings.atop(lot):
 		var made := Rooftops.shape(thing[0], thing[2], 0)
 		if not made[0].is_empty():
@@ -195,7 +201,11 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -
 			var wide := maxf(1.0, roundf(float(side[1]) / float(m["bay"])))
 			_shape(_unit(side[0]), stand, color, code, Transform2D(Vector2(wide, 0), Vector2(0, up), Vector2(SHOPS if shops else 0.0, first)))
 		if flat:
-			_shape(_top(size, m.get("brim", 0.0)), foot * Transform3D(Basis(), Vector3(0, size.y, 0)), m["roof"], roof_code)
+			var on_top := foot * Transform3D(Basis(), Vector3(0, size.y, 0))
+			if m.has("brim"):
+				_shape(_cover(size, m["brim"]), on_top, m["roof"], roof_code)
+			else:
+				_shape(_top(size), on_top, m["roof"], roof_code)
 	if m.has("lid"):
 		var lid := Buildings.lid_of(m, false)
 		var on := foot * Transform3D(Basis(), Vector3(0, size.y, 0))
@@ -204,14 +214,14 @@ func _mass(at: Transform3D, m: Dictionary, own: int, number: int, shops: bool) -
 			_shape(lid[2], on, m.get("ends", color), MeshBatcher.face_code(PLAIN, own, number))
 
 
-## A flat roof x by z, so much wider all round. UV.x: how far in from its edge a point is, for the
+## A flat roof x by z. UV.x: how far in from its edge a point is, for the
 ## low wall drawn there; no further than EDGE, or the shader draws machines on it, and those that
 ## stand there up close are other ones.
 const EDGE := 1.39
 
-static func _top(size: Vector3, brim: float) -> Array:
-	var x := size.x * 0.5 + brim
-	var z := size.z * 0.5 + brim
+static func _top(size: Vector3) -> Array:
+	var x := size.x * 0.5
+	var z := size.z * 0.5
 	var inner := minf(EDGE, minf(x, z) * 0.5)
 	var out := [Vector3(-x, 0, -z), Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z)]
 	var on := [Vector3(inner - x, 0, inner - z), Vector3(x - inner, 0, inner - z), Vector3(x - inner, 0, z - inner), Vector3(inner - x, 0, z - inner)]
@@ -228,6 +238,15 @@ static func _top(size: Vector3, brim: float) -> Array:
 	n.resize(v.size())
 	n.fill(Vector3.UP)
 	return [v, n, uv]
+
+
+## The roof of what stands on another roof, which has no low wall round it up close either.
+static func _cover(size: Vector3, brim: float) -> Array:
+	var x := size.x * 0.5 + brim
+	var z := size.z * 0.5 + brim
+	var in_there := Vector2(EDGE, 0)
+	return [PackedVector3Array([Vector3(-x, 0, -z), Vector3(x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, -z), Vector3(x, 0, z), Vector3(-x, 0, z)]),
+		PackedVector3Array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP]), PackedVector2Array([in_there, in_there, in_there, in_there, in_there, in_there])]
 
 
 ## What is on top of walls that go round `outline`, with nothing drawn along its edge.
@@ -271,7 +290,8 @@ func _shape(shape: Array, at: Transform3D, color: Color, code: float, windows :=
 
 ## Pieces of a box 1 m each way round its middle, with windows from (0, 0) to (1, 1): the
 ## walls facing along z ("front") and those along x ("side"); and for
-## a tree its "stem" (from the ground up) and a "lump" or "fronds"; and a "mat" and a "bar" for gardens.
+## a tree its "stem" (from the ground up) and a "lump" or "fronds", with what there is of those from
+## everywhere, a "clump" and a "tuft"; and a "mat" and a "bar" for gardens.
 static func _unit(what: String) -> Array:
 	if _shapes.has(what):
 		return _shapes[what]
@@ -300,6 +320,18 @@ static func _unit(what: String) -> Array:
 				for p: Vector3 in [Vector3(0, 0.5, 0), at.call(k, 0), at.call(k + 1, 0), at.call(k, 0), at.call(k, 1), at.call(k + 1, 0), at.call(k + 1, 0), at.call(k, 1), at.call(k + 1, 1)]:
 					v.append(p)
 					n.append((p + Vector3(0, 0.1, 0)).normalized())
+					uv.append(Vector2.ZERO)
+		"clump", "tuft":
+			# (No higher and no wider than what it is of, so that it is lost in that nearer by.)
+			var is_tuft := what == "tuft"
+			var sides := 4 if is_tuft else 3
+			var ring := []
+			for k in sides + 1:
+				ring.append(Vector3(cos(k * TAU / sides), 0, sin(k * TAU / sides)) * (0.36 if is_tuft else 0.48) - Vector3(0, 0.16 if is_tuft else 0.0, 0))
+			for k in sides:
+				for p: Vector3 in [Vector3(0, 0.12, 0), ring[k], ring[k + 1]] if is_tuft else [Vector3(0, 0.46, 0), ring[k], ring[k + 1], ring[k], Vector3(0, -0.36, 0), ring[k + 1]]:
+					v.append(p)
+					n.append((p + Vector3(0, 0.5 if is_tuft else 0.1, 0)).normalized())
 					uv.append(Vector2.ZERO)
 		"mat", "bar":
 			# (A piece of ground; and a hedge or a fence along x, of which nobody sees the ends.)

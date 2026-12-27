@@ -160,7 +160,7 @@ const THINGS := {
 	# Of a garden up there only what is seen of it from afar, a bed one long and its trees
 	# (core/office_towers.gd makes them up close).
 	"garden bed": {"foot": Vector2(1, 1.4), "tall": 0.0, "tints": GREENS, "parts": [], "near": [],
-		"far": [["ridge", Vector3(1.4, 1.3, 1), Vector3.ZERO, 0, 0.0, 90.0]]},
+		"far": [["box", Vector3(1, 1.1, 1.25), Vector3.ZERO, 0]]},
 	"garden tree": {"foot": Vector2(2, 2), "tall": 0.0, "tints": GREENS, "parts": [], "near": [],
 		"far": [["dome", Vector3(2.4, 2.5, 2.4), Vector3(0, 1.6, 0), 0], ["box", Vector3(0.2, 1.7, 0.2), Vector3.ZERO, Color("7a5c42")]]},
 	"bulkhead": {"afar": [["box", Vector3(4.9, 2.75, 3.5), Vector3.ZERO, 0]],
