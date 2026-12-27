@@ -479,6 +479,12 @@ func _shoulder_aside(out: float, delta: float) -> float:
 	if not done and _shouldered_for > 1.0:
 		_face_ahead()
 		done = gap_to(shoulders) == INF and _car.clear_of(shoulders)
+		if done and as_well():
+			# (Past the one it had caught on, and the other one is what bars the way: that next.)
+			shoulders = who
+			_shouldered_for = 0.0
+			look()
+			return 0.0
 	if done:
 		shoulders = null
 		_held_up = 0.0
