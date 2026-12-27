@@ -10,6 +10,7 @@ extends RefCounted
 
 const RoadNetwork := preload("res://core/road_network.gd")
 const RailLine := preload("res://core/rail_line.gd")
+const WorkedOut := preload("res://core/worked_out.gd")
 
 var sea_level := -1.0
 var size := 6144.0
@@ -38,6 +39,8 @@ var roads: RefCounted
 var rails: RefCounted
 ## The city's plan (core/city_plan.gd) where it is no plain rectangle.
 var _plan: RefCounted
+## A number for the settings it is made from (core/worked_out.gd).
+var about := 0
 
 # Where the city meets the sea: how far out a beach reaches the water, how deep the water at
 # a quay is, and how far out both are nature again (m).
@@ -56,6 +59,7 @@ const UNDER_QUAY := 9.0
 func _init(settings := {}, p_city_rect := Rect2(), gates: Array = [], city_plan: RefCounted = null) -> void:
 	if settings.is_empty():
 		return  # (around() fills it in)
+	about = hash(settings)
 	var seed_value := int(settings.get("seed", 1))
 	sea_level = float(settings.get("sea_level", -1.0))
 	size = float(settings.get("size", 6144.0))
@@ -85,11 +89,13 @@ func _init(settings := {}, p_city_rect := Rect2(), gates: Array = [], city_plan:
 			_islands.append(Vector3(pos.x, pos.y, rng.randf_range(90, 260)))
 	if settings.has("settlements"):
 		var network := RoadNetwork.new()
-		network.build(self, settings, gates)
+		network.of(self)
+		WorkedOut.fill(network, &"roads", about, network.build.bind(settings, gates))
 		roads = network
 	if roads and settings.has("railway"):
 		var line := RailLine.new()
-		line.build(self, settings["railway"])
+		line.of(self)
+		WorkedOut.fill(line, &"rails", about, line.build.bind(settings["railway"]))
 		rails = line
 
 

@@ -10,6 +10,7 @@ extends Control
 
 const Sheet := preload("res://core/map_sheet.gd")
 const CityPlan := preload("res://core/city_plan.gd")
+const WorkedOut := preload("res://core/worked_out.gd")
 const Icons := preload("res://core/map_icons.gd")
 const Style := preload("res://core/ui_style.gd")
 
@@ -104,10 +105,10 @@ func setup(p_world: Node, cfg: Dictionary) -> void:
 ## in when done. (Where threads aren't available, the web build, the first one stays.)
 func survey(gen: RefCounted) -> void:
 	map_rect = gen.map_rect()
-	var land := Sheet.land_picture(gen, FIRST_MAP)
+	var land := Sheet.land_kept(gen, FIRST_MAP)
 	map_texture = ImageTexture.create_from_image(land)
 	world.water.set_depths(land.get_meta("depths"), map_rect)
-	if OS.has_feature("web") or OS.get_processor_count() < 2:
+	if OS.has_feature("web") or OS.get_processor_count() < 2 or WorkedOut.is_exported:
 		return
 	# (The land notes down what it finds of each place it is asked about: a thread asks one of its own.)
 	var own: RefCounted = gen.copy_of(gen)

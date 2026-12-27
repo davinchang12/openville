@@ -258,18 +258,18 @@ func _row_of_card(j: int) -> void:
 func _hang_skirt() -> void:
 	for side in 4:
 		for t in _cells + 1:
-			var top := _on_side(side, t)
+			var top := on_side(side, t, _cells)
 			verts.append(verts[top] - Vector3(0, _skirt, 0))
 			normals.append(normals[top])
 			colors.append(colors[top])
 
 
-func _on_side(side: int, t: int) -> int:
+static func on_side(side: int, t: int, cells: int) -> int:
 	match side:
 		0: return t
-		1: return _cells * (_cells + 1) + t
-		2: return t * (_cells + 1)
-	return t * (_cells + 1) + _cells
+		1: return cells * (cells + 1) + t
+		2: return t * (cells + 1)
+	return t * (cells + 1) + cells
 
 
 func _row_of_cells(j: int) -> void:
@@ -305,42 +305,63 @@ func _row_of_cells(j: int) -> void:
 		var under_city: bool = by_city and p.x >= city.position.x and q.x <= city.end.x and _gen.city_gap(p.x + _step * 0.5, z + _step * 0.5) < -_step * 0.72
 		_seen[j * _cells + i] = int(not under_city and (p.y > surface or q.y > surface or r.y > surface or s.y > surface))
 	for k in _strides.size():
-		var stride: int = _strides[k]
-		if (j + 1) % stride != 0:
-			continue
-		var top := (j + 1 - stride) * size
-		for i in range(0, _cells, stride):
-			if _any_seen(i, j + 1 - stride, stride):
-				var a := top + i
-				var c := a + size * stride
-				indices[k].append_array([a, a + stride, c, a + stride, c + stride, c])
+		_add_row(indices[k], j, _strides[k], _seen, _cells)
 
 
-func _any_seen(i0: int, j0: int, stride: int) -> bool:
+## The triangles of the cells that show in the row that ends with row `j`, for one that is so many
+## cells high.
+static func _add_row(to: PackedInt32Array, j: int, stride: int, seen: PackedByteArray, cells: int) -> void:
+	if (j + 1) % stride != 0:
+		return
+	var size := cells + 1
+	var top := (j + 1 - stride) * size
+	for i in range(0, cells, stride):
+		if _any_seen(i, j + 1 - stride, stride, seen, cells):
+			var a := top + i
+			var c := a + size * stride
+			to.append_array([a, a + stride, c, a + stride, c + stride, c])
+
+
+static func _any_seen(i0: int, j0: int, stride: int, seen: PackedByteArray, cells: int) -> bool:
 	for j in range(j0, j0 + stride):
 		for i in range(i0, i0 + stride):
-			if _seen[j * _cells + i]:
+			if seen[j * cells + i]:
 				return true
 	return false
 
 
-## The skirt's triangles, facing out of the tile.
 func _close_up() -> void:
-	var first := (_cells + 1) * (_cells + 1)
 	for k in _strides.size():
-		var stride: int = _strides[k]
-		for side in 4:
-			for t in range(0, _cells, stride):
-				var across := 0 if side % 2 == 0 else _cells - stride
-				if not (_any_seen(t, across, stride) if side < 2 else _any_seen(across, t, stride)):
-					continue
-				var hem := first + side * (_cells + 1) + t
-				var a := _on_side(side, t)
-				var b := _on_side(side, t + stride)
-				if side == 0 or side == 3:
-					indices[k].append_array([b, a, hem + stride, a, hem, hem + stride])
-				else:
-					indices[k].append_array([a, b, hem, b, hem + stride, hem])
+		_add_skirt(indices[k], _strides[k], _seen, _cells)
+
+
+## The skirt's triangles, facing out of the tile.
+static func _add_skirt(to: PackedInt32Array, stride: int, seen: PackedByteArray, cells: int) -> void:
+	var first := (cells + 1) * (cells + 1)
+	for side in 4:
+		for t in range(0, cells, stride):
+			var across := 0 if side % 2 == 0 else cells - stride
+			if not (_any_seen(t, across, stride, seen, cells) if side < 2 else _any_seen(across, t, stride, seen, cells)):
+				continue
+			var hem := first + side * (cells + 1) + t
+			var a := on_side(side, t, cells)
+			var b := on_side(side, t + stride, cells)
+			if side == 0 or side == 3:
+				to.append_array([b, a, hem + stride, a, hem, hem + stride])
+			else:
+				to.append_array([a, b, hem, b, hem + stride, hem])
+
+
+## All of them, of a tile whose cells show or not as `seen` says.
+static func triangles(seen: PackedByteArray, cells: int, strides: Array) -> Array[PackedInt32Array]:
+	var out: Array[PackedInt32Array] = []
+	for stride: int in strides:
+		var one := PackedInt32Array()
+		for j in cells:
+			_add_row(one, j, stride, seen, cells)
+		_add_skirt(one, stride, seen, cells)
+		out.append(one)
+	return out
 
 
 ## Where plants stand never changes: each place for one throws its own dice, always the same.

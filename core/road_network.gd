@@ -87,9 +87,13 @@ var _flat_origin := Vector2i.ZERO
 var _flat_side := 0
 
 
-## gates: [{pos: Vector2, dir: Vector2}] where city roads reach the edge of the city.
-func build(gen: RefCounted, settings: Dictionary, gates: Array) -> void:
+## Whose land it lies on.
+func of(gen: RefCounted) -> void:
 	_gen = gen
+
+
+## gates: [{pos: Vector2, dir: Vector2}] where city roads reach the edge of the city.
+func build(settings: Dictionary, gates: Array) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(settings.get("seed", 1)) + 17
 	_pick_settlements(settings, rng)

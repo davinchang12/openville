@@ -19,6 +19,7 @@ extends Node3D
 ##   collision is laid at once.
 
 const Tile := preload("res://core/terrain_tile.gd")
+const FarLand := preload("res://core/far_land.gd")
 const Plants := preload("res://core/plants.gd")
 const Quality := preload("res://core/quality.gd")
 const GroundShade := preload("res://core/ground_shade.gd")
@@ -79,7 +80,8 @@ var tiles_per_side := 24
 var threaded := not OS.has_feature("web")
 var _first_tile := Vector2i.ZERO
 var _material: ShaderMaterial
-var _far: Dictionary = {}    # Vector2i -> Tile
+var _far: Dictionary = {}    # Vector2i -> FarLand.FarTile
+var _further := {}  # [version, how many points come before] -> the triangles of a far tile that shows everywhere, counted on from there
 var _far_shown: Dictionary = {}  # Vector2i -> MeshInstance3D, of those drawn by themselves
 var _regions: Dictionary = {}  # Vector2i (in regions) -> MeshInstance3D
 var _near: Dictionary = {}   # Vector2i -> Node3D
@@ -113,17 +115,16 @@ func setup(p_gen: RefCounted) -> void:
 	_undergrowth.name = "Undergrowth"
 	add_child(_undergrowth)
 	_undergrowth.setup(gen, TILE, NEAR_CELLS)
+	var land := FarLand.new(gen, _first_tile, tiles_per_side, TILE, FAR_CELLS, [1] + FAR_COARSER.keys(), FAR_SKIRT)
 	for ix in tiles_per_side:
 		for iz in tiles_per_side:
-			var t := _first_tile + Vector2i(ix, iz)
-			var tile := Tile.new(gen, t, TILE, FAR_CELLS, [1] + FAR_COARSER.keys(), FAR_SKIRT, false)
-			tile.advance()
-			if not tile.indices[0].is_empty():
-				_far[t] = tile
+			var tile := land.tile(_first_tile + Vector2i(ix, iz))
+			if tile:
+				_far[_first_tile + Vector2i(ix, iz)] = tile
 	for ix in ceili(float(tiles_per_side) / REGION):
 		for iz in ceili(float(tiles_per_side) / REGION):
 			var region := Vector2i(ix, iz)
-			var tiles: Array = _tiles_of(region).map(func(t: Vector2i) -> Tile: return _far[t])
+			var tiles: Array = _tiles_of(region).map(func(t: Vector2i) -> FarLand.FarTile: return _far[t])
 			if not tiles.is_empty():
 				_regions[region] = _make_mesh(tiles, FAR_COARSER)
 				add_child(_regions[region])
@@ -369,24 +370,30 @@ func _install_near(tile: Tile) -> void:
 			_take_up_patch(key)
 
 
-## Tiles in one draw. `coarser`: how far off each version of them after the first is (m).
+## Tiles, near or far ones, in one draw. `coarser`: how far off each version of them after the first is (m).
 func _make_mesh(tiles: Array, coarser: Dictionary) -> MeshInstance3D:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var indices: Array[PackedInt32Array] = []
-	for tile: Tile in tiles:
+	for tile: RefCounted in tiles:
 		var first := verts.size()
 		verts.append_array(tile.verts)
 		normals.append_array(tile.normals)
 		colors.append_array(tile.colors)
-		for k in tile.indices.size():
-			var theirs := tile.indices[k].duplicate()
-			if first > 0:
+		var whole := tile is FarLand.FarTile and (tile as FarLand.FarTile).is_whole
+		for k: int in tile.indices.size():
+			var theirs: PackedInt32Array = tile.indices[k]
+			if first > 0 and not (whole and _further.has(Vector2i(k, first))):
+				theirs = theirs.duplicate()
 				for i in theirs.size():
 					theirs[i] += first
+				if whole:
+					_further[Vector2i(k, first)] = theirs
+			elif first > 0:
+				theirs = _further[Vector2i(k, first)]
 			if k == indices.size():
-				indices.append(theirs)
+				indices.append(theirs.duplicate())
 			else:
 				var all := indices[k]
 				all.append_array(theirs)
