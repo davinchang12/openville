@@ -27,6 +27,8 @@ const FAR := 2.5
 ## no more than that.
 const CHUNK := 64.0
 const STICKS_OUT := 32.0
+## No tree of the country is higher (m).
+const TREES := 14.0
 ## So many numbers to each (see _packed).
 const EACH := 12
 enum { BOX, CROWN, PALM, GROUND }
@@ -59,6 +61,7 @@ static var _pieces := {}
 static var _tall := {}  # chunk -> how high the highest thing in it is (m)
 static var _tallest := 0.0
 static var _told := 0
+static var _new_trees: Array[Rect2] = []  # where some have come or gone since
 
 var _world: Node
 var _maps: Array[Map] = []
@@ -135,6 +138,7 @@ static func begin(p_wanted: bool) -> void:
 	_pieces = {}
 	_tall = {}
 	_tallest = 0.0
+	_new_trees = []
 	_told += 1
 
 
@@ -178,13 +182,24 @@ static func grow(piece: Vector2i, crowns: Dictionary) -> void:
 		return
 	_pieces[piece] = crowns
 	_grown.merge(crowns, true)
-	_told += 1
+	_trees_changed(crowns)
 
 
 static func fell(piece: Vector2i) -> void:
-	for chunk: Vector2i in _pieces.get(piece, {}):
+	var crowns: Dictionary = _pieces.get(piece, {})
+	for chunk: Vector2i in crowns:
 		_grown.erase(chunk)
 	_pieces.erase(piece)
+	_trees_changed(crowns)
+
+
+static func _trees_changed(crowns: Dictionary) -> void:
+	if crowns.is_empty():
+		return
+	var where := Rect2(Vector2(crowns.keys()[0]) * CHUNK, Vector2.ONE * CHUNK)
+	for chunk: Vector2i in crowns:
+		where = where.merge(Rect2(Vector2(chunk) * CHUNK, Vector2.ONE * CHUNK))
+	_new_trees.append(where)
 
 
 static func chunk_of(at: Vector3) -> Vector2i:
@@ -280,6 +295,10 @@ func _process(delta: float) -> void:
 	if _world == null or camera == null:
 		return
 	_look(delta, camera.get_global_position())
+	if _maps[0].drawn.is_empty() and _maps[0].is_free():
+		# (At once and at any hour, or the graphics card would make the programs for it as the sun comes up.)
+		_draw(_maps[0], Rect2i(_maps[0].middle, Vector2i.ONE))
+		return
 	if not _shines:
 		return
 	_since += 1
@@ -322,6 +341,12 @@ func _look(delta: float, eye: Vector3) -> void:
 				for tile: Vector2i in map.drawn:
 					map.old[tile] = true
 			_due.clear()
+		for where in _new_trees:
+			var reach := where.grow(STICKS_OUT + TREES / steepness(_to_sun))
+			for tile: Vector2i in _maps[0].drawn:
+				if reach.intersects(Rect2(Vector2(tile) * _maps[0].side, Vector2.ONE * _maps[0].side)):
+					_maps[0].old[tile] = true
+		_new_trees.clear()
 	var now := Vector4(1.0 if _shines else 0.0, _ground, 0, 0)
 	if not now.is_equal_approx(_now):
 		_now = now
@@ -380,6 +405,8 @@ func _draw(map: Map, tiles: Rect2i) -> void:
 	var solid := _packed(GROUND, Vector3.ZERO, Vector3.RIGHT, Vector3.BACK, 0.0, 0.0, 0.0)
 	var thin := PackedFloat32Array()
 	_gather(piece, way, steep, map.texel == NEAR, solid, thin)
+	if thin.is_empty():
+		thin = crown(Vector3(piece.position.x - 1000.0, 0, 0), 1.0, 0.0, 1.0)  # (none is on it: see _process)
 	_fill(map.solid, solid)
 	_fill(map.thin, thin)
 	for look in map.looks:
@@ -406,7 +433,7 @@ func _gather(piece: Rect2, way: Vector2, steep: float, fine: bool, solid: Packed
 			var is_grown := fine and _grown.has(chunk)
 			if not _tall.has(chunk) and not is_grown:
 				continue
-			var far := (maxf(_tall.get(chunk, 0.0), 14.0 if is_grown else 0.0) + 4.0) / steep
+			var far := (maxf(_tall.get(chunk, 0.0), TREES if is_grown else 0.0) + 4.0) / steep
 			var box := Rect2(Vector2(chunk) * CHUNK, Vector2.ONE * CHUNK).grow(STICKS_OUT)
 			if not box.merge(Rect2(box.position - way * far, box.size)).intersects(piece):
 				continue

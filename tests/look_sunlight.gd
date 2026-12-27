@@ -119,7 +119,7 @@ func _elsewhere() -> void:
 		_look._camera.global_position = one[2]
 		await _look._go(Vector3(one[2].x, 0.0, one[2].z) if one[2].y < 20.0 else node.call(0, 0, 0.0))
 		await _look._wait(36)
-		await _shot(one[0], one[2], one[3], one[4], one[0] in ["above_17"])
+		await _shot(one[0], one[2], one[3], one[4], one[0] in ["above_17", "corner_16"])
 
 
 func _out_of_town() -> void:
