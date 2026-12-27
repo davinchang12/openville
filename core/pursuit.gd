@@ -169,16 +169,19 @@ func _go(delta: float, you: Node3D) -> void:
 	car.lights.braking = want < car.speed - 0.5
 	car.speed = move_toward(car.speed, want, (car.BRAKING if want < car.speed else PULLS) * delta)
 	var turns := minf(TURNS, 11.0 / maxf(car.speed, 1.0)) * clampf(car.speed / 3.0, 0.0, 1.0)
-	car.rotation.y += clampf(wrong * 4.0, -turns, turns) * delta
-	var step: Vector3 = _flat(-car.global_basis.z).normalized() * car.speed * delta
+	# (Turned and moved in one go: all that is on it is told each time.)
+	var now: Transform3D = car.global_transform
+	now.basis = now.basis.rotated(Vector3.UP, clampf(wrong * 4.0, -turns, turns) * delta).orthonormalized()
+	var nose := _flat(-now.basis.z)
+	var step: Vector3 = nose.normalized() * car.speed * delta
 	step += _keep_clear(here, frame) * delta
-	if Trunks.taken(car.global_position + step + _flat(-car.global_basis.z) * NOSE * 0.5, HALF - 0.25) or Trunks.taken(car.global_position + step, HALF - 0.25):
+	if Trunks.taken(now.origin + step + nose * NOSE * 0.5, HALF - 0.25) or Trunks.taken(now.origin + step, HALF - 0.25):
 		step = Vector3.ZERO
 		car.speed = 0.0
 		_in_the_way += delta * 2.0
-	var next: Vector3 = car.global_position + step
-	next.y = Around.ground(_world, next)
-	car.global_position = next
+	now.origin += step
+	now.origin.y = Around.ground(_world, now.origin)
+	car.global_transform = now
 	if car._engine:
 		car._engine.pitch_scale = float(car.def.get("engine_pitch", 1.0)) * (0.7 + car.speed / 14.0)
 
