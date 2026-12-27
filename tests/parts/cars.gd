@@ -42,6 +42,7 @@ func run(p_t: Node) -> void:
 	await _stopped_on_its_way_out()
 	await _road_shut()
 	await _boxed_in()
+	await _boxed_in_by_two()
 	await _boxed_in_at_a_light()
 	await _junction()
 	await _queue()
@@ -613,6 +614,34 @@ func _boxed_in() -> void:
 	await t.frames(2)
 
 
+## Two of them side by side ahead, each half in the lane: leaning on the one it does not stop for
+## the other, and by turns for good. Nor when only the right one is in the lane, and the left one
+## in the way round it.
+func _boxed_in_by_two() -> void:
+	for off: Vector2 in [Vector2(1.15, -1.15), Vector2(1.2, -2.7)]:
+		var right: float = main._driving_side()
+		var two: Array[Node3D] = [_parked("base.hatchback", 24.0), _parked("base.hatchback", 24.0, "test:the_other")]
+		for k in 2:
+			two[k].global_position += two[k].global_basis.x * off[k] * right
+		var beside := _parked("base.van", 24.0, "test:beside")
+		beside.global_position -= beside.global_basis.x * 6.6 * right
+		beside.rotation.y += PI * 0.5
+		var behind := _parked("base.van", 10.5, "test:behind")
+		await t.frames(20)
+		var car := _driver("base.hatchback", 17.5)
+		var steps := 0
+		while is_instance_valid(car) and steps < 4800 and _along(car) < 36.0:
+			await t.get_tree().physics_frame
+			steps += 1
+		t.check(steps > 1200 and steps < 60 * 50, "boxed in by two left side by side, %s, a driver moves over what bars the way (after %.0f s, %s)" % [off, steps / 60.0,
+				[_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
+		t.check(two.all(func(one: Node3D) -> bool: return one.health == 100.0 and one._model.body.dents.is_empty()), "and neither is the worse for it")
+		for one: Variant in [car, beside, behind] + two:
+			if is_instance_valid(one):
+				one.free()
+		await t.frames(2)
+
+
 ## The same before a light: how long the empty car has stood there counts at red too, though it is
 ## not moved until the way beyond it is free.
 func _boxed_in_at_a_light() -> void:
@@ -887,6 +916,7 @@ func _taxi() -> void:
 	GameState.health = GameState.MAX_HEALTH
 	main.wanted.clear()
 	GameState.money = 500
+	main.day_night.set_time(12.0)  # (or midnight falls into the ride, and the hour is a smaller one)
 	var cab := _driver("bayport.taxi", 2.0, 8.0)
 	cab.runs_reds = false
 	var line: PackedVector3Array = lanes.lines[_lane()]
@@ -913,7 +943,7 @@ func _taxi() -> void:
 	ride.skip()
 	await t.frames(5)
 	var beside: float = player.global_position.distance_to(main.route.waypoint) if main.route.waypoint != Vector3.INF else 0.0
-	t.check(not ride.riding and beside < 45.0 and GameState.money < 500 - ride.START and main.day_night.time_of_day > hour and player._model.pose == "stand", "press on and you are there, the way paid and the clock moved on (%d paid, %.0f m from the mark)" % [500 - GameState.money, beside])
+	t.check(not ride.riding and beside < 45.0 and GameState.money < 500 - ride.START and main.day_night.time_of_day > hour and player._model.pose == "stand", "press on and you are there, the way paid and the clock moved on (%d paid, %.0f m from the mark, from %.2f to %.2f, %s)" % [500 - GameState.money, beside, hour, main.day_night.time_of_day, player._model.pose])
 	if is_instance_valid(cab):
 		cab.free()
 

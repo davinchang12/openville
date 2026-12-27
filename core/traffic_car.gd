@@ -1162,6 +1162,8 @@ func _go_on(delta: float) -> void:
 	_rolling = (get_global_position() - from) / delta if speed != 0.0 else Vector3.ZERO
 	if is_instance_valid(mind.shoulders):
 		_shoulder(mind.shoulders, delta)
+		if mind.as_well():
+			_shoulder(mind.as_well(), delta)
 	elif is_instance_valid(mind.touching) or is_instance_valid(mind.passing):
 		_keep_off(delta)
 	if Screen.sparing:
