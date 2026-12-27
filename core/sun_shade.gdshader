@@ -15,6 +15,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 const float BOX = 0.0;
 const float CROWN = 1.0;
 const float PALM = 2.0;
+const float OWN = 5.0;  // (SunShade.OWN)
 const float GROUND = 3.0;  // where there is nothing else
 
 uniform vec4 piece = vec4(0.0, 0.0, 1.0, 1.0);  // of the ground: its corner, how big (m)
@@ -89,6 +90,12 @@ vec2 through(vec2 from, float beside) {
 	return vec2(max(from_it.x, from_it.y), min(to.x, to.y));
 }
 
+// How far in behind the wall the sun is on a house has no shade of its own: a wall asks there
+// (sunlight.gdshaderinc, sun_on) what else throws some on it.
+float own(vec2 way) {
+	return min(OWN, (way.y - way.x) * 0.5);
+}
+
 void fragment() {
 	vec2 inside = min(at - piece.xy, piece.xy + piece.zw - at);
 	if (min(inside.x, inside.y) < 0.0) {
@@ -103,6 +110,9 @@ void fragment() {
 		float to = min(way.y, what.y / sun.z);
 		float soft = max(0.12 + from * 0.012, texel * 0.5);
 		dark = smoothstep(-soft, soft, to - from) * smoothstep(soft, -soft, beside);
+		if (what.x < 0.5 && way.x < 0.0) {
+			dark *= step(own(way), way.y);
+		}
 	} else {
 		// A crown: as round as it is from the side the sun sees, laid down on the ground.
 		float high = (what.x + what.y) * 0.5 / sun.z;
@@ -135,6 +145,9 @@ void fragment() {
 		reaches = min(reaches, 0.5 + (in_it > 0.0 ? in_it * 40.0 : in_it / soft * 0.5));
 		// Nor does it begin before the wall the sun is on.
 		reaches = min(reaches, way.y > 0.3 ? 0.5 + (way.y - 0.3) * 40.0 : (way.y - 0.15) / 0.3);
+		if (way.x < 0.0 && way.y < own(way)) {
+			reaches = -4.0;
+		}
 		reaches = max(reaches, -4.0);
 	}
 	ALBEDO = as_it_is(vec3(1.0, clamp((reaches + 4.0) / 260.0, 0.0, 1.0), clamp((reaches + 4.0) / 16.0, 0.0, 1.0)));

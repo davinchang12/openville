@@ -29,6 +29,10 @@ const CHUNK := 64.0
 const STICKS_OUT := 32.0
 ## No tree of the country is higher (m).
 const TREES := 14.0
+## So far in behind a wall the sun is on there is no shade of the house itself (m), and so far a ray
+## that comes to that wall is followed on (sun_shade.gdshader, sunlight.gdshaderinc).
+const OWN := 5.0
+const FOLLOWED := 2.4
 ## So many numbers to each (see _packed).
 const EACH := 12
 enum { BOX, CROWN, PALM, GROUND }
@@ -238,7 +242,7 @@ static func reaches(at: Vector2, to_sun: Vector3) -> float:
 					goes = 1e-6
 				from = maxf(from, minf((-1.0 - place) / goes, (1.0 - place) / goes))
 				to = minf(to, maxf((-1.0 - place) / goes, (1.0 - place) / goes))
-			if from < to and to > 0.0:
+			if from < to and to > 0.0 and (from >= 0.0 or to >= minf(OWN, (to - from) * 0.5)):
 				out = maxf(out, all[i + 5] - maxf(from, 0.0) * steep)
 	return out
 
@@ -347,7 +351,9 @@ func _look(delta: float, eye: Vector3) -> void:
 				if reach.intersects(Rect2(Vector2(tile) * _maps[0].side, Vector2.ONE * _maps[0].side)):
 					_maps[0].old[tile] = true
 		_new_trees.clear()
-	var now := Vector4(1.0 if _shines else 0.0, _ground, 0, 0)
+	var steep := steepness(_to_sun)
+	var way := Vector2(_to_sun.x, _to_sun.z).normalized() / steep
+	var now := Vector4(FOLLOWED * steep if _shines else 0.0, _ground, way.x, way.y)
 	if not now.is_equal_approx(_now):
 		_now = now
 		RenderingServer.global_shader_parameter_set("shade_now", now)

@@ -73,6 +73,7 @@ vec3 flown(vec3 at, float along, float aside, inout vec3 normal) {
 void vertex() {
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
 	mat3 axes = mat3(MODEL_MATRIX[0].xyz / size.x, MODEL_MATRIX[1].xyz / size.y, MODEL_MATRIX[2].xyz / size.z);
+	own = 0.0;
 	made = UV.x < -900.0 ? floor(-999.5 - UV.x) : FACE;
 	if (made == FLIES) {
 		vec3 normal = NORMAL;
@@ -89,6 +90,7 @@ void vertex() {
 			at = city_shut * is_rim * vec3(-normalize(rim.xz + vec2(0.0001)) * 1.23, -0.9).xzy;
 			made = 0.0;
 		} else {
+			own = made == TRUNK ? -1.0 : 0.0;
 			at = made == TRUNK ? swayed(at) : beaten(at);
 			made = 0.0;
 		}
@@ -106,7 +108,6 @@ void vertex() {
 	// The palette's colors, as they are written in the mesh.
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 	style = 0.0;
-	own = 0.0;
 	lamp = vec3(0.0);
 	if (made == FACE) {
 		float code = floor(CUSTOM0.x + 0.5);
@@ -135,7 +136,7 @@ void fragment() {
 	float takes_light = 1.0;  // of the street lamps
 	float sun = 1.0;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	sun = sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), world.y - stands, FRAGCOORD.xy);
+	sun = sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), own < 0.0 ? 9.0 : world.y - stands, FRAGCOORD.xy);  // (a trunk is not in its own shade)
 #endif
 	if (made < 0.5) {
 		vec3 side = abs(n);

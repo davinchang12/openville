@@ -13,42 +13,48 @@ global uniform sampler2D shade_near : filter_linear, repeat_enable;
 global uniform sampler2D shade_far : filter_linear, repeat_enable;
 global uniform vec4 shade_near_in;  // where there is one now: from (x, z) to (x, z)
 global uniform vec4 shade_far_in;
-global uniform vec4 shade_now;  // x: 1 while the sun is up and shines; y: how high the ground is where the eye is (m)
+global uniform vec4 shade_now;  // x: more than 0 while the sun is up and shines, and so far down (m) a ray is followed; y: how high the ground is where the eye is (m); zw: how far a ray goes to the sun for each metre it goes up
 
 const float SHADE_NEAR_WIDE = 320.0;  // (SunShade.NEAR and FAR: how wide the map is, m)
 const float SHADE_FAR_WIDE = 1600.0;
 
 float shade_in(vec3 map, float high, float over) {
 	float reaches = (map.b < 0.97 ? map.b * 16.0 : map.g * 260.0) - 4.0;
-	float solid = 1.0 - smoothstep(-0.18, 0.18, reaches - high);
-	return solid * mix(1.0, map.r, smoothstep(5.0, 3.4, over));
+	return clamp((high - reaches) * 2.8 + 0.5, 0.0, 1.0) * (over < 3.6 ? mix(map.r, 1.0, clamp(over * 2.0 - 6.2, 0.0, 1.0)) : 1.0);
 }
 
 // How much of the sun there is `high` m over the sea and `over` m over the ground. `spot`: the
 // pixel, by which the fine map goes over into the coarse one.
 float sun_at(vec2 at, float high, float over, vec2 spot) {
-	if (shade_now.x < 0.5) {
+	if (shade_now.x <= 0.0) {
 		return 1.0;
 	}
 	vec2 near = min(at - shade_near_in.xy, shade_near_in.zw - at);
-	if (min(near.x, near.y) > 14.0 * fract(52.9829189 * fract(dot(spot, vec2(0.06711056, 0.00583715))))) {
+	float within = min(near.x, near.y);
+	if (within > 14.0 || (within > 0.0 && within > 14.0 * fract(52.9829189 * fract(dot(spot, vec2(0.06711056, 0.00583715)))))) {
 		return shade_in(textureLod(shade_near, at / SHADE_NEAR_WIDE, 0.0).rgb, high, over);
 	}
 	vec2 far = min(at - shade_far_in.xy, shade_far_in.zw - at);
-	float within = smoothstep(0.0, 80.0, min(far.x, far.y));
+	within = clamp(min(far.x, far.y) / 80.0, 0.0, 1.0);
 	if (within <= 0.0) {
 		return 1.0;
 	}
 	return mix(1.0, shade_in(textureLod(shade_far, at / SHADE_FAR_WIDE, 0.0).rgb, high, over), within);
 }
 
-// The same on something that stands still, which way it faces: a wall asks a step out into the
-// street, a roof a step above itself, or they would lie in their own shade.
+// The same on something that stands still, which way it faces. A wall asks where the ray that comes to
+// it would meet the ground, or the shade of an awning would lie on it as it does on the pavement
+// (the map has no shade of a house on its own first steps behind a sunny wall: SunShade.OWN). A roof
+// asks a step above itself, or it would lie in its own.
 float sun_on(vec3 world, vec3 faces, float over, vec2 spot) {
 	if (dot(faces, sun_way) <= 0.0) {
 		return 0.0;
 	}
-	return sun_at(world.xz + faces.xz, world.y + clamp(world.y - 0.5, 0.0, 1.0) * max(faces.y, 0.0), over, spot);
+	if (faces.y > 0.5) {
+		return sun_at(world.xz, world.y + clamp(world.y - 0.5, 0.0, 1.0), over > 1.5 ? 9.0 : over, spot);
+	}
+	float down = over < 5.0 ? clamp(over, 0.0, shade_now.x) : 0.0;
+	return sun_at(world.xz + faces.xz * 0.25 - shade_now.zw * down, world.y - down, over, spot);
 }
 
 #ifndef NO_LIGHT

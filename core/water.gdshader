@@ -28,7 +28,8 @@ void vertex() {
 	lift = swell_at(world.xz, deep_at(world.xz), distance(world, CAMERA_POSITION_WORLD));
 	VERTEX.y += lift.y;
 	world.y += lift.y;
-	sun = sun_at(world.xz, world.y, 0.0, vec2(0.0));
+	// (Far out its points are too wide apart for any.)
+	sun = mix(sun_at(world.xz, world.y, 0.0, vec2(0.0)), 1.0, clamp(distance(world, CAMERA_POSITION_WORLD) / 60.0 - 1.0, 0.0, 1.0));
 }
 
 void fragment() {

@@ -17,10 +17,12 @@ func run(t: Node) -> void:
 	t.check(by_day != null, "in a browser the city's shade is kept on maps")
 	if by_day == null:
 		return
+	world.city.settle(world.player.global_position)  # (its masses are told as the city is built from afar)
 	_streets(t, world)
 	_under_cloud(t, world)
 	await _step_by_step(t, world, by_day)
 	_beside_a_tower(t, world)
+	_on_a_wall(t)
 	SunShade.begin(false)
 
 
@@ -43,6 +45,15 @@ func _beside_a_tower(t: Node, world: Node) -> void:
 		t.check(behind < 60.0 and SunShade.reaches(-way * 40.0, to_sun) < behind, "and it reaches less far up the further off (%.1f m)" % SunShade.reaches(-way * 40.0, to_sun))
 		var end := 60.0 / SunShade.steepness(to_sun) + 15.0
 		t.check(SunShade.reaches(-way * (end + 5.0), to_sun) < 0.0, "until it ends (%.0f m)" % end)
+
+
+## Seen from inside a house behind its sunny wall there is no shade but that of others: a wall asks there.
+func _on_a_wall(t: Node) -> void:
+	var to_sun := Vector3(0, 1, 1).normalized()
+	t.check(SunShade.reaches(Vector2(0, 8), to_sun) < 0.0 and SunShade.reaches(Vector2(0, -8), to_sun) > EYES,
+			"a house throws none on its own sunny wall, but fully behind the other")
+	SunShade.add_box(Transform3D(Basis(), Vector3(0, 0, 40)), Vector3(20, 60, 20))
+	t.check(SunShade.reaches(Vector2(0, 8), to_sun) > EYES, "the house over the way does (%.0f m up)" % SunShade.reaches(Vector2(0, 8), to_sun))
 
 
 ## Every street of the city, a step out from its houses.
