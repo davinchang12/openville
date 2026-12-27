@@ -76,7 +76,7 @@ jobs:
       - name: A script that is another one by now
         if: ${{ !cancelled() }}
         run: |
-          cp -r scout/reload ~/reload; cd ~/reload
+          cp -r scout/reload ~/reload; cd ~/reload; rm .gdignore
           ~/godot-cache/godot --headless --path . --import > /dev/null 2>&1 || true
           ~/godot-cache/godot --headless --path . --export-pack "Web" ~/one.pck > /dev/null 2>&1
           bash second.sh
