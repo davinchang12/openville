@@ -132,15 +132,17 @@ func setup(p_world: Node) -> void:
 	GameState.taken_out.connect(func(_how: String) -> void:
 		if state == COUNTING or state == RACING:
 			_lose("taken"))
+	if world.roadside:
+		_keep_clear()
 
 
-## The world stands, ramps and all: what is put up along the roads leaves the races their room.
-func populate() -> void:
+## What is put up along the roads leaves the races over the country their room.
+func _keep_clear() -> void:
 	for race: Dictionary in all():
-		if world.roadside and not _courses.has(race["id"]) and race["legs"].any(func(leg: Dictionary) -> bool: return leg["way"] == "country"):
-			var course := _lay(race["id"])
-			if course:
-				world.roadside.keep_off(course.strips())
+		if race["legs"].any(func(leg: Dictionary) -> bool: return leg["way"] == "country"):
+			var over := _lay(race["id"])
+			if over:
+				world.roadside.keep_off(over.strips())
 
 
 func save() -> Dictionary:

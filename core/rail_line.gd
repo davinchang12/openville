@@ -33,6 +33,8 @@ const REACH := 40.0
 const OVER_ROAD := 6.6
 const VIADUCT_FROM := 5.0
 const UNDER_DECK := 1.4
+## From the middle of a bridge to the outside of the walls along its edges (m).
+const HALF_DECK := 4.85
 ## A platform: its edge from the middle of its track, how wide and how high it is, half of
 ## its length, and how long the ramps at its ends are (m).
 const EDGE := 1.52
@@ -325,15 +327,24 @@ func distance(x: float, z: float) -> float:
 	return _nearest_to(x, z, false).z
 
 
-## Is one of its bridges, with a wall along either edge, this near to a place (m, up to REACH)?
-func bridge_within(x: float, z: float, metres: float) -> bool:
+## The nearest place on the walls of its bridges, where they begin and are no higher over the
+## ground than `high`: whoever crosses the line there meets them (INF: none within REACH).
+func wall_by(x: float, z: float, high: float) -> Vector2:
 	var span := _bucket(x, z)
 	var here := Vector2(x, z)
+	var out := Vector2.INF
 	for i in range(span.x, span.y):
 		var k := _flat_ids[i]
-		if on_deck(k) and Geometry2D.get_closest_point_to_segment(here, Vector2(points[k].x, points[k].z), Vector2(points[k + 1].x, points[k + 1].z)).distance_to(here) < metres:
-			return true
-	return false
+		if not on_deck(k):
+			continue
+		var a := Vector2(points[k].x, points[k].z)
+		var b := Vector2(points[k + 1].x, points[k + 1].z)
+		var side := (b - a).normalized().orthogonal() * HALF_DECK
+		for edge: Vector2 in [side, -side]:
+			var on := Geometry2D.get_closest_point_to_segment(here, a + edge, b + edge)
+			if on.distance_squared_to(here) < out.distance_squared_to(here) and points[k].y - _gen.height(on.x, on.y) < high:
+				out = on
+	return out
 
 
 ## Metres along the line of the place on it nearest to `at`.
