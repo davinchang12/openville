@@ -257,15 +257,15 @@ func _seen_again() -> void:
 
 
 ## Three pictures, and then until what is right in front of you stands there and the street is
-## full, and with `all` until what else would be felt in play is made (core/made_ready.gd): whoever
-## stayed at the title for a moment has it all by then.
-func _until_it_is_there(all := false) -> void:
+## full, and after the title until the graphics card can draw it (core/made_ready.gd: whoever stayed
+## there for a moment has that by then).
+func _until_it_is_there(from_title := false) -> void:
 	_world.systems["population"]._look_in = 0.0
 	for i in 3:
 		await get_tree().process_frame
 	var until := Time.get_ticks_msec() + LONGEST_DARK
 	while _world.city and _world.city.has_method("wanting") and Time.get_ticks_msec() < until \
-			and (_world.city.wanting() or _world.systems["population"].filling or (all and _world.systems["made_ready"].is_at_work())):
+			and (_world.city.wanting() or _world.systems["population"].filling or (from_title and _world.systems["made_ready"].is_at_work())):
 		await get_tree().process_frame
 
 

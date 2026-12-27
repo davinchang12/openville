@@ -40,6 +40,7 @@ const WHAT_COUNTS_OF_WORDS := ["font", "shaded", "double_sided", "no_depth_test"
 static var _kept: Array[Material] = []
 
 var _todo: Array[Array] = []  # [material or what counts of words, whether many at once, way]
+var _for_later := 0  # so many of those are left when all there is has been shown in plain daylight, and a street in every light
 var _shown: Array[GeometryInstance3D] = []
 var _speck := QuadMesh.new()
 var _specks := MultiMesh.new()
@@ -61,6 +62,7 @@ func setup(world: Node) -> void:
 		for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
 			for look: Array in some:
 				_todo.append(look + [way])
+	_for_later = looks.size() * 3
 	_show_flat(world)
 	for way in [BY_BEAM, BY_BOTH]:
 		var beam := SpotLight3D.new()
@@ -72,6 +74,11 @@ func setup(world: Node) -> void:
 		lamp.omni_range = APART * 0.3
 		lamp.position = _place(way)
 		add_child(lamp)
+
+
+## Is there nothing left but what only a lamp or a searchlight makes new?
+func has_shown_the_most() -> bool:
+	return _todo.size() <= _for_later
 
 
 ## Shows the next ones, for one picture, `times` as many as usual. False when there is none left.

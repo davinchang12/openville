@@ -44,9 +44,9 @@ const IN_PLAY := 0.09
 const IN_MENU := 0.5
 const ANIMALS_IN_PLAY := 0.03
 ## So many times as many looks in a picture that is dark, of which there are few.
-const IN_THE_DARK := 3
+const IN_THE_DARK := 6
 ## And so long for all the rest in each of those (µs), once the street is there.
-const UNSEEN := 150000.0
+const UNSEEN := 100000.0
 
 var _world: Node
 var _models: Array[Dictionary] = []
@@ -128,9 +128,10 @@ static func kinds(region: Dictionary) -> Array[String]:
 	return out
 
 
-## Is there something left that would be felt in play? The dark after the title waits for it (core/menu.gd).
+## Would what you go out into still stop the game for what it is drawn with? The dark after the title
+## waits for that (core/menu.gd), and the rest gets a part of its pictures.
 func is_at_work() -> bool:
-	return is_processing() and (_cold or not _is_all_made())
+	return _cold and (_warmth == null or not _warmth.has_shown_the_most())
 
 
 func _process(_delta: float) -> void:
