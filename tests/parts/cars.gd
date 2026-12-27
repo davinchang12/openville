@@ -625,6 +625,22 @@ func _boxed_in_at_a_light() -> void:
 	for k in 26:
 		main.traffic.signal_time = k + 0.5
 		lit.get_or_add(main.traffic.signal_for("x" if absf(way.x) > absf(way.z) else "z"), k + 0.5)
+	# Somebody at the wheel ahead only waits for the light: behind them one waits as well.
+	main.traffic.signal_time = lit["red"]
+	var waits: Array[Node3D] = [_driver("base.hatchback", here - 12.0), _driver("base.hatchback", here - 20.0)]
+	for car: Node3D in waits:
+		car.runs_reds = false
+	var out := 0.0
+	var shoved := false
+	for k in int(PATIENCE * 60.0) + 600:
+		await t.get_tree().physics_frame
+		out = maxf(out, absf(waits[1]._aside))
+		shoved = shoved or waits[1].mind.shoulders != null or waits[1].mind.passing != null
+	var gap: float = _along(waits[0]) - _along(waits[1]) - waits[0].hull.size.z
+	t.check(waits[0].mind.at_red and not shoved and out < 0.3 and gap > 1.0 and gap < 5.0, "behind somebody who waits at a red light a driver keeps their place, however long it takes (%.1f m behind, %.2f m aside at the most, %s)" % [gap, out, "pushing past" if shoved else "waiting"])
+	for car: Node3D in waits:
+		car.free()
+	await t.frames(2)
 	var ahead := _parked("base.hatchback", here - 10.0)
 	var beside := _parked("base.van", here - 10.0, "test:beside")
 	beside.global_position -= beside.global_basis.x * 6.0 * main._driving_side()
