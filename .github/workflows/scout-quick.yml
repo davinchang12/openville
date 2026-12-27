@@ -1,0 +1,102 @@
+name: Scout quick start
+on:
+  push:
+    branches: [scout/quick-start]
+permissions:
+  contents: read
+concurrency:
+  group: scout-quick-start
+  cancel-in-progress: true
+jobs:
+  play:
+    name: By turns, as a ${{ matrix.size }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [laptop, phone]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/godot-cache
+          key: godot-4.7.2-stable-editor
+          fail-on-cache-miss: true
+      # (Main's engine, for both.)
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/web-engine
+          key: web-engine-4.7.2-stable-${{ hashFiles('tools/build_template.sh', 'tools/web_engine.patch') }}
+          fail-on-cache-miss: true
+      - name: It can be read at all
+        timeout-minutes: 5
+        run: GODOT=~/godot-cache/godot sh tools/check_scripts.sh
+      - name: Export them, with the route in it and as they are
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.7.2.stable build/plain
+          cp ~/web-engine/web_nothreads_release.zip ~/.local/share/godot/export_templates/4.7.2.stable/
+          git worktree add -q --detach ../main origin/main
+          for time in 1 2; do ~/godot-cache/godot --headless --path . --import > /dev/null || true; done
+          ~/godot-cache/godot --headless --path . --export-release "Web" "$PWD/build/plain/index.html" > export.txt 2>&1 || true
+          grep "\[shapes\]" export.txt; ls -la build/plain
+          for where in . ../main; do
+            sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/pace.tscn"#' $where/project.godot
+            sed -i 's#tests/\*, ##; s#^progressive_web_app/enabled=true#progressive_web_app/enabled=false#' $where/export_presets.cfg
+          done
+          for where in . ../main; do python3 -I scout/saved.py $where; done
+          GODOT=~/godot-cache/godot sh tools/check_scripts.sh
+          for time in 1 2; do ~/godot-cache/godot --headless --path ../main --import > /dev/null || true; done
+          for build in main this; do
+            mkdir -p build/$build
+            from=.; [ $build = main ] && from=../main
+            ~/godot-cache/godot --headless --path $from --export-release "Web" "$PWD/build/$build/index.html" > export.txt 2>&1 || true
+            grep "\[shapes\]" export.txt
+            ls -la build/$build/index.pck
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: A browser
+        run: |
+          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
+          playwright install --with-deps chromium > /dev/null
+          lscpu | grep "Model name"
+      - name: Pictures
+        if: matrix.size == 'phone'
+        run: python tests/web_look.py build/plain web-pictures
+      - uses: actions/upload-artifact@v4
+        if: matrix.size == 'phone' && always()
+        with:
+          name: web-pictures
+          path: web-pictures
+      - name: Pressed at once, by turns
+        run: |
+          set -o pipefail
+          how=""; [ ${{ matrix.size }} = phone ] && how="--slow=4 --quality=phone --size=422x195"
+          n=0; goes="main this this main main this"; [ ${{ matrix.size }} = phone ] && goes="main this this main main this this main"
+          for which in $goes; do n=$((n+1)); echo "GO once $n $which"
+            python tests/web_pace.py build/$which pace/once-$n-$which --hollow --at-once $how; done
+      - name: A saved game, by turns
+        run: |
+          set -o pipefail
+          how=""; [ ${{ matrix.size }} = phone ] && how="--slow=4 --quality=phone --size=422x195"
+          n=0; goes="main this this main"; [ ${{ matrix.size }} = phone ] && goes="main this this main main this"
+          for which in $goes; do n=$((n+1)); echo "GO saved $n $which"
+            python tests/web_pace.py build/$which pace/saved-$n-$which --hollow --at-once --saved $how | tee saved.txt
+            grep -q "^LOADED" saved.txt; done
+      - name: The whole route, by turns
+        run: |
+          set -o pipefail
+          how=""; [ ${{ matrix.size }} = phone ] && how="--slow=4 --quality=phone --size=422x195 --share=0.5"
+          n=0
+          for which in main this this main main this; do n=$((n+1)); echo "GO route $n $which"
+            python tests/web_pace.py build/$which pace/route-$n-$which --hollow $how; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pace-${{ matrix.size }}
+          path: pace
