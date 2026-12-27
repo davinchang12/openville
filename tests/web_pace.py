@@ -66,12 +66,16 @@ BUILDING, STANDING, LIT = ", the city being built", ", the city standing", ", in
 # (December 2026: a laptop 490 to 970, a phone 2800 to 4300.)
 DARK = "until the light comes back"
 LONGER = 300  # ms, than on main
+# Whoever presses Play waits in the dark for the street, in ms (--at-once: December 2026, a laptop 3100
+# to 3800, a phone 6300 to 6700).
+WAITS = "from Play until one can move"
 LIMITS = {
     "browser": {
         "steps, physics and scripts": 0.55,  # yardsticks, the median of a stretch
         "work": 0.95,  # the same, with all that drawing takes
         STANDS: 400,  # yardsticks, once
         DARK: 1500,  # ms, once
+        WAITS: 4500,
         "hitch": 50,  # ms; and so many yardsticks:
         "hitch in yardsticks": 4.5,
         "hitches": 4,  # in the whole route
@@ -81,12 +85,15 @@ LIMITS = {
         "steps, physics and scripts": 0.65,
         "work": 1.0,
         DARK: 4700,
+        WAITS: 7500,
         "hitch": 120,
         "hitch in yardsticks": 3.0,
         "hitches": 6,
         "shaders": 12,
     },
 }
+# Straight from Play much is still being made. (December 2026: a laptop up to 0.76 and 0.97, a phone 0.66.)
+AT_ONCE = {"steps, physics and scripts": 0.9, "work": 1.2}
 DEARER, PERHAPS, ONCE, FINE = "too slow", "cannot be told from chance", "in one go only", "as on main"
 COMPARED = ["#### Held against main, by turns on this machine: {order}", "",
             "Whether what is over a limit is this build's doing is told by the mean of these goes: over {slower} times main is too slow. "
@@ -397,6 +404,8 @@ def figures(got: dict, limits: dict) -> tuple:
     times, hitches, shaders = {}, [], []
     # (One for all of it: timed for so short a while, a single one is a tenth off either way.)
     yard = statistics.median(one["yardstick"] for one in got["stretches"])
+    if got["start"].get("moves"):
+        times["the start", WAITS] = (got["start"]["moves"] - got["start"]["pressed"],) * 2
     for index, one in enumerate(got["stretches"]):
         turns = turns_of(got, one)
         if not one["frames"]:
@@ -422,7 +431,7 @@ def figures(got: dict, limits: dict) -> tuple:
 
 
 def words(what: str, took: float) -> str:
-    return f"{took:.0f} ms" if what == DARK else f"{took:.0f} yardsticks" if what == STANDS else f"{took:.2f} yardsticks a picture"
+    return f"{took:.0f} ms" if what in (DARK, WAITS) else f"{took:.0f} yardsticks" if what == STANDS else f"{took:.2f} yardsticks a picture"
 
 
 def over_limits(got: dict, limits: dict) -> list:
@@ -462,7 +471,7 @@ def held_against(ours: list, theirs: list, limits: dict) -> list:
         if not there:
             continue  # (main had no such spell, and how long it took is held against main as well)
         dearer = (lambda one, other, _times: one > other + LONGER) if what == DARK else (lambda one, other, times: one > other * times)
-        judge(f"{stretch}: {what}", what, [one[0] for one in here], [one[1] for one in here], [one[1] for one in there], dearer, ".0f" if what in (STANDS, DARK) else ".2f")
+        judge(f"{stretch}: {what}", what, [one[0] for one in here], [one[1] for one in here], [one[1] for one in there], dearer, ".0f" if what in (STANDS, DARK, WAITS) else ".2f")
     for k, what in ((1, "hitches"), (2, "shaders")):
         here, there = [len(go[k]) for go in mine], [len(go[k]) for go in mains]
         judge(what, what, here, here, there, lambda one, other, _times: one > other + MORE, "d")
@@ -521,6 +530,8 @@ def main() -> int:
     name = f"{quality}_{slow:g}" + ("_hollow" if hollow else "") + ("_profiled" if "profile" in options else "") + ("_each" if "each" in options else "") + ("_at_once" if "at-once" in options else "") + (f"_on_{screen:g}" if screen else "")
     title = f"{quality}" + (f", {slow:g} times slowed down" if slow > 1 else "") + (", hollow" if hollow else "") + (f", on a screen of {screen:g} a second" if screen else "") + (", Play pressed at once" if "at-once" in options else "")
 
+    limits = LIMITS[quality] | (AT_ONCE if "at-once" in options else {})
+
     def play(build: str, name: str) -> tuple:
         got = measure(build, out, name, slow, quality, tuple(int(n) for n in options.get("size", "480x270").split("x")), hollow, "profile" in options, screen, float(options.get("share", 1)), "each" in options, "at-once" in options)
         (out / f"{name}.json").write_text(json.dumps(got))
@@ -549,12 +560,12 @@ def main() -> int:
         before = pathlib.Path(options.get("first", ""), f"{name}.json")
         first = json.loads(before.read_text()) if before.is_file() else {"done": False, "errors": []}
         print(f"### {title}, once more")
-        return by_turns(turn, [first] if first["done"] and not first["errors"] else [], LIMITS[quality])
+        return by_turns(turn, [first] if first["done"] and not first["errors"] else [], limits)
     got, table = play(sys.argv[1], name)
     print("\n".join(table))
     if faults(got):
         return 1
-    slow_now = over_limits(got, LIMITS[quality]) if "check" in options else []
+    slow_now = over_limits(got, limits) if "check" in options else []
     if slow_now:
         print("\nTo be looked into:\n- " + "\n- ".join(slow_now))
     return 1 if slow_now else 0
