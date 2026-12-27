@@ -9,8 +9,15 @@ itself at its start. The others were three programs in five of all there were, a
 stumble of five programs instead of one. Now all are made as the rest always were: when something is
 drawn with them, before it is drawn. (tests/web_pace.py --new-looks: nothing is missing for it.)
 
+And it reads the game's scripts, a hundred thousand lines, which is a good part of the wait for the
+title. To know what a script may ask of another, Godot reads all of that other one, every function's
+body too, and forgets it again; the next one that asks has it read anew. Now of a script that others ask
+about only that is read which they can see (a body is stepped over, but for whether it awaits), once, and
+kept. The script itself is read in full when it is loaded, as ever. And the name of a kind of token is
+no longer written anew for every token.
+
 To do without: delete this file and the two lines with "patch" in tools/build_template.sh. Nothing
-else depends on it. The game is the same, with more programs to wait for.
+else depends on it. The game is the same, with more programs to wait for and a later title.
 
 --- a/drivers/gles3/shader_gles3.cpp
 +++ b/drivers/gles3/shader_gles3.cpp
@@ -26,3 +33,201 @@ else depends on it. The game is the same, with more programs to wait for.
  	}
  	if (use_cache) {
  		_save_to_cache(p_version);
+--- a/modules/gdscript/gdscript_analyzer.cpp
++++ b/modules/gdscript/gdscript_analyzer.cpp
+@@ -1378,6 +1378,10 @@
+ 			return;
+ 		}
+ 
++		if (parser_ref->get_parser()->skip_bodies) {
++			return; // Openville: they are looked into when that script itself is loaded.
++		}
++
+ 		GDScriptAnalyzer *other_analyzer = parser_ref->get_analyzer();
+ 		GDScriptParser *other_parser = parser_ref->get_parser();
+ 
+--- a/modules/gdscript/gdscript_cache.cpp
++++ b/modules/gdscript/gdscript_cache.cpp
+@@ -84,7 +84,7 @@
+ 				if (remapped_path.has_extension("gdc")) {
+ 					Vector<uint8_t> tokens = GDScriptCache::get_binary_tokens(remapped_path);
+ 					source_hash = hash_djb2_buffer(tokens.ptr(), tokens.size());
+-					result = get_parser()->parse_binary(tokens, path);
++					result = get_parser()->parse_binary(tokens, path, true);
+ 				} else {
+ 					String source = GDScriptCache::get_source_code(remapped_path);
+ 					source_hash = source.hash();
+@@ -236,6 +236,7 @@
+ 		ref.instantiate();
+ 		ref->path = p_path;
+ 		singleton->parser_map[p_path] = ref.ptr();
++		singleton->kept_parsers[p_path] = ref;
+ 	}
+ 	r_error = ref->raise_status(p_status);
+ 
+@@ -258,6 +259,7 @@
+ 
+ 	// Can't clear the parser because some other parser might be currently using it in the chain of calls.
+ 	singleton->parser_map.erase(p_path);
++	singleton->kept_parsers.erase(p_path);
+ 
+ 	// Have to copy while iterating, because parser_inverse_dependencies is modified.
+ 	HashSet<String> ideps(singleton->parser_inverse_dependencies[p_path]);
+@@ -494,6 +496,7 @@
+ 		}
+ 	}
+ 
++	singleton->kept_parsers.clear();
+ 	parser_map_refs.clear();
+ 	singleton->shallow_gdscript_cache.clear();
+ 	singleton->full_gdscript_cache.clear();
+--- a/modules/gdscript/gdscript_cache.h
++++ b/modules/gdscript/gdscript_cache.h
+@@ -85,6 +85,7 @@
+ class GDScriptCache {
+ 	// String key is full path.
+ 	HashMap<String, GDScriptParserRef *> parser_map;
++	HashMap<String, Ref<GDScriptParserRef>> kept_parsers; // Openville: whoever loads next needs most of them again.
+ 	HashMap<String, Vector<ObjectID>> abandoned_parser_map;
+ 	HashMap<String, Ref<GDScript>> shallow_gdscript_cache;
+ 	HashMap<String, Ref<GDScript>> full_gdscript_cache;
+--- a/modules/gdscript/gdscript_parser.cpp
++++ b/modules/gdscript/gdscript_parser.cpp
+@@ -527,7 +527,8 @@
+ 	}
+ }
+ 
+-Error GDScriptParser::parse_binary(const Vector<uint8_t> &p_binary, const String &p_script_path) {
++Error GDScriptParser::parse_binary(const Vector<uint8_t> &p_binary, const String &p_script_path, bool p_skip_bodies) {
++	skip_bodies = p_skip_bodies;
+ 	GDScriptTokenizerBuffer *buffer_tokenizer = memnew(GDScriptTokenizerBuffer);
+ 	Error err = buffer_tokenizer->set_code_buffer(p_binary);
+ 
+@@ -1821,6 +1822,13 @@
+ 		end_statement("bodyless function declaration");
+ 		reset_extents(body, current);
+ 		complete_extents(body);
++		function->body = body;
++	} else if (skip_bodies && check(GDScriptTokenizer::Token::NEWLINE) && tokenizer->skip_block(function->is_coroutine)) {
++		advance(); // The end of the line before the body.
++		reset_extents(body, current);
++		complete_extents(body);
++		consume(GDScriptTokenizer::Token::NEWLINE, "");
++		consume(GDScriptTokenizer::Token::DEDENT, "");
+ 		function->body = body;
+ 	} else {
+ 		function->body = parse_suite("function declaration", body);
+--- a/modules/gdscript/gdscript_parser.h
++++ b/modules/gdscript/gdscript_parser.h
+@@ -1346,6 +1346,7 @@
+ 	friend class GDScriptParserRef;
+ 
+ 	bool _is_tool = false;
++	bool skip_bodies = false; // Openville: only what other scripts can see of this one.
+ 	String script_path;
+ 	bool for_completion = false;
+ 	bool parse_body = true;
+@@ -1630,7 +1631,7 @@
+ 
+ public:
+ 	Error parse(const String &p_source_code, const String &p_script_path, bool p_for_completion, bool p_parse_body = true);
+-	Error parse_binary(const Vector<uint8_t> &p_binary, const String &p_script_path);
++	Error parse_binary(const Vector<uint8_t> &p_binary, const String &p_script_path, bool p_skip_bodies = false);
+ 	ClassNode *get_tree() const { return head; }
+ 	bool is_tool() const { return _is_tool; }
+ 	Ref<GDScriptParserRef> get_depended_parser_for(const String &p_path);
+--- a/modules/gdscript/gdscript_tokenizer.h
++++ b/modules/gdscript/gdscript_tokenizer.h
+@@ -220,6 +220,8 @@
+ 	virtual void push_expression_indented_block() = 0; // For lambdas, or blocks inside expressions.
+ 	virtual void pop_expression_indented_block() = 0; // For lambdas, or blocks inside expressions.
+ 	virtual bool is_text() = 0;
++	// Openville: goes on after the indented block that is about to begin. False, and nothing done: it cannot say whether the block awaits.
++	virtual bool skip_block(bool &r_awaits) { return false; }
+ 
+ 	virtual Token scan() = 0;
+ 
+--- a/modules/gdscript/gdscript_tokenizer_buffer.cpp
++++ b/modules/gdscript/gdscript_tokenizer_buffer.cpp
+@@ -99,7 +99,14 @@
+ 	token.start_line = decode_uint32(b);
+ 	token.end_line = token.start_line;
+ 
+-	token.literal = token.get_name();
++	// Openville: every name once, and not a new string for each token.
++	static Variant names[Token::TK_MAX];
++	if (likely(token.type < Token::TK_MAX)) {
++		if (unlikely(names[token.type].get_type() == Variant::NIL)) {
++			names[token.type] = String(token.get_name());
++		}
++		token.literal = names[token.type];
++	}
+ 	if (token.type == Token::CONST_NAN) {
+ 		token.literal = String("NAN"); // Special case since name and notation are different.
+ 	}
+@@ -409,6 +416,55 @@
+ 	ERR_FAIL_COND(indent_stack_stack.is_empty());
+ 	indent_stack = indent_stack_stack.back()->get();
+ 	indent_stack_stack.pop_back();
++}
++
++bool GDScriptTokenizerBuffer::skip_block(bool &r_awaits) {
++	if (pending_indents != 1 || indent_stack.is_empty() || multiline_mode) {
++		return false;
++	}
++	const List<int>::Element *outer = indent_stack.back()->prev();
++	const int outer_indent = outer ? outer->get() : 0;
++	const Token *all = tokens.ptr();
++	int brackets = 0;
++	bool awaits = false;
++	bool has_lambda = false;
++	int end = current;
++	for (; end < tokens.size(); end++) {
++		if (brackets == 0 && end > current) {
++			const int *column = token_columns.getptr(end);
++			if (column && *column - 1 <= outer_indent) {
++				break;
++			}
++		}
++		switch (all[end].type) {
++			case Token::PARENTHESIS_OPEN:
++			case Token::BRACKET_OPEN:
++			case Token::BRACE_OPEN:
++				brackets++;
++				break;
++			case Token::PARENTHESIS_CLOSE:
++			case Token::BRACKET_CLOSE:
++			case Token::BRACE_CLOSE:
++				brackets--;
++				break;
++			case Token::AWAIT:
++				awaits = true;
++				break;
++			case Token::FUNC:
++				has_lambda = true;
++				break;
++			default:
++				break;
++		}
++	}
++	if (awaits && has_lambda) {
++		return false; // Which of the two does?
++	}
++	r_awaits = awaits;
++	current = end;
++	pending_indents = 0;
++	last_token_was_newline = false; // The line's end and the way out of the block come next.
++	return true;
+ }
+ 
+ GDScriptTokenizer::Token GDScriptTokenizerBuffer::scan() {
+--- a/modules/gdscript/gdscript_tokenizer_buffer.h
++++ b/modules/gdscript/gdscript_tokenizer_buffer.h
+@@ -78,6 +78,7 @@
+ 	virtual void push_expression_indented_block() override; // For lambdas, or blocks inside expressions.
+ 	virtual void pop_expression_indented_block() override; // For lambdas, or blocks inside expressions.
+ 	virtual bool is_text() override { return false; }
++	virtual bool skip_block(bool &r_awaits) override; // Openville.
+ 
+ #ifdef TOOLS_ENABLED
+ 	virtual const HashMap<int, CommentData> &get_comments() const override {
