@@ -435,6 +435,14 @@ static func palms(strip: Array) -> int:
 	return maxi(1, roundi(strip[0].distance_to(strip[1]) / 11.0))
 
 
+## [Where it stands, which way it leans] of each of them.
+static func palms_on(strip: Array) -> Array:
+	var from: Vector3 = strip[0]
+	var way: Vector3 = strip[1] - from
+	var many := palms(strip)
+	return range(many).map(func(n: int) -> Array: return [from + way * (n + 0.5) / many + Vector3(0, 0.1, 0), way.normalized() * 0.3])
+
+
 func _down_the_middle() -> void:
 	for strip: Array in medians(_plan, block["at"]):
 		var from: Vector3 = strip[0]
@@ -444,8 +452,8 @@ func _down_the_middle() -> void:
 		var r := MEDIAN * 0.5 - 0.01
 		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.15), frame, Color("b9b4a8"))
 		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.165), frame, CityLots.GRASS, "foliage")
-		for n in palms(strip):
-			_kit.in_turn(_tree.bind(from + way * (n + 0.5) / palms(strip) + Vector3(0, 0.1, 0), way.normalized() * 0.3))
+		for tree: Array in palms_on(strip):
+			_kit.in_turn(_tree.bind(tree[0], tree[1]))
 
 
 # --- Into the world -----------------------------------------------------------------------------

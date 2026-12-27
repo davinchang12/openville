@@ -7,6 +7,7 @@ const Leaves := preload("res://core/leaves.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Shophouse := preload("res://core/shophouse.gd")
 const StreetKit := preload("res://core/street_kit.gd")
+const StreetTrees := preload("res://core/street_trees.gd")
 const MAIN := 0
 const FINE := 1
 

@@ -521,8 +521,8 @@ static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice:
 		var which := own.randi() % 4
 		var tall := own.randf_range(1.5, 2.1)
 		kit.segment(at, at + Vector3(0, tall + 0.4, 0), 0.16, Color("7a5c42"), "trunk")
-		var crown := StreetKit.crown(which, 2.4)
-		kit.put(crown, _on(at + Vector3(0, tall + 0.7, 0)) * Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(2.3, 2.5, 2.3)), Vector3.ZERO), StreetKit.LEAF_LIGHT, "foliage")
+		var crown := StreetTrees.small_crown(which, 2.4)
+		kit.put(crown, _on(at + Vector3(0, tall + 0.7, 0)) * Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(2.3, 2.5, 2.3)), Vector3.ZERO), StreetTrees.LEAF_LIGHT, "foliage")
 	_behind(kit, made, d, own)
 
 

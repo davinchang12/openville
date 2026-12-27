@@ -16,6 +16,7 @@ const Tower := preload("res://core/tower.gd")
 const Cottage := preload("res://core/cottage.gd")
 const SideWall := preload("res://core/side_wall.gd")
 const Rooftops := preload("res://core/rooftops.gd")
+const StreetTrees := preload("res://core/street_trees.gd")
 const MAIN := MeshBatcher.MAIN
 const FINE := MeshBatcher.FINE
 const FAR := MeshBatcher.FAR
@@ -890,9 +891,6 @@ func pole_cables(a: Vector3, b: Vector3, across: Vector3) -> void:
 		cable(a + across * d + Vector3(0, 7.15, 0), b + across * d + Vector3(0, 7.15, 0), 0.75, 0.035)
 
 
-const LEAF_DARK := Color("2c5a2a")
-const LEAF_LIGHT := Color("6da545")
-
 ## A tree in a ring of earth: a palm or a shade tree, by where it stands. lean: along a
 ## street ("street_trees"), which way a palm bends, toward the light over the road; none in
 ## a park ("park_trees").
@@ -910,14 +908,9 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 
 ## What a tree looks like, where the building being made stands.
 func grow(lean := Vector3.ZERO) -> void:
-	var own := own_dice("tree")
 	if lean != Vector3.ZERO:
 		put(CityShapes.keep(["tree pit"], _tree_pit), at(Vector3.ZERO, rad_to_deg(atan2(lean.x, lean.z))), Color.WHITE)
-	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
-	if String(pick_own(own, kinds, ["shade"])) == "palm":
-		_palm(own, lean)
-	else:
-		_shade_tree(own)
+	StreetTrees.put(self, StreetTrees.at_place(style, here().origin, lean))
 
 
 ## A square of earth in the pavement with an edge of stone round it.
@@ -926,53 +919,6 @@ static func _tree_pit() -> Array:
 	var earth := CityShapes.extrude(CityShapes.plan(1.1, 1.1, [0.12, 0.12, 0.12, 0.12], 1), 0.0, 0.055)
 	var all := joined([[earth, Transform3D.IDENTITY, Color("6d5a45")]])
 	return [edge[0] + all[0], edge[1] + all[1], edge[2] + all[2]]
-
-
-## Leaves that go with the trunk they are on (surface.gdshader): their colors say so, and how
-## far out they are, `wide` being the furthest (m; 0: it is all one).
-static func sways(shape: Array, wide := 0.0) -> Array:
-	var colors: PackedColorArray = shape[2]
-	for k in colors.size():
-		colors[k].a = 0.6 - (0.5 * minf(shape[0][k].length() / wide, 1.0) if wide > 0.0 else 0.0)
-	return [shape[0], shape[1], colors] + shape.slice(3)
-
-
-func _palm(own: RandomNumberGenerator, lean: Vector3) -> void:
-	var tall := own.randf_range(6.2, 8.6)
-	var way := lean.rotated(Vector3.UP, own.randf_range(-0.7, 0.7)) * own.randf_range(0.7, 1.5)
-	var trunk := PackedVector3Array()
-	for k in 7:
-		var t := k / 6.0
-		trunk.append(way * t * t + Vector3(0, tall * t, 0))
-	put(CityShapes.tube(trunk, PackedFloat32Array([0.24, 0.17, 0.155, 0.145, 0.135, 0.13, 0.15]), 6), Transform3D.IDENTITY, Color("a08d72"), "trunk")
-	var kind := own.randi() % 3
-	var head := CityShapes.keep(["fronds", kind], func() -> Array: return sways(CityShapes.fronds(kind, LEAF_DARK, Color("86b34e")), 2.6))
-	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3.ONE * own.randf_range(0.85, 1.05)), trunk[-1])
-	put(head, top, LEAF_LIGHT, "foliage")
-	put(CityShapes.keep(["fronds' shade", kind], func() -> Array: return CityShapes.fronds(kind, LEAF_DARK, LEAF_LIGHT, 13, 6)), top, LEAF_LIGHT, "paint", SHADE)
-	put([head[0], head[1]], top, Color(LEAF_DARK.lerp(LEAF_LIGHT, 0.4), 0.6), "foliage", FAR)
-	put(unit("bush"), Transform3D(Basis.from_scale(Vector3(0.5, 0.4, 0.5)), trunk[-1] - Vector3(0, 0.12, 0)), Color("7d5f35"), "trunk", FINE)
-
-
-func _shade_tree(own: RandomNumberGenerator) -> void:
-	var tall := own.randf_range(2.7, 3.3)
-	put(CityShapes.keep(["trunk"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0.03, 0.4, 0), Vector3(-0.04, 0.75, 0.03), Vector3(0.02, 1.25, 0)]), PackedFloat32Array([0.24, 0.16, 0.13, 0.09]), 6)),
-		Transform3D(Basis.from_scale(Vector3(1, tall, 1)), Vector3.ZERO), Color("7a5c42"), "trunk")
-	for side: float in [-1.0, 1.0]:
-		segment(Vector3(0, tall * 0.8, 0), Vector3(side * 1.0, tall + 0.9, side * 0.4), 0.13, "#7a5c42", "trunk")
-	var kind := own.randi() % 4
-	var wide := own.randf_range(4.0, 5.0)
-	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(wide, wide * 1.15, wide)), Vector3(0, tall + wide * 0.4, 0))
-	put(crown(kind), top, LEAF_LIGHT, "foliage")
-	var plain := top * Transform3D(Basis.from_scale(Vector3(0.95, 0.72, 0.95)), Vector3.ZERO)
-	put(unit("bush"), plain, LEAF_LIGHT, "paint", SHADE)
-	put(CityShapes.keep(["crown from afar", kind], func() -> Array: return sways(CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, 4.5, true))), top, LEAF_LIGHT, "foliage", FAR)
-
-
-## One of four crowns 1 across, to stand `wide` (m).
-static func crown(kind: int, wide := 4.5) -> Array:
-	return CityShapes.keep(["crown", kind, wide], func() -> Array: return sways(CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, wide)))
 
 
 ## Shapes put together as one, each with its own color.

@@ -327,6 +327,18 @@ func _rows(b: Dictionary, place: Dictionary, landmark: Dictionary) -> void:
 		b["grounds"].append([middle, GRASS, "foliage"])
 		for n in 3:
 			b["trees"].append([_flat(_in(middle, _dice.randf_range(0.2, 0.8), _dice.randf_range(0.2, 0.8))), Vector3.ZERO])
+	elif room > 6.0:
+		b["grounds"].append([CityPlan.inset(middle, 0.8, 0.8, 0.8, 0.8), YARD.lerp(GRASS, 0.55), "foliage"])
+		var own := _own_dice(b, "yard")
+		for n in (1 if room < 10.0 else 2):
+			b["trees"].append([_flat(_in(middle, own.randf_range(0.18, 0.42) + n * 0.4, own.randf_range(0.3, 0.7))), Vector3.ZERO])
+
+
+## Dice for one thing of a block that leave the block's others alone.
+func _own_dice(b: Dictionary, what: String) -> RandomNumberGenerator:
+	var own := RandomNumberGenerator.new()
+	own.seed = hash([int(cfg.get("seed", 1)), b["at"], what])
+	return own
 
 
 ## A point of a four-sided piece of ground: across it 0 to 1, and down it.
@@ -497,8 +509,8 @@ func _offices(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 			var lot := _lot(b, "office", room["at"] * Transform3D(Basis(), Vector3((n - (count - 1) * 0.5) * w, 0, 0)), w - 3.0, deep, _dice.randi_range(6, 14) * 3.7 + 0.8,
 				{"look": look, "name": name, "free": true, "color": Buildings.TOWER_GLASS[_dice.randi() % 5] if look == 2 else _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
 			_address(lot)
-	for n in 3:
-		b["trees"].append([_flat(_in(b["inner"], 0.2 + n * 0.3, 0.5)), Vector3.ZERO])
+	for n in 5:
+		b["trees"].append([_flat(_in(b["inner"], 0.1 + n * 0.2, 0.5)), Vector3.ZERO])
 
 
 ## Houses in gardens, along two sides of the block, back to back.
@@ -564,6 +576,8 @@ func _slabs(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 		var name := _named("hotel")
 		var lot := _lot(b, "hotel", room["at"], minf(room["w"], 34.0), deep, up, {"name": name, "color": _color(style_of(b["district"]), "wall_colors", ["wall_white"])})
 		_address(lot)
+	for across: float in [0.07, 0.2, 0.8, 0.93]:
+		b["trees"].append([_flat(_in(b["inner"], across, 0.5)), Vector3.ZERO])
 	b["pieces"].append({"what": "pool", "at": _middle_of(b), "size": Vector2(minf(plan.quad(b["at"])[0].distance_to(plan.quad(b["at"])[1]) * 0.4, 18.0), 5.0)})
 
 
@@ -791,6 +805,34 @@ func _pavement(b: Dictionary) -> void:
 			var spot := frame * Vector3(from + 0.9 * j, 0, 1.4)
 			if _clear(spot, _avoid, 3.0) and _clear(spot, doors, plan.walk + 1.8) and _clear(spot, placed, 1.3):
 				b["scooters"].append([spot, rad_to_deg(frame.basis.get_euler().y) + 25.0 + _dice.randf_range(-8.0, 8.0)])
+	_trees_between_lamps(b)
+
+
+## What goes in and out by a door as wide as a car or a gate: no tree stands before one.
+const DRIVEN_INTO := ["villa", "warehouse", "workshop", "containers", "bay"]
+
+## Trees in the gaps between the lamps as well, where nothing else stands at the kerb.
+func _trees_between_lamps(b: Dictionary) -> void:
+	var q: PackedVector2Array = b["quad"]
+	var own := _own_dice(b, "between lamps")
+	var things: Array[Vector3] = []
+	for one: Array in b["scooters"]:
+		things.append(one[0])
+	for k: int in [0, 3]:
+		var frame := _frame(q, k)
+		var length := q[k].distance_to(q[(k + 1) % 4])
+		var gaps := maxi(2, roundi((length - 9.0) / 15.5) + 1) - 1
+		for n in gaps:
+			var spot := frame * Vector3(4.5 + (n + 0.5) * (length - 9.0) / gaps, 0, 1.0)
+			if own.randf() > 0.62 or not _clear(spot, _avoid, 2.5) or not _clear(spot, b["doors"], plan.walk + 2.6) or not _clear(spot, things, 1.6):
+				continue
+			var before_a_gate := false
+			for lot: Dictionary in b["lots"]:
+				if String(lot["kind"]) in DRIVEN_INTO:
+					var from_it: Vector3 = (lot["at"] as Transform3D).affine_inverse() * spot
+					before_a_gate = before_a_gate or absf(from_it.x) < float(lot["w"]) * 0.5 + 1.0 and from_it.z < 0.0 and from_it.z > -plan.walk - 2.0
+			if not before_a_gate:
+				b["trees"].append([spot, -frame.basis.z])
 
 
 ## A lamp's place on the kerb, moved along it out of the way of a garage's door.

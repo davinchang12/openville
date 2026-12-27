@@ -11,6 +11,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Rooftops := preload("res://core/rooftops.gd")
 const Shophouse := preload("res://core/shophouse.gd")
 const StreetKit := preload("res://core/street_kit.gd")
+const StreetTrees := preload("res://core/street_trees.gd")
 
 ## Between two places on a roof that are looked at (m).
 const STEP := 0.5
@@ -27,6 +28,8 @@ func run(t: Node) -> void:
 	_check_both(t)
 	_check_cost(t)
 	_check_shophouses(t)
+	_check_trees(t)
+	_check_where_trees_stand(t)
 	t.small_bayport()
 
 
@@ -246,3 +249,85 @@ func _check_shophouses(t: Node) -> void:
 		roofs[over["roof"]] = roofs.get(over["roof"], 0) + 1
 		looks[hash(over)] = true
 	t.check(roofs.get("ridge", 0) + roofs.get("tiled", 0) > 15 and roofs.get("lean", 0) > 3 and roofs.get("flat", 0) > 5 and looks.size() > 55, "a street of shophouses has roofs of tiles, of tin and flat ones, and hardly two alike (%s, %d of 60)" % [roofs, looks.size()])
+
+
+## A tree of every kind: up close, from afar and its shade are of one size, it has its foot on the
+## ground, and one walks under it.
+func _check_trees(t: Node) -> void:
+	var seen := {}
+	var off: Array[String] = []
+	var low: Array[String] = []
+	var bare: Array[String] = []
+	for k in 400:
+		var foot := Vector3(k * 37.3, 0.15, k * 11.9)
+		var lean := Vector3.RIGHT if k % 2 == 0 else Vector3.ZERO
+		var style := {"street_trees": ["shade", "palm"], "park_trees": ["shade"]}
+		var one := StreetTrees.at_place(style, foot, lean)
+		var called := "%s %d" % [one["kind"], one["which"]]
+		if seen.has([called, lean]):
+			continue
+		seen[[called, lean]] = true
+		var batch := MeshBatcher.new()
+		var kit := StreetKit.new(batch, null, null, RandomNumberGenerator.new(), style)
+		kit.push(StreetKit.at(foot))
+		kit.grow(lean)
+		kit.pop()
+		var boxes := {}
+		for layer: int in [MeshBatcher.MAIN, MeshBatcher.SHADE]:
+			var node: MeshInstance3D = batch.build("Tree", layer)
+			boxes[layer] = Transform3D(Basis(), -foot) * _bounds(node.mesh.get_faces(), foot.y + 1.9)
+			if layer == MeshBatcher.SHADE and node.mesh.get_faces().size() / 3 < 150:
+				bare.append(called)
+			node.free()
+		var far := CityFar.new(_lots, [] as Array[Dictionary])
+		far._tree(style, foot, lean, 0.0)
+		var away: AABB = Transform3D(Basis(), -foot) * _bounds(far._trees.v, foot.y + 1.9)
+		for box: AABB in [away, boxes[MeshBatcher.SHADE], StreetTrees.room_of(one)]:
+			var near: AABB = boxes[MeshBatcher.MAIN]
+			if absf(box.end.y - near.end.y) > 1.3 or absf(box.size.x - near.size.x) > 1.8 or absf(box.size.z - near.size.z) > 1.8 or (box.get_center() - near.get_center()).slide(Vector3.UP).length() > 0.9:
+				off.append("%s: %s, not %s" % [called, box, near])
+		if StreetTrees.room_of(one).position.y < 2.3:
+			low.append("%s %.1f m" % [called, StreetTrees.room_of(one).position.y])
+	t.check(seen.size() >= 18, "the trees of a city are of many kinds (%d)" % seen.size())
+	t.check(off.is_empty(), "each is as big from afar, and so is its shade (%d not: %s)" % [off.size(), off.slice(0, 3)])
+	t.check(low.is_empty(), "and one walks under its leaves (not: %s)" % [low])
+	t.check(bare.is_empty(), "its shade is that of leaves, and no plain lump (not: %s)" % [bare])
+
+
+## The box round what is higher than that.
+func _bounds(faces: PackedVector3Array, from: float) -> AABB:
+	var box := AABB()
+	var begun := false
+	for p in faces:
+		if p.y > from:
+			box = box.expand(p) if begun else AABB(p, Vector3.ZERO)
+			begun = true
+	return box
+
+
+## Every tree of the city: on its block, in no house and before no door, and more of them than
+## there are blocks.
+func _check_where_trees_stand(t: Node) -> void:
+	var many := 0
+	var wrong: Array[String] = []
+	var bare := 0
+	for b: Dictionary in _lots.by_number:
+		var trees: Array = b["trees"]
+		many += trees.size()
+		bare += int(trees.is_empty())
+		for tree: Array in trees:
+			var at: Vector3 = tree[0]
+			if not Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), b["quad"]):
+				wrong.append("in the road at %s" % at)
+			for door: Vector3 in b["doors"]:
+				if Vector2(door.x - at.x, door.z - at.z).length() < 2.2:
+					wrong.append("in a door at %s" % at)
+			for lot: Dictionary in b["lots"]:
+				if lot["kind"] in ["villa", "containers", "spire", "wheel", "crane", "lighthouse"]:
+					continue
+				var local: Vector3 = (lot["at"] as Transform3D).affine_inverse() * at
+				if absf(local.x) < float(lot["w"]) * 0.5 and local.z > 0.0 and local.z < float(lot["d"]):
+					wrong.append("in a %s at %s" % [lot["kind"], at])
+	print("  Bayport has %d trees on %d blocks, %d of them without" % [many, _lots.by_number.size(), bare])
+	t.check(wrong.is_empty(), "no tree stands in the road, in a house or in a door (%d: %s)" % [wrong.size(), wrong.slice(0, 4)])
+	t.check(many > _lots.by_number.size() * 6, "and there are trees all over the city (%d)" % many)

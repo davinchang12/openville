@@ -491,7 +491,7 @@ static func _garden(kit: RefCounted, garden: Array) -> void:
 		kit.put(_made(["roof bed", bed[1]], _bed.bind(bed[1])), bed[0], Color.WHITE)
 		for t: Vector3 in bed[2]:
 			kit.segment(t, t + Vector3(0, 2.2, 0), 0.18, Color("7a5c42"), "trunk")
-			kit.put(StreetKit.crown(bed[3], 2.4), _on(t + Vector3(0, 2.7, 0)) * Transform3D(Basis.from_scale(Vector3(2.4, 2.6, 2.4)), Vector3.ZERO), StreetKit.LEAF_LIGHT, "foliage")
+			kit.put(StreetTrees.small_crown(bed[3], 2.4), _on(t + Vector3(0, 2.7, 0)) * Transform3D(Basis.from_scale(Vector3(2.4, 2.6, 2.4)), Vector3.ZERO), StreetTrees.LEAF_LIGHT, "foliage")
 
 
 static func _bed(long: float) -> Array:

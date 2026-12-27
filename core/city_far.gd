@@ -10,6 +10,7 @@ const CityLots := preload("res://core/city_lots.gd")
 const CityBlock := preload("res://core/city_block.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Buildings := preload("res://core/city_buildings.gd")
+const StreetTrees := preload("res://core/street_trees.gd")
 const Rooftops := preload("res://core/rooftops.gd")
 
 ## Blocks each way in a square.
@@ -132,13 +133,17 @@ func _add_ground(b: Dictionary) -> void:
 		var down := 1.6 if b["shore"] == "beach" else 7.6
 		if b["shore"] != "verge":
 			_shape(_unit("front"), (piece["at"] as Transform3D) * Transform3D(Basis.from_scale(Vector3(piece["length"], down, 1.0)), Vector3(float(piece["length"]) * 0.5, -down * 0.5, 0.5)), Color("a59c8c"), plain)
-	var palms: bool = "palm" in _lots.style_of(b["district"]).get("street_trees", []) or b["shore"] == "beach" or b["shore"] == "marina"
-	var crown := Transform3D(Basis.from_scale(Vector3(4.6, 2.4, 4.6)), Vector3(0, 7.3, 0)) if palms else Transform3D(Basis.from_scale(Vector3(4.4, 4.6, 4.4)), Vector3(0, 4.9, 0))
-	var stem := Transform3D(Basis.from_scale(Vector3(0.3, 7.4, 0.3) if palms else Vector3(0.36, 3.6, 0.36)), Vector3.ZERO)
+	var style := _lots.style_of(b["district"])
 	for tree: Array in b["trees"]:
-		var at := Transform3D(Basis(), tree[0])
-		_shape(_unit("stem"), at * stem, Color("a08d72") if palms else Color("7a5c42"), plain, Transform2D(), _trees)
-		_shape(_unit("fronds" if palms else "lump"), at * crown, Color("5d8f3c") if palms else Color("4a7a38"), plain, Transform2D(), _trees)
+		_tree(style, tree[0], tree[1], plain)
+	for strip: Array in CityBlock.medians(_lots.plan, b["at"]):
+		for tree: Array in CityBlock.palms_on(strip):
+			_tree(style, tree[0], tree[1], plain)
+
+
+func _tree(style: Dictionary, foot: Vector3, lean: Vector3, plain: float) -> void:
+	for part: Array in StreetTrees.from_afar(StreetTrees.at_place(style, foot, lean)):
+		_shape(_unit(part[0]), Transform3D(Basis(), foot) * (part[1] as Transform3D), part[2], plain, Transform2D(), _trees)
 
 
 func _add_lot(lot: Dictionary, number: int) -> void:
