@@ -1,0 +1,100 @@
+name: Scout gesture
+on:
+  push:
+    branches: [scout/gesture]
+permissions:
+  contents: read
+concurrency:
+  group: scout-gesture
+  cancel-in-progress: true
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GODOT_VERSION: 4.7.2-stable
+      MAIN: 5f34cff2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: It can be read at all
+        run: |
+          bad=0
+          for f in $(git diff --name-only $MAIN HEAD -- '*.gd'); do
+            out=$(timeout 60 ./godot --headless --path . --check-only --script "$f" 2>&1 | grep -A2 "SCRIPT ERROR" | grep -v -E "Identifier not found: (Content|Materials|Audio|GameState|Nearby)$|Failed to compile depended scripts" || true)
+            echo "$out" | grep -q "SCRIPT ERROR" && { echo "$f"; echo "$out"; bad=1; }
+          done
+          test $bad = 0
+      - name: main beside it
+        if: always()
+        run: |
+          mkdir -p ../was && git archive $MAIN | tar -x -C ../was
+          cp tests/bench_moves.gd tests/feet.gd ../was/tests/
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          ./godot --headless --path ../was --import > /dev/null 2>&1 || true
+      - name: What a step costs
+        if: always()
+        run: |
+          for go in 1 2; do for w in ../was .; do echo "== $w"; timeout 200 ./godot --headless --path $w -s res://tests/bench_moves.gd 2>&1 | grep -E "BENCH|ERROR|at:|TRACE" | head -200; done; done
+      - name: The checks of people
+        if: always()
+        run: set -o pipefail; timeout 600 ./godot --headless --path . res://tests/parts.tscn -- --part=people 2>&1 | tail -150
+  draw:
+    if: contains(github.event.head_commit.message, '[draw]')
+    name: ${{ matrix.tier }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [low, high]
+    env:
+      GODOT_VERSION: 4.7.2-stable
+      LOW: --rendering-method gl_compatibility --rendering-driver opengl3
+      HIGH: --rendering-method forward_plus --rendering-driver vulkan
+      MAIN: 5f34cff2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Software renderers and a screen that is not there
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libxcursor1 libxinerama1 libxrandr2 libxi6 libxkbcommon0 libfontconfig1 libasound2t64 > /dev/null
+      - name: Download Godot
+        run: |
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q godot.zip && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: main beside it
+        run: |
+          mkdir -p ../was && git archive $MAIN | tar -x -C ../was
+          cp tests/look.gd tests/look_gestures.gd tests/bench_moves.gd tests/feet.gd ../was/tests/
+          ./godot --headless --path . --import > /dev/null 2>&1 || true
+          ./godot --headless --path ../was --import > /dev/null 2>&1 || true
+      - name: Draw
+        run: |
+          mkdir -p look/was look/now
+          bad=0
+          for w in was now; do
+            [ $w = was ] && at=../was || at=.
+            timeout 1000 xvfb-run -a -s "-screen 0 1280x720x24" \
+              ./godot --path $at ${{ matrix.tier == 'low' && '$LOW' || '$HIGH' }} --audio-driver Dummy --fixed-fps 60 \
+              res://tests/look.tscn -- --quality=${{ matrix.tier }} --stage=gestures --out="$PWD/look/$w" > look/$w.log 2>&1 || echo "::error::stopped with $?"
+            echo "== $w"; grep -E "^LOOK|^OF_WHICH|NOT_DRAWN|STAGE_TOOK|^DONE" look/$w.log
+            grep -m 5 -A3 "SCRIPT ERROR\|SHADER ERROR" look/$w.log && bad=1
+            grep -q "^DONE" look/$w.log || bad=1
+          done
+          test $bad = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gest-${{ matrix.tier }}
+          path: look
+          retention-days: 5

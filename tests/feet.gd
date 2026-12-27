@@ -65,6 +65,9 @@ static func measured(parent: Node, humanoid: GDScript, person_script: GDScript) 
 				body._process(STEP)
 			for which in 2:
 				var foot: Transform3D = body.global_transform * body.foot(which)
+				if go in [0, 4] and part == "stopping" and pace > 0.0:
+					var toe: Vector3 = foot * Vector3(0, -ankle + 0.011, -0.18)
+					print("TRACE %d %d foot %d pace %.2f phase %.3f ankle %.3f %.3f toe %.3f %.3f hips %s lean %s gone %s stood %.3f %.3f tips %.2f" % [go, i, which, pace, body._phase, foot.origin.z, foot.origin.y, toe.z, toe.y, body._pelvis.get_bone_pose_position(0), body.lean, body.get("_gone"), body.get("_stood")[which].z, body.get("_stood")[which].y, body.get("_tips")[which]])
 				if last.size() == 2:
 					var before := last[which]
 					out[part]["jump"] = maxf(out[part]["jump"], foot.origin.distance_to(before.origin))
