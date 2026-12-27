@@ -16,5 +16,10 @@
   30,
   90
  ],
- "wet": true
+ "wet": true,
+ "acts": [
+  "looks_up",
+  "rubs",
+  "watch"
+ ]
 }

@@ -43,6 +43,8 @@ func _run() -> void:
 		for i in MANY:
 			var how: Array = kinds[what].call(i)
 			bodies[i].global_position = Vector3((i % 9 - 4) * 0.8, -1.0, -float(how[2]))
+			if what.begins_with("talking"):  # (two and two)
+				bodies[i].global_position = Vector3((i / 2 % 10 - 4.5) * 2.8 + i % 2 * 0.9, -1.0, -8.0 - i / 20 * 2.6)
 			bodies[i].set_pose(how[1])
 			bodies[i].settle()
 		var speeds := PackedFloat32Array()

@@ -22,5 +22,8 @@
   "BAKERY"
  ],
  "into": true,
- "dry": true
+ "dry": true,
+ "acts": [
+  "chin"
+ ]
 }

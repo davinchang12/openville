@@ -16,6 +16,7 @@ extends Node3D
 ##   "weight"    how often, against the others that would do
 ##   "people"    [least, most] who do it together
 ##   "pose"      a pose, or several: the first their body knows
+##   "acts"      what they do now and then meanwhile (Motion.CLIPS): one of them every 8 to 20 s
 ##   "prop"      what they have in their hands (core/hand_props.gd), or several: one of them
 ##   "seconds"   [least, most]
 ##   "pace"      how fast (m/s), for "round" and "shore", and to get there

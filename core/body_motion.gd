@@ -122,7 +122,6 @@ const UPPER := {
 	"umbrella": {"palms": [null, Vector3(0.120, 1.250, -0.270)], "elbows": [null, Vector3(0.6, -1.0, 0.2)]},
 	"shield": {"chest": [-5, 0], "head": [-6, 0],
 		"palms": [Vector3(0.190, 1.775, -0.060), Vector3(0.190, 1.775, -0.060)], "elbows": [Vector3(1.0, -0.3, -0.3), Vector3(1.0, -0.3, -0.3)]},
-	"talk": {"seconds": 5.2},
 	"sweep": {"seconds": 1.9},
 	"cheer": {"seconds": 2.4},
 	"serve": {"seconds": 5.0},
@@ -140,6 +139,95 @@ const UPPER := {
 }
 ## Moments of a gesture worked out; between two of them is some of each.
 const GESTURE := 40
+
+## What somebody does for a moment on top of however they stand or walk: out of it, through a few moments
+## [how far on (0 to 1), how], and back into it. "right", "left": where that palm is, as in UPPER, and with that which
+## hands it needs: with something else to do for one of them it is left out ("roll":
+## its forearm turned about its own length, palm up, in degrees; "elbow": where they point); an arm
+## nobody speaks of stays as it is. "chest", "head", in degrees [up, to the left, over to the left], are
+## on top of what they are anyway. "hands": how far those hands are closed.
+const CLIPS := {
+	# (Of whoever has the word.)
+	"offers": {"seconds": 2.1, "hands": 0.06, "moments": [
+		[0.24, {"right": Vector3(0.200, 1.110, -0.330), "left": Vector3(0.205, 1.085, -0.320), "roll": 70, "chest": [-2, 0, 0], "head": [2, 0, 3]}],
+		[0.46, {"right": Vector3(0.230, 1.150, -0.345), "left": Vector3(0.225, 1.120, -0.335), "roll": 78, "chest": [-3, 2, 0], "head": [4, 3, 5]}],
+		[0.72, {"right": Vector3(0.215, 1.085, -0.335), "left": Vector3(0.215, 1.060, -0.325), "roll": 70, "chest": [-1, 0, 0], "head": [-3, 0, 2]}]]},
+	"beats": {"seconds": 2.0, "hands": 0.3, "moments": [
+		[0.18, {"right": Vector3(0.130, 1.200, -0.345), "roll": 25, "chest": [0, 3, 0], "head": [2, 2, 0]}],
+		[0.30, {"right": Vector3(0.140, 1.110, -0.375), "roll": 25, "chest": [-2, 3, 0], "head": [-5, 2, 0]}],
+		[0.42, {"right": Vector3(0.140, 1.195, -0.350), "roll": 25, "chest": [0, 2, 0], "head": [1, 0, 0]}],
+		[0.54, {"right": Vector3(0.150, 1.105, -0.380), "roll": 25, "chest": [-3, 2, 0], "head": [-5, 0, 0]}],
+		[0.66, {"right": Vector3(0.150, 1.180, -0.355), "roll": 25, "chest": [0, 0, 0], "head": [1, -2, 0]}],
+		[0.78, {"right": Vector3(0.160, 1.110, -0.370), "roll": 25, "chest": [-1, 0, 0], "head": [-3, -2, 0]}]]},
+	"counts": {"seconds": 2.4, "hands": 0.35, "moments": [
+		[0.22, {"left": Vector3(0.030, 1.150, -0.300), "right": Vector3(0.050, 1.235, -0.300), "roll": 40, "head": [-7, 3, 0]}],
+		[0.36, {"left": Vector3(0.030, 1.150, -0.300), "right": Vector3(0.010, 1.185, -0.310), "roll": 40, "head": [-10, 3, 0]}],
+		[0.50, {"left": Vector3(0.030, 1.150, -0.300), "right": Vector3(0.050, 1.240, -0.300), "roll": 40, "head": [1, 0, 2]}],
+		[0.62, {"left": Vector3(0.030, 1.150, -0.300), "right": Vector3(0.000, 1.185, -0.315), "roll": 40, "head": [-8, 0, 0]}],
+		[0.80, {"left": Vector3(0.060, 1.130, -0.300), "right": Vector3(0.070, 1.190, -0.310), "roll": 40, "head": [2, 0, 0]}]]},
+	"shrugs": {"seconds": 1.7, "hands": 0.05, "moments": [
+		[0.30, {"right": Vector3(0.330, 1.140, -0.215), "left": Vector3(0.330, 1.140, -0.215), "roll": 88, "elbow": Vector3(0.9, -0.8, 0.6), "chest": [3, 0, 0], "head": [-2, 0, 9]}],
+		[0.62, {"right": Vector3(0.345, 1.160, -0.215), "left": Vector3(0.345, 1.160, -0.215), "roll": 88, "elbow": Vector3(0.9, -0.8, 0.6), "chest": [3, 0, 0], "head": [3, 4, 10]}]]},
+	"to_self": {"seconds": 1.8, "hands": 0.12, "moments": [
+		[0.28, {"right": Vector3(0.010, 1.270, -0.175), "elbow": Vector3(1.0, -0.7, 0.0), "chest": [1, 0, 0], "head": [3, 0, -4]}],
+		[0.70, {"right": Vector3(0.000, 1.255, -0.175), "elbow": Vector3(1.0, -0.7, 0.0), "chest": [-2, 0, 0], "head": [-4, 0, -3]}]]},
+	"sweeps": {"seconds": 1.9, "hands": 0.1, "moments": [
+		[0.24, {"right": Vector3(-0.020, 1.180, -0.330), "roll": 15, "chest": [0, 6, 0], "head": [0, 4, 0]}],
+		[0.58, {"right": Vector3(0.400, 1.200, -0.290), "roll": 45, "chest": [0, -8, 0], "head": [2, -14, 0]}],
+		[0.76, {"right": Vector3(0.390, 1.150, -0.280), "roll": 45, "chest": [0, -6, 0], "head": [0, -4, 0]}]]},
+	"chops": {"seconds": 1.5, "hands": 0.05, "moments": [
+		[0.22, {"right": Vector3(0.090, 1.290, -0.330), "chest": [2, 2, 0], "head": [4, 0, 0]}],
+		[0.40, {"right": Vector3(0.105, 1.090, -0.390), "chest": [-5, 0, 0], "head": [-6, 0, 0]}],
+		[0.58, {"right": Vector3(0.100, 1.240, -0.350), "chest": [0, 0, 0], "head": [2, 0, 0]}],
+		[0.74, {"right": Vector3(0.115, 1.080, -0.390), "chest": [-5, -2, 0], "head": [-6, 0, 0]}]]},
+	"asks": {"seconds": 1.8, "hands": 0.08, "moments": [
+		[0.30, {"right": Vector3(0.230, 1.190, -0.350), "roll": 80, "chest": [-4, 0, 0], "head": [6, 0, -7]}],
+		[0.70, {"right": Vector3(0.250, 1.215, -0.350), "roll": 85, "chest": [-5, 0, 0], "head": [8, 0, -10]}]]},
+	# (Of those who listen.)
+	"nods": {"seconds": 1.3, "moments": [[0.18, {"head": [-9, 0, 0]}], [0.36, {"head": [2, 0, 0]}], [0.54, {"head": [-8, 0, 0]}], [0.72, {"head": [1, 0, 0]}], [0.86, {"head": [-4, 0, 0]}]]},
+	"nods_slowly": {"seconds": 1.7, "moments": [[0.35, {"head": [-10, 0, 2], "chest": [-2, 0, 0]}], [0.70, {"head": [3, 0, 2]}]]},
+	"tilts": {"seconds": 2.6, "moments": [[0.22, {"head": [0, 0, 10], "chest": [-2, 0, 0]}], [0.75, {"head": [-2, 3, 11], "chest": [-3, 0, 0]}]]},
+	"shakes": {"seconds": 1.4, "moments": [[0.16, {"head": [-2, 11, 0]}], [0.36, {"head": [-2, -12, 0]}], [0.56, {"head": [-2, 10, 0]}], [0.78, {"head": [-1, -6, 0]}]]},
+	"laughs": {"seconds": 1.6, "moments": [[0.20, {"head": [9, 0, 3], "chest": [4, 0, 0]}], [0.34, {"head": [5, 0, 3], "chest": [-2, 0, 0]}], [0.48, {"head": [9, 0, 2], "chest": [3, 0, 0]}], [0.62, {"head": [4, 0, 0], "chest": [-3, 0, 0]}], [0.80, {"head": [2, 0, 0], "chest": [0, 0, 0]}]]},
+	"chin": {"seconds": 3.4, "hands": 0.7, "moments": [
+		[0.20, {"right": Vector3(0.040, 1.465, -0.190), "elbow": Vector3(0.25, -1.0, -0.1), "head": [-3, 0, 4]}],
+		[0.80, {"right": Vector3(0.040, 1.465, -0.190), "elbow": Vector3(0.25, -1.0, -0.1), "head": [-5, 3, 5]}]]},
+	# (Of whoever waits.)
+	"looks_left": {"seconds": 3.0, "moments": [[0.18, {"head": [1, 42, 0], "chest": [0, 9, 0]}], [0.45, {"head": [2, 52, 0], "chest": [0, 14, 0]}], [0.72, {"head": [0, 46, 0], "chest": [0, 11, 0]}]]},
+	"looks_right": {"seconds": 2.6, "moments": [[0.20, {"head": [0, -38, 0], "chest": [0, -8, 0]}], [0.70, {"head": [3, -48, 0], "chest": [0, -12, 0]}]]},
+	"looks_up": {"seconds": 2.6, "moments": [[0.25, {"head": [15, 10, 0], "chest": [3, 0, 0]}], [0.70, {"head": [18, -8, 0], "chest": [3, 0, 0]}]]},
+	"rolls": {"seconds": 2.4, "moments": [[0.22, {"head": [-4, 0, 13], "chest": [3, 0, 2]}], [0.50, {"head": [7, 0, 0], "chest": [6, 0, 0]}], [0.76, {"head": [-4, 0, -12], "chest": [2, 0, -2]}]]},
+	"watch": {"seconds": 2.6, "hands": 0.5, "moments": [
+		[0.24, {"left": Vector3(0.000, 1.200, -0.260), "elbow": Vector3(1.0, -0.5, 0.0), "head": [-25, 6, 0], "chest": [-2, 0, 0]}],
+		[0.70, {"left": Vector3(0.000, 1.215, -0.255), "elbow": Vector3(1.0, -0.5, 0.0), "head": [-27, 6, 0], "chest": [-2, 0, 0]}]]},
+	"neck": {"seconds": 2.6, "hands": 0.35, "moments": [
+		[0.28, {"right": Vector3(0.085, 1.545, 0.070), "elbow": Vector3(1.0, 0.1, -0.5), "head": [-10, 0, 6], "chest": [1, 0, 0]}],
+		[0.50, {"right": Vector3(0.070, 1.520, 0.080), "elbow": Vector3(1.0, 0.1, -0.5), "head": [-12, 6, 8], "chest": [1, 0, 0]}],
+		[0.72, {"right": Vector3(0.085, 1.545, 0.070), "elbow": Vector3(1.0, 0.1, -0.5), "head": [-6, 0, 4], "chest": [1, 0, 0]}]]},
+	"shades": {"seconds": 3.4, "hands": 0.08, "moments": [
+		[0.20, {"right": Vector3(0.050, 1.690, -0.175), "elbow": Vector3(1.0, -0.35, -0.1), "head": [2, 0, 0], "chest": [1, 0, 0]}],
+		[0.50, {"right": Vector3(0.050, 1.690, -0.175), "elbow": Vector3(1.0, -0.35, -0.1), "head": [4, 12, 0], "chest": [1, 3, 0]}],
+		[0.80, {"right": Vector3(0.050, 1.690, -0.175), "elbow": Vector3(1.0, -0.35, -0.1), "head": [3, -8, 0], "chest": [1, 0, 0]}]]},
+	"rubs": {"seconds": 3.6, "hands": 0.45, "moments": [
+		[0.16, {"left": Vector3(-0.150, 1.200, -0.180), "right": Vector3(-0.140, 1.250, -0.200), "elbow": Vector3(1.0, -0.8, 0.2), "chest": [-5, 0, 0], "head": [-8, 0, 0]}],
+		[0.32, {"left": Vector3(-0.150, 1.270, -0.180), "right": Vector3(-0.140, 1.180, -0.200), "elbow": Vector3(1.0, -0.8, 0.2), "chest": [-6, 2, 0], "head": [-9, 0, 0]}],
+		[0.48, {"left": Vector3(-0.150, 1.200, -0.180), "right": Vector3(-0.140, 1.250, -0.200), "elbow": Vector3(1.0, -0.8, 0.2), "chest": [-6, -2, 0], "head": [-9, 0, 0]}],
+		[0.64, {"left": Vector3(-0.150, 1.270, -0.180), "right": Vector3(-0.140, 1.180, -0.200), "elbow": Vector3(1.0, -0.8, 0.2), "chest": [-6, 2, 0], "head": [-6, 0, 0]}],
+		[0.82, {"left": Vector3(-0.150, 1.210, -0.180), "right": Vector3(-0.140, 1.240, -0.200), "elbow": Vector3(1.0, -0.8, 0.2), "chest": [-3, 0, 0], "head": [0, 0, 0]}]]},
+	# (Of anybody, at what happens.)
+	"startles": {"seconds": 1.1, "hands": 0.25, "moments": [
+		[0.10, {"right": Vector3(0.190, 1.240, -0.270), "left": Vector3(0.190, 1.220, -0.270), "chest": [8, 0, 0], "head": [-9, 0, 0]}],
+		[0.45, {"right": Vector3(0.190, 1.180, -0.270), "left": Vector3(0.190, 1.160, -0.270), "chest": [4, 0, 0], "head": [-2, 0, 0]}]]},
+	"waves": {"seconds": 1.9, "hands": 0.05, "moments": [
+		[0.24, {"right": Vector3(0.270, 1.600, -0.240), "elbow": Vector3(1.0, -0.8, 0.1), "head": [3, 0, 3]}],
+		[0.38, {"right": Vector3(0.350, 1.590, -0.230), "elbow": Vector3(1.0, -0.8, 0.1), "head": [3, 0, 3]}],
+		[0.52, {"right": Vector3(0.250, 1.605, -0.240), "elbow": Vector3(1.0, -0.8, 0.1), "head": [2, 0, 3]}],
+		[0.68, {"right": Vector3(0.340, 1.590, -0.230), "elbow": Vector3(1.0, -0.8, 0.1), "head": [0, 0, 0]}]]},
+}
+## Which of them go with speaking, and with listening. (The others have a reason: core/up_close.gd.)
+const SAYING := ["beats", "offers", "chops", "to_self", "sweeps", "counts", "asks", "shrugs"]
+const HEARING := ["nods", "tilts", "nods_slowly", "nods", "shakes", "laughs", "chin", "nods_slowly"]
+const CLIP_ROWS := 28
 
 
 class Gait:
@@ -167,6 +255,17 @@ class Upper:
 	var seconds := 0.0
 
 
+class Clip:
+	## For each of CLIP_ROWS + 1 moments: what is on top of the back and of the head, then how the left arm,
+	## the right arm, the left forearm and the right one are, and how much of that they are.
+	var rows: Array = []
+	var share := PackedFloat32Array()
+	var arms := [false, false]
+	var seconds := 1.0
+	var hands := 0.2
+
+
+static var _clips: Dictionary = {}
 static var _uppers: Dictionary = {}
 static var _gaits: Dictionary = {}
 static var _standing: Dictionary = {}
@@ -547,6 +646,50 @@ static func upper(pose: String) -> Upper:
 	return _uppers[pose]
 
 
+## One of CLIPS, worked out the first time anyone does it.
+static func clip(name_: String) -> Clip:
+	if _clips.has(name_):
+		return _clips[name_]
+	var how: Dictionary = CLIPS[name_]
+	var out := Clip.new()
+	out.seconds = how["seconds"]
+	out.hands = how.get("hands", 0.2)
+	var moments: Array = how["moments"]
+	for i in 2:
+		out.arms[i] = moments[0][1].has("left" if i == 0 else "right")
+	var held: Array = []
+	for moment: Array in moments:
+		var says: Dictionary = moment[1]
+		var bones := _rest()
+		for i in 2:
+			if not out.arms[i]:
+				continue
+			hold_at(bones, i, says["left" if i == 0 else "right"], says.get("elbow", Vector3(0.7, -0.7, 0.6)))
+			bones[Body.FORE_L + i] *= Quaternion(Vector3.UP, (1.0 if i == 0 else -1.0) * deg_to_rad(says.get("roll", 0.0)))
+		held.append([_nodded(says.get("chest", [0, 0, 0])), _nodded(says.get("head", [0, 0, 0])), bones[Body.ARM_L], bones[Body.ARM_R], bones[Body.FORE_L], bones[Body.FORE_R]])
+	for n in CLIP_ROWS + 1:
+		var at := float(n) / CLIP_ROWS
+		var k := 0
+		while k < moments.size() - 1 and at > moments[k + 1][0]:
+			k += 1
+		var next := mini(k + 1, moments.size() - 1)
+		var between := 0.0 if next == k else smoothstep(0.0, 1.0, clampf((at - moments[k][0]) / (moments[next][0] - moments[k][0]), 0.0, 1.0))
+		var share := smoothstep(0.0, moments[0][0], at) * (1.0 - smoothstep(moments[-1][0], 1.0, at))
+		var row: Array[Quaternion] = []
+		for part in 6:
+			var turn: Quaternion = (held[k][part] as Quaternion).slerp(held[next][part], between)
+			row.append(Quaternion.IDENTITY.slerp(turn, share) if part < 2 else turn)
+		out.rows.append(row)
+		out.share.append(share)
+	_clips[name_] = out
+	return out
+
+
+## Degrees up, to the left, and over to the left.
+static func _nodded(how: Array) -> Quaternion:
+	return Quaternion.from_euler(Vector3(deg_to_rad(how[0]), deg_to_rad(how[1]), deg_to_rad(how[2])))
+
+
 ## Degrees up and to the left.
 static func _turned(how: Array) -> Quaternion:
 	return Quaternion(Vector3.UP, deg_to_rad(how[1])) * Quaternion(Vector3.RIGHT, deg_to_rad(how[0]))
@@ -586,24 +729,15 @@ static func _gesture(pose: String, at: float) -> Dictionary:
 		return {"chest": [-6, 22.0 * (two - one)], "head": [-2, 0],
 			"palms": [Vector3(0.085, 1.450, -0.260).lerp(Vector3(0.020, 1.430, -0.600), one), Vector3(0.095, 1.440, -0.240).lerp(Vector3(0.020, 1.420, -0.600), two)],
 			"elbows": [Vector3(0.5, -1.0, 0.1), Vector3(0.5, -1.0, 0.1)]}
-	if pose.begins_with("reload_"):
-		# The right hand has the weapon before the chest, the left goes to the belt and back.
-		var away := smoothstep(0.16, 0.42, at) - smoothstep(0.54, 0.82, at)
-		var two := pose != "reload_one"
-		var grip := Vector3(0.140, 1.225, -0.250) if two else Vector3(0.095, 1.285, -0.330)
-		var breech := Vector3(-0.055, 1.235, -0.370) if two else Vector3(-0.075, 1.245, -0.355)
-		var belt := Vector3(0.120, 1.020, -0.150) if pose == "reload_rounds" else Vector3(0.200, 0.960, -0.080)
-		return {"chest": [-5, -12 if two else -4], "head": [-20, 4],
-			"palms": [breech.lerp(belt, away), grip + Vector3(0.0, 0.012 * away, 0.0)],
-			"elbows": [Vector3(0.8, -0.9, 0.3), Vector3(0.9, -1.0, 0.3)]}
-	# Talking: one hand makes the point, then the other joins in, and both come down.
-	var right := smoothstep(0.04, 0.16, at) - smoothstep(0.52, 0.66, at)
-	var left := smoothstep(0.34, 0.46, at) - smoothstep(0.76, 0.92, at)
-	var beat := sin(TAU * at * 5.0)
-	return {"chest": [0, 4.0 * sin(TAU * at)], "head": [-2.0 + 3.0 * sin(TAU * at * 3.0), 6.0 * sin(TAU * at + 0.6)],
-		"palms": [Vector3(0.195, 0.905, -0.110).lerp(Vector3(0.150, 1.120, -0.340), left) + Vector3(0.03 * left * sin(TAU * at * 2.0), 0.025 * left * beat, 0.0),
-			Vector3(0.200, 0.900, -0.100).lerp(Vector3(0.140, 1.165, -0.350), right) + Vector3(0.04 * right * sin(TAU * at * 2.0 + 1.0), 0.035 * right * beat, 0.0)],
-		"elbows": [Vector3(0.7, -0.5, 0.8), Vector3(0.7, -0.5, 0.8)]}
+	# Loading: the right hand has the weapon before the chest, the left goes to the belt and back.
+	var away := smoothstep(0.16, 0.42, at) - smoothstep(0.54, 0.82, at)
+	var two_handed := pose != "reload_one"
+	var grip := Vector3(0.140, 1.225, -0.250) if two_handed else Vector3(0.095, 1.285, -0.330)
+	var breech := Vector3(-0.055, 1.235, -0.370) if two_handed else Vector3(-0.075, 1.245, -0.355)
+	var belt := Vector3(0.120, 1.020, -0.150) if pose == "reload_rounds" else Vector3(0.200, 0.960, -0.080)
+	return {"chest": [-5, -12 if two_handed else -4], "head": [-20, 4],
+		"palms": [breech.lerp(belt, away), grip + Vector3(0.0, 0.012 * away, 0.0)],
+		"elbows": [Vector3(0.8, -0.9, 0.3), Vector3(0.9, -1.0, 0.3)]}
 
 
 ## Bends arm `i` so that its palm is at `palm` on the resting body (x towards its own side)

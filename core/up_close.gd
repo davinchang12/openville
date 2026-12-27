@@ -3,10 +3,11 @@ extends Node
 ## camera. The finer body of whoever comes up is made a piece at a time, in turn with all else
 ## that is made while the game goes on, before they are near enough for it to be missed.
 ## On a phone one vehicle, the nearest, is drawn with all there is to it.
-## People here also have eyes for each other: now and then one looks at whoever is near.
+## Those round about have eyes for each other, and for what happens: core/attention.gd.
 
 const Model := preload("res://core/model.gd")
 const Screen := preload("res://core/screen.gd")
+const Attention := preload("res://core/attention.gd")
 
 ## Up to so far from the camera (m, for a camera as wide as WIDE degrees; through a longer lens
 ## further), and until so much further once they are.
@@ -19,17 +20,15 @@ const NEXT_TO := 4.0
 ## So many of them at once, and on a graphics card for games.
 const MANY := 2
 const MANY_HIGH := 14
-## Looked round so often (s), and so often somebody has a look at somebody (s).
+## Looked round so often (s), and how near somebody is to be seen looking about (m).
 const EVERY := 0.2
-const GLANCES := 0.7
-const GLANCE := 6.0  # (m from one to the other)
+const SEEN := 13.0
 
 var _world: Node
 var _wait := 0.0
-var _glance := 0.0
 var _coming: Array[Node3D] = []
 var _here: Array[Node3D] = []  # (drawn so now)
-var _dice := RandomNumberGenerator.new()
+var _attention := Attention.new()
 var _plain := RenderingServer.get_current_rendering_method() == "gl_compatibility"
 var _many := MANY if _plain else MANY_HIGH
 var _up_to := UP_TO if _plain else UP_TO_HIGH
@@ -37,12 +36,11 @@ var _up_to := UP_TO if _plain else UP_TO_HIGH
 
 func setup(world: Node) -> void:
 	_world = world
-	_dice.seed = 5
+	_attention.setup(world)
 
 
 func _process(delta: float) -> void:
 	_wait -= delta
-	_glance -= delta
 	if _wait <= 0.0:
 		_wait = EVERY
 		_look_round()
@@ -104,12 +102,15 @@ func _look_round() -> void:
 	var lens := tan(deg_to_rad(camera.fov) * 0.5) / tan(deg_to_rad(WIDE) * 0.5)
 	var you: Node3D = _world.player.body()
 	var near: Array = []
+	var about: Array[Node3D] = []
 	for one: Node3D in get_tree().get_nodes_in_group(&"bodies"):
 		if one == you:
 			one.be_close(true)
 			continue
 		var to := one.global_position + Vector3.UP - eye
 		var far := to.length()
+		if far < SEEN and one.is_visible_in_tree() and to.dot(ahead) > far * 0.5:
+			about.append(one)
 		var most := _up_to * (UNTIL if one.is_close() else 1.0)
 		if far * lens > most or not one.is_visible_in_tree() or (far > 3.0 and to.dot(ahead) < far * 0.35):
 			one.be_close(false)
@@ -127,15 +128,4 @@ func _look_round() -> void:
 			_here.append(one)
 		else:
 			_coming.append(one)
-	if _glance <= 0.0 and not near.is_empty():
-		_glance = GLANCES * _dice.randf_range(0.6, 1.6)
-		_have_a_look(near[_dice.randi() % mini(near.size(), _many)][1], near, you)
-
-
-## Somebody with nothing on their mind looks at whoever is about, you among them.
-func _have_a_look(one: Node3D, near: Array, you: Node3D) -> void:
-	if one.feeling != "" or not one.idles():
-		return
-	var other: Node3D = you if _dice.randf() < 0.5 else near[_dice.randi() % near.size()][1]
-	if other != one and other.global_position.distance_to(one.global_position) < GLANCE:
-		one.watch(other, _dice.randf_range(1.0, 2.6))
+	_attention.look_round(about, you, camera, EVERY)

@@ -12,5 +12,10 @@
   30,
   90
  ],
- "wet": true
+ "wet": true,
+ "acts": [
+  "watch",
+  "looks_right",
+  "looks_left"
+ ]
 }

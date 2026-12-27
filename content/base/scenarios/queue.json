@@ -11,5 +11,10 @@
   12,
   30
  ],
- "dry": true
+ "dry": true,
+ "acts": [
+  "looks_right",
+  "watch",
+  "rolls"
+ ]
 }

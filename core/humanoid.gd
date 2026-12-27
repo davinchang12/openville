@@ -16,6 +16,7 @@ const Screen := preload("res://core/screen.gd")
 const Wardrobe := preload("res://core/wardrobe.gd")
 const Sheet := preload("res://core/people_sheet.gd")
 const Limp := preload("res://core/limp.gd")
+const Conversation := preload("res://core/conversation.gd")
 
 var shirt := "blue"
 var pants := "denim"
@@ -232,8 +233,14 @@ const FELT := {"hands_up": "afraid", "thrown": "afraid", "cheer": "pleased", "da
 	"aim_one": "angry", "aim_two": "angry", "aim_throw": "angry"}
 ## Their eyes are shut.
 const OUT := ["down", "prone", "sunbathe"]
-## In these there is somebody to talk to: they speak, and listen, by turns.
-const IN_TALK := ["talk", "phone"]
+## Between one gesture and the next of whoever speaks (s, from and to).
+const BETWEEN := Vector2(0.5, 2.2)
+## Those who talk so near to each other (m) are in one talk.
+const IN_EARSHOT := 2.4
+## Beyond this (m) nobody sees what somebody's hands say.
+const GESTURES_SEEN := 32.0
+## The bones that Motion.Clip has, in its order.
+const OF_CLIPS := [Body.SPINE, Body.HEAD, Body.ARM_L, Body.ARM_R, Body.FORE_L, Body.FORE_R]
 ## How far each hand is closed in a pose, from 0 (it hangs) to 1 (a fist): [the left, the right].
 const CLOSED := {"drive": [0.8, 0.8], "ride": [0.85, 0.85], "sit": [0.15, 0.15], "sip": [0.2, 0.6], "aim_one": [0.7, 0.9], "aim_two": [0.7, 0.9], "aim_throw": [0.2, 0.75],
 	"phone": [0.1, 0.5], "film": [0.45, 0.45], "sweep": [0.9, 0.9], "box": [1.0, 1.0], "helm": [0.85, 0.85], "play": [0.8, 0.3], "choke": [0.6, 0.7],
@@ -344,6 +351,19 @@ var _blow := "jab"
 var _slower := 1.0
 var _phone: BoneAttachment3D
 var _broom: Node3D
+## Whom they stand and talk with (null: with nobody).
+var talk: Conversation
+## What there is to do for whoever waits here (of Motion.CLIPS). When they do another, and look after
+## another fine car (s, by the clock of core/attention.gd), and which noise they started at last.
+var waits: Array = []
+var next_act := 0.0
+var next_car := 0.0
+var starts_at := Vector3.INF
+## What they do for a moment on top of how they hold themselves (Motion.CLIPS; null: nothing), how far on it
+## is (0 to 1), and how long until whoever speaks does the next (s).
+var _clip: Motion.Clip
+var _clip_at := 0.0
+var _clip_in := 0.0
 var _camera_phone: BoneAttachment3D
 ## Where in a gesture they are (0 to 1), and how far the hips have turned to `heading`.
 var _moment := 0.0
@@ -527,6 +547,11 @@ func idles() -> bool:
 	return pose in ["stand", "sit", "sip", "lean"] and _watched == null and not speaking()
 
 
+## Walks or runs.
+func goes() -> bool:
+	return _pace > 0.0
+
+
 func is_close() -> bool:
 	return _close
 
@@ -677,6 +702,108 @@ func speak(seconds: float, whom: Node3D = null) -> void:
 		watch(whom, seconds + 1.0)
 
 
+## Whoever is next to them and in a talk too, they talk with.
+func _find_company() -> void:
+	if not is_inside_tree():
+		return
+	var here := get_global_position()
+	var with: Array[Node3D] = [self]
+	for one: Node3D in get_tree().get_nodes_in_group(&"bodies"):
+		if one != self and one.pose == "talk" and here.distance_squared_to(one.get_global_position()) < IN_EARSHOT * IN_EARSHOT:
+			with.append(one)
+			talk = one.talk if talk == null else talk
+	if with.size() < 2:
+		return
+	if talk == null:
+		talk = Conversation.new()
+	for one in with:
+		if one.talk == null or one == self:
+			one.talk = talk
+			talk.join(one)
+			one._show_face()
+
+
+func _stop_talking() -> void:
+	if talk:
+		talk.leave(self)
+		talk = null
+
+
+func _exit_tree() -> void:
+	_stop_talking()
+
+
+## Shows whoever speaks that they listen.
+func hear() -> void:
+	gesture(Motion.HEARING[_one_of(Motion.HEARING.size())])
+
+
+## One of so many, another each time. (Nobody's dice are thrown for it.)
+func _one_of(count: int) -> int:
+	_beat = fmod(_beat + 0.381966, 1.0)
+	return int(_beat * count)
+
+
+## Does one of Motion.CLIPS once. Not if a hand it needs has something else to do, nor while they do
+## another, are off their feet or too far away for anybody to see it.
+func gesture(name_: String) -> bool:
+	if _clip != null or _pelvis == null or not _on_foot or low or _far_off > GESTURES_SEEN or _limp or _loose or _punch > 0.0 or _pace > UNHURRIED or not (pose in ["stand", "talk", "phone"]):
+		return false
+	var clip := Motion.clip(name_)
+	for i in 2:
+		if clip.arms[i] and not _hand_is_free(i):
+			return false
+	_clip = clip
+	_clip_at = 0.0
+	close_hands()
+	return true
+
+
+## This hand (0 the left, 1 the right) holds nothing, and nothing else has it move.
+func _hand_is_free(i: int) -> bool:
+	if carrying or holding[i] > 0.0:
+		return false
+	return i == 0 or not (phoning or pose == "phone" or (pose == "stand" and _way == Motion.TEXTING))
+
+
+## The hands of whoever has the word go on moving to it, with a rest in between.
+func _go_on_talking(delta: float) -> void:
+	_clip_in -= delta
+	if _clip_in <= 0.0 and _clip == null:
+		if pose == "talk" and talk == null:
+			_find_company()
+		_clip_in = lerpf(BETWEEN.x, BETWEEN.y, _beat)
+		if gesture(Motion.SAYING[_one_of(Motion.SAYING.size())]):
+			_clip_in += _clip.seconds
+
+
+## A step of it, on top of how `base` has the bones (from this place of it on; -1: as the skeleton has them
+## just now): told to the skeleton (`now`) or to `_to`.
+func _gesticulate(base: Array[Quaternion], from: int, delta: float, now: bool) -> void:
+	_clip_at += delta / _clip.seconds
+	if _clip_at >= 1.0 or ((carrying or phoning) and (_clip.arms[0] or _clip.arms[1])):
+		_clip = null
+		_row = -1
+		close_hands()
+		return
+	var at := _clip_at * Motion.CLIP_ROWS
+	var one: Array[Quaternion] = _clip.rows[int(at)]
+	var two: Array[Quaternion] = _clip.rows[int(at) + 1]
+	var part := at - int(at)
+	var share := lerpf(_clip.share[int(at)], _clip.share[int(at) + 1], part)
+	for k in OF_CLIPS.size():
+		if k > 1 and not _clip.arms[k % 2]:
+			continue
+		var bone: int = OF_CLIPS[k]
+		var turn := one[k].slerp(two[k], part)
+		var under := base[from + bone] if from >= 0 else _pelvis.get_bone_pose_rotation(bone)
+		turn = under * turn if k < 2 else under.slerp(turn, share)
+		if now:
+			_pelvis.set_bone_pose_rotation(bone, turn)
+		else:
+			_to[bone] = turn
+
+
 func speaking() -> bool:
 	return _speaks_for > 0.0
 
@@ -694,6 +821,11 @@ func watch(whom: Node3D, seconds: float) -> void:
 	set_process(true)
 
 
+## Whom they look at (null: nobody).
+func watches() -> Node3D:
+	return _watched if is_instance_valid(_watched) else null
+
+
 ## Only what has changed is told to the graphics card.
 func _show_face() -> void:
 	if _paint == null:
@@ -703,7 +835,7 @@ func _show_face() -> void:
 	if now != _shown:
 		_shown = now
 		_paint.set_shader_parameter(&"mood", now)
-	var talks := 1.0 if speaking() else 0.6 if phoning or pose in IN_TALK else 0.0
+	var talks := 1.0 if speaking() else 0.6 if phoning or pose == "phone" or (pose == "talk" and talk == null and _watched == null) else 0.0
 	var way := (_turned / TURNS).clampf(-1.0, 1.0) if _watched else Vector2.ZERO
 	var eyes := Vector4(snappedf(way.x, 0.25), snappedf(way.y, 0.25), talks, 1.0 if pose in OUT else 0.0)
 	if eyes != _eyes:
@@ -742,6 +874,8 @@ func _turn_head(delta: float) -> void:
 ## nothing is).
 func grip(hand: int, closed: float) -> void:
 	holding[hand] = closed
+	if closed > 0.0 and _clip and _clip.arms[hand]:
+		_clip = null
 	_choose_stand()
 	if _pelvis:
 		_take_in_hand()
@@ -766,7 +900,9 @@ func close_hands(fists := false) -> void:
 	var so: Array = FIST if fists else CLOSED.get(pose, [0.0, 0.0])
 	for i in 2:
 		# (A hand that does nothing is a little bent.)
-		var idle: float = Motion.FOLDED.get(_way, [0.2, 0.2])[i] if pose == "stand" and holding == [0.0, 0.0] else 0.2 if so[i] == 0.0 else 0.0
+		var idle: float = Motion.FOLDED.get(_way, [0.2, 0.2])[i] if pose in ["stand", "talk"] and holding == [0.0, 0.0] else 0.2 if so[i] == 0.0 else 0.0
+		if _clip and _clip.arms[i]:
+			idle = _clip.hands
 		var closed := maxf(maxf(so[i], maxf(holding[i], idle)), 0.5 if phoning and i == 1 else 0.35 if carrying else 0.75 if feeling == "angry" else 0.6 if _runs else 0.0)
 		if closed == _closed[i]:
 			continue
@@ -777,7 +913,7 @@ func close_hands(fists := false) -> void:
 
 
 static func has_pose(p_pose: String) -> bool:
-	return Motion.HELD.has(p_pose) or Motion.UPPER.has(p_pose) or STILL.has(p_pose) or Motion.STAGES.has(p_pose) or p_pose in ["stand", "crouch", "swim"]
+	return Motion.HELD.has(p_pose) or Motion.UPPER.has(p_pose) or STILL.has(p_pose) or Motion.STAGES.has(p_pose) or p_pose in ["stand", "talk", "crouch", "swim"]
 
 
 ## Someone whose legs `animate` moves: not lying, sitting or swimming.
@@ -810,7 +946,7 @@ func _at_rest() -> Motion.Gait:
 	if low or pose == "crouch":
 		return Motion.standing(Motion.CROUCHED)
 	# (One arm up, the other neither holds on to it nor stays folded.)
-	return Motion.standing(_hands_free()) if (phoning or Motion.UPPER.has(pose)) and Motion.HANDS.has(_way) else _stand
+	return Motion.standing(_hands_free()) if ((phoning or Motion.UPPER.has(pose)) and Motion.HANDS.has(_way)) or (pose == "talk" and _way == Motion.TEXTING) else _stand
 
 
 func set_pose(p_pose: String) -> void:
@@ -830,6 +966,10 @@ func set_pose(p_pose: String) -> void:
 		_keep_feet()
 	else:
 		_let_go()
+	_clip = null
+	waits = []
+	if pose != "talk":
+		_stop_talking()
 	if comes_round:
 		_come_round(0.0)
 	_go_from_here()
@@ -1180,7 +1320,11 @@ func animate(speed: float, delta: float) -> void:
 			_come_round(delta)
 		else:
 			_look_that_way()
-	if _row >= 0 and speed == 0.0 and _pace == 0.0 and _behind == 0.0 and not _steps and not _leant and not is_processing():
+	if talk:
+		talk.go_on(self, delta)
+	if speaking() or (pose == "talk" and talk == null and _watched == null):
+		_go_on_talking(delta)
+	if _row >= 0 and speed == 0.0 and _pace == 0.0 and _behind == 0.0 and _clip == null and not _steps and not _leant and _jolt <= 0.0:
 		# (As they were a moment ago, to the next row of their table.)
 		var on := _idle + delta / (_row_of.seconds * _slowly)
 		if int(on * Motion.KEPT) == _row:
@@ -1235,6 +1379,8 @@ func animate(speed: float, delta: float) -> void:
 			_pelvis.set_bone_pose_position(Body.HIPS, _gait.hips[step])
 			if _close:
 				_plant(_gait)
+			if _clip:
+				_gesticulate(turns, row, delta, true)
 			return
 		one = _gait
 		two = _gait
@@ -1248,7 +1394,7 @@ func animate(speed: float, delta: float) -> void:
 		step = at
 		if _pace == 0.0 and _blend >= 1.0 and not low and pose in SHIFTING:
 			_stands_for -= delta
-			if _stands_for <= 0.0:
+			if _stands_for <= 0.0 and _clip == null:
 				_shift()
 				one = _at_rest()
 				two = one
@@ -1274,6 +1420,8 @@ func animate(speed: float, delta: float) -> void:
 				at = step
 	if free and share == 0.0:
 		_hold_still(one, at)
+		if _clip:
+			_gesticulate(one.turns, -1 if _far_off < EVERY_PICTURE else at * Body.BONES, delta, true)
 		return
 	_hips_to = one.hips[at].lerp(two.hips[step], share)
 	var from := at * Body.BONES
@@ -1306,6 +1454,8 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.SPINE] = _to[Body.SPINE] * Quaternion(Vector3.UP, twist * 0.55)
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
+	if _clip:
+		_gesticulate(_to, 0, delta, false)
 	_show()
 	if _acts and _pace == 0.0 and _blend >= 1.0 and _far_off > EVERY_PICTURE and not carrying and not phoning and twist == 0.0 and Motion.upper(pose).seconds == 0.0 and not Motion.upper(pose).aims:
 		# (On the phone, say: from here on so are they as they stand, until there is another row.)
@@ -1360,7 +1510,7 @@ func _hold_still(still: Motion.Gait, at: int) -> void:
 		_pelvis.set_bone_pose_position(Body.HIPS, still.hips[at].lerp(still.hips[next], part))
 		_row = -1
 	else:
-		if at != _row or still != _row_of or _steps or is_processing():
+		if at != _row or still != _row_of or _steps or _jolt > 0.0:
 			_row = at
 			_row_of = still
 			for bone in Body.BONES:
@@ -1747,6 +1897,8 @@ func fall(going: Vector3, how: StringName, lands_in := 0.0, yours := false) -> b
 	_falls += 1
 	_let_go()
 	_eases = false
+	_clip = null
+	_stop_talking()
 	_limp = Limp.new()
 	_limp.begin(_pelvis, _size, going, how, fposmod(_own(41, 1000) / 1000.0 + _falls * 0.382, 1.0), eye, yours, lands_in)
 	_loose = true

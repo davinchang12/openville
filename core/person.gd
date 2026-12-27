@@ -639,6 +639,8 @@ func _work(delta: float) -> void:
 		_arrived = true
 		_look_there()
 		_body.set_pose(pose_of(job.get("pose", "stand")))
+		if job.has("scenario") and _body.has_method("gesture"):
+			_body.waits = job["scenario"].get("acts", [])
 		HandProps.give(_body, job.get("prop", job.get("carry", "")))
 	elif _watches:
 		_look_there()

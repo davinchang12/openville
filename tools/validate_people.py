@@ -25,7 +25,7 @@ def words_of(script: str, name: str) -> set:
 
 
 def poses() -> set:
-    return words_of("body_motion.gd", "HELD") | words_of("body_motion.gd", "UPPER") | {"lean", "kneel", "dance", "stand", "crouch"}
+    return words_of("body_motion.gd", "HELD") | words_of("body_motion.gd", "UPPER") | {"lean", "kneel", "dance", "stand", "talk", "crouch"}
 
 
 def is_number(value) -> bool:
@@ -34,7 +34,7 @@ def is_number(value) -> bool:
 
 def check(root: Path, load, err, vehicles: dict, palette: set) -> dict:
     known = {
-        "poses": poses(), "props": words_of("hand_props.gd", "KINDS") | {""}, "places": words_of("scenarios.gd", "PLACES"),
+        "poses": poses(), "acts": words_of("body_motion.gd", "CLIPS"), "props": words_of("hand_props.gd", "KINDS") | {""}, "places": words_of("scenarios.gd", "PLACES"),
         "does": words_of("reactions.gd", "DOES"), "wants": words_of("random_events.gd", "WANTS"),
         "event_places": words_of("event_places.gd", "PLACES"), "checks": words_of("event_rules.gd", "CHECKS"),
         "after": words_of("aftermath.gd", "DOES"), "hows": words_of("aftermath.gd", "HOWS"), "sends": words_of("emergency.gd", "SERVICES"),
@@ -142,7 +142,7 @@ def check_pose(path: Path, value, known: dict, where: str, err) -> None:
 
 
 def check_scenario(path: Path, d: dict, known: dict, err) -> None:
-    check_known(path, d, WEATHER_AND_HOURS | {"place", "people", "pose", "prop", "seconds", "pace", "shops", "into", "sport"}, "", err)
+    check_known(path, d, WEATHER_AND_HOURS | {"place", "people", "pose", "prop", "seconds", "pace", "shops", "into", "sport", "acts"}, "", err)
     check_hours(path, d, err)
     if d.get("place") not in known["places"]:
         err(path, f"place must be one of {sorted(known['places'])}")
@@ -151,6 +151,9 @@ def check_scenario(path: Path, d: dict, known: dict, err) -> None:
     props = d.get("prop", "")
     if props == [] or not set(props if isinstance(props, list) else [props]) <= known["props"]:
         err(path, f"prop must be one of {sorted(known['props'])}, or a list of them")
+    acts = d.get("acts", [])
+    if not isinstance(acts, list) or not set(acts) <= known["acts"]:
+        err(path, f"acts must be a list out of {sorted(known['acts'])}")
     people = d.get("people", [1, 1])
     if not (isinstance(people, list) and len(people) == 2 and all(isinstance(n, int) for n in people) and 1 <= people[0] <= people[1] <= 6):
         err(path, "people must be [least, most], from 1 to 6")

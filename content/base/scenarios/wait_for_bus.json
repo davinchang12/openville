@@ -10,5 +10,10 @@
  "seconds": [
   25,
   80
+ ],
+ "acts": [
+  "watch",
+  "looks_right",
+  "looks_left"
  ]
 }

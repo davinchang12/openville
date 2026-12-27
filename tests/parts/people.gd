@@ -6,6 +6,7 @@ const Body := preload("res://core/body_mesh.gd")
 const Motion := preload("res://core/body_motion.gd")
 const Props := preload("res://core/hand_props.gd")
 const PersonScript := preload("res://core/person.gd")
+const Attention := preload("res://core/attention.gd")
 const Feet := preload("res://tests/feet.gd")
 const STEP := 1.0 / 60.0
 
@@ -24,6 +25,9 @@ func run(t: Node) -> void:
 	_shifts()
 	_every_picture()
 	_on_their_feet()
+	_in_talk()
+	_clips()
+	_attention()
 	_walks()
 	_crowd()
 	_comes_round()
@@ -392,6 +396,198 @@ func _every_picture() -> void:
 		last = now
 	_t.check(still < 5 and most < 1.6, "somebody who stands close by moves in every picture (all but %d of 300), the head by %.1f degrees at the most" % [still, most])
 	body.free()
+
+
+## Three in a talk have the word one after the other. Whoever has it moves their hands, the others look at
+## them. When somebody goes, or something is said that is not of their talk, they stop for that.
+func _in_talk() -> void:
+	var who: Array[Node3D] = []
+	for i in 3:
+		var turn := TAU * i / 3.0
+		var one := _made(["red", "blue", "white"][i])
+		one.position = Vector3(sin(turn), 0.0, cos(turn)) * 0.7
+		one.rotation.y = turn
+		one.set_pose("talk")
+		one.settle()
+		who.append(one)
+	var spoke := [0, 0, 0]
+	var together := 0
+	var moved := [0.0, 0.0]  # the hands of whoever has the word, and of those who have not
+	var steps := [0, 0]
+	var away := 0.0
+	var jump := 0.0
+	var palms: Array[Vector3] = []
+	for step in 60 * 40:
+		var say := who.filter(func(one: Node3D) -> bool: return one.speaking())
+		together = maxi(together, say.size())
+		for i in 3:
+			who[i].animate(0.0, STEP)
+			if who[i].is_processing():
+				who[i]._process(STEP)
+			for hand in 2:
+				var now := _palm(who[i], hand)
+				if palms.size() == 6:
+					var went := now.distance_to(palms[i * 2 + hand])
+					jump = maxf(jump, went)
+					moved[0 if who[i].speaking() else 1] += went
+					steps[0 if who[i].speaking() else 1] += 1
+					palms[i * 2 + hand] = now
+				else:
+					palms.append(now)
+			spoke[i] += 1 if who[i].speaking() else 0
+		if say.size() == 1 and say[0]._speaks_for < 1.0:
+			# (They have had the time to turn their heads.)
+			for one in who:
+				if one != say[0]:
+					var to: Vector3 = one.to_local(say[0].global_position)
+					away = maxf(away, absf(wrapf(atan2(-to.x, -to.z) - one._turned.x, -PI, PI)))
+	_t.check(spoke.min() > 60 * 3 and together == 1, "of three who talk each has the word at times, and only one at a time (%s of %d steps)" % [spoke, 60 * 40])
+	_t.check(away < 0.35, "the others look at whoever speaks (%.2f radians past them at the most)" % away)
+	var says: float = moved[0] / maxi(1, steps[0]) * 60.0
+	var hears: float = moved[1] / maxi(1, steps[1]) * 60.0
+	_t.check(says > 0.08 and says > hears * 1.8, "and whoever speaks moves their hands to it (%.0f cm/s, those who listen %.0f)" % [says * 100.0, hears * 100.0])
+	_t.check(jump < 0.05, "no hand jumps (%.1f cm in a picture at the most)" % (jump * 100.0))
+	var stranger := _made("green")
+	stranger.position = Vector3(3, 0, 3)
+	who[1].watch(stranger, 5.0)
+	who[1]._watches_for = 20.0
+	for step in 60 * 9:
+		for one in who:
+			one.animate(0.0, STEP)
+			if one.is_processing():
+				one._process(STEP)
+	var hush := who.all(func(one: Node3D) -> bool: return not one.speaking())
+	who[1].set_pose("stand")
+	_t.check(hush and who[1].talk == null and who[0].talk != null and who[0].talk.who.size() == 2, "they are quiet while one of them listens to somebody else, and whoever goes is out of it")
+	stranger.free()
+	for one in who:
+		one.free()
+
+
+## What somebody does for a moment comes out of how they stand and goes back into it, nobody does it with a
+## hand that has something else to do, and nothing goes through them.
+func _clips() -> void:
+	var body := _made()
+	body._way = Motion.EASY_LEFT
+	body._choose_stand()
+	body.settle()
+	var jumps: Array[String] = []
+	var inside: Array[String] = []
+	var back: Array[String] = []
+	for name_: String in Motion.CLIPS:
+		var was := [_palm(body, 0), _palm(body, 1)]
+		var first := was.duplicate()
+		var took: bool = body.gesture(name_)
+		for step in roundi(Motion.CLIPS[name_]["seconds"] / STEP) + 3:
+			body.animate(0.0, STEP)
+			for hand in 2:
+				var now := _palm(body, hand)
+				if now.distance_to(was[hand]) > 0.075:
+					jumps.append("%s %.3f" % [name_, now.distance_to(was[hand])])
+				# (The chest: 0.13 m deep before the middle of it, 0.17 m wide.)
+				if absf(now.x) < 0.15 and now.y > 1.0 and now.y < 1.4 and now.z > -0.11 and now.z < 0.1:
+					inside.append(name_)
+				was[hand] = now
+		if not took or maxf(was[0].distance_to(first[0]), was[1].distance_to(first[1])) > 0.05:
+			back.append(name_)
+	_t.check(jumps.is_empty() and back.is_empty(), "whatever they do for a moment, no hand jumps, and it is back after (not %s, %s)" % [jumps, back])
+	_t.check(inside.is_empty(), "nor does a hand go into the chest (%s)" % [inside])
+	body.grip(1, 1.0)
+	var with_bag: bool = body.gesture("beats") or body.gesture("offers")
+	var nods: bool = body.gesture("nods")
+	body.grip(1, 0.0)
+	body.set_pose("aim_one")
+	var armed: bool = body.gesture("nods")
+	body.set_pose("hands_up")
+	var caught: bool = body.gesture("offers")
+	body.set_pose("sit")
+	_t.check(not with_bag and nods and not armed and not caught and not body.gesture("offers"), "a hand with something in it, a gun drawn, hands up: then they do not do it, and still they nod")
+	body.free()
+
+
+class Sky:
+	var well := true
+
+	func fair() -> bool:
+		return well
+
+
+class Place extends Node3D:
+	var player := {"velocity": Vector3.ZERO}
+	var weather := Sky.new()
+	var day_night := {"time_of_day": 12.0, "sun": null}
+
+
+## Those who wait do something now and then, not all the time; all start at a shot, one after the other,
+## and look where it came from; whoever is stared at looks back, and asks what it is about in the end.
+func _attention() -> void:
+	var place := Place.new()
+	_t.add_child(place)
+	var sun := DirectionalLight3D.new()
+	place.add_child(sun)
+	sun.rotation.x = -1.4  # (high: in nobody's eyes)
+	place.day_night["sun"] = sun
+	var camera := Camera3D.new()
+	place.add_child(camera)
+	camera.position = Vector3(0, 1.6, 0)
+	var you := _made("green")
+	you.position = Vector3(0, 0, 0.6)
+	var about: Array[Node3D] = []
+	for i in 6:
+		var one := _made(["red", "blue", "white", "mustard", "navy", "teal_dark"][i])
+		one.position = Vector3((i - 2.5) * 0.9, 0, -3.5)
+		one.settle()
+		one.waits = ["watch", "looks_left"]
+		about.append(one)
+	camera.look_at(Vector3(0, 6.0, -3.5))
+	var attention := Attention.new()
+	attention.setup(place)
+	var acts := 0
+	var most := 0
+	var was := [false, false, false, false, false, false]
+	var goes := func(seconds: float) -> void:
+		for step in roundi(seconds / STEP):
+			if step % 12 == 0:
+				attention.look_round(about, you, camera, 0.2)
+			for one in about:
+				one.animate(0.0, STEP)
+				if one.is_processing():
+					one._process(STEP)
+	for tenth in 900:
+		goes.call(0.1)
+		var at_it := 0
+		for i in 6:
+			var does: bool = about[i]._clip != null
+			acts += 1 if does and not was[i] else 0
+			at_it += 1 if does else 0
+			was[i] = does
+		most = maxi(most, at_it)
+	_t.check(acts >= 18 and acts <= 70 and most <= 4, "whoever waits does something now and then: %d times in a minute and a half for six of them, %d at once at the most" % [acts, most])
+	for one in about:
+		one.waits = []
+		one.next_act = INF
+	goes.call(4.0)
+	GameState.crime.emit("gunfire", Vector3(4, 0, 2), you)
+	goes.call(0.2)
+	var first := about.filter(func(one: Node3D) -> bool: return one._clip != null).size()
+	goes.call(0.7)
+	var all := about.filter(func(one: Node3D) -> bool: return one.starts_at == Vector3(4, 0, 2) and one._watched == you).size()
+	_t.check(first < 6 and all == 6, "all of them start at a shot, though not at once, and look where it came from (%d in the first moment, %d in the end)" % [first, all])
+	goes.call(6.0)
+	for one in about:
+		one._watched = null
+	camera.look_at(about[2].position + Vector3.UP * 1.45)
+	var back := false
+	var asks := false
+	for tenth in 65:
+		goes.call(0.1)
+		back = back or about[2]._watched == you
+		asks = asks or (tenth > 30 and about[2]._clip == Motion.clip("asks"))
+	_t.check(back and asks, "whoever you stare at looks back, and asks what it is about in the end")
+	place.free()
+	you.free()
+	for one in about:
+		one.free()
 
 
 ## Along the sole of a foot, from the heel over the ball to the tip of the toes, which is a
