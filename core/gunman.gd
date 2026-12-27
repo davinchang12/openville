@@ -130,6 +130,10 @@ var doing: StringName = &"open"
 var runs := true
 ## Grenades on them (what an officer of a tactical team carries).
 var grenades := 0
+## Someone they keep by: no cover and no flank is further from them than this (m), and a place to
+## see the foe from only if there is none nearer. Null: nobody.
+var by: Node3D
+var within := 0.0
 
 var _start_health := 100.0
 var _sees := false
@@ -150,6 +154,7 @@ var _search := -1
 var _behind: Array[Vector3] = []  # places behind trunks, to be looked at before the rest
 var _best := {}
 var _view := Vector3.INF  # where they go to see round what is in the way
+var _further := Vector3.INF  # the best such place further from `by` than they like
 var _tried := 0  # so many places looked at for that
 var _look_again := 0.0
 var _no_way := false  # they have looked at all of them, and there was none
@@ -360,6 +365,7 @@ func _in_the_open(delta: float) -> bool:
 		return (_view == Vector3.INF and not there and _step(last_seen, WALK * 1.3, delta)) or _go_round(delta)
 	doing = &"open"
 	_view = Vector3.INF
+	_further = Vector3.INF
 	_no_way = false
 	_raise(HitVolumes.chest(foe), delta)
 	if _think <= 0.0:
@@ -397,6 +403,10 @@ func _go_round(delta: float) -> bool:
 	for n in PLACES_A_FRAME:
 		if _tried >= RINGS.size() * DIRECTIONS:
 			_tried = 0
+			if _further != Vector3.INF:
+				_view = _further
+				_further = Vector3.INF
+				return true
 			_look_again = LOOK_AGAIN
 			_no_way = true
 			return false
@@ -406,11 +416,35 @@ func _go_round(delta: float) -> bool:
 		if is_nan(y) or absf(y - who.global_position.y) > 1.2:
 			continue
 		at.y = y
+		if _strays(at) and _further != Vector3.INF and _off(at) >= _off(_further):
+			continue
 		if _open(at + Vector3.UP * EYES, last_seen + Vector3.UP * 1.2) and _walkable(who.global_position, at):
+			if _strays(at):
+				_further = at
+				continue
 			_view = at
 			_tried = 0
+			_further = Vector3.INF
 			return true
 	return not _no_way
+
+
+## How far that is from whoever they keep by (m), and is it further than they like?
+func _off(at: Vector3) -> float:
+	return Vector2(at.x - by.global_position.x, at.z - by.global_position.z).length()
+
+
+func _strays(at: Vector3) -> bool:
+	return is_instance_valid(by) and _off(at) > within
+
+
+## He is there: whoever had lost him goes and looks again.
+func told(where: Vector3) -> void:
+	if _unseen <= LOST_AFTER:
+		return
+	_drop_plan()
+	last_seen = where
+	_unseen = PRESS_AFTER
 
 
 ## Down behind it, and up (or a step out) for a burst, by turns. Not worth it any more when
@@ -631,6 +665,7 @@ func _drop_plan() -> void:
 	_spot = Vector3.INF
 	_peek = Vector3.INF
 	_view = Vector3.INF
+	_further = Vector3.INF
 	_tried = 0
 	_look_again = 0.0
 	_no_way = false
@@ -693,7 +728,7 @@ func _on_a_ring(nth: int) -> Vector3:
 
 func _consider(at: Vector3, far: float) -> void:
 	var y: float = who._footing(at)
-	if is_nan(y) or absf(y - who.global_position.y) > 1.2:
+	if is_nan(y) or absf(y - who.global_position.y) > 1.2 or _strays(at):
 		return
 	at.y = y
 	var from_foe := (last_seen if foe.get("vehicle") == null else foe.global_position) + Vector3.UP * EYES
@@ -758,7 +793,7 @@ func _plan_flank() -> void:
 	for side: float in [1.0, -1.0]:
 		var at := foe.global_position + out.normalized().rotated(Vector3.UP, turn * side) * clampf(out.length() * 0.85, NEAREST_FIGHT, 25.0)
 		var y: float = who._footing(at)
-		if is_nan(y) or absf(y - who.global_position.y) > 1.2:
+		if is_nan(y) or absf(y - who.global_position.y) > 1.2 or _strays(at):
 			continue
 		at.y = y
 		if _walkable(who.global_position, at) and _open(at + Vector3.UP * EYES, HitVolumes.chest(foe)):
