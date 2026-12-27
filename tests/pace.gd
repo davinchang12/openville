@@ -13,6 +13,9 @@ extends Node
 
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
+## The same for somebody who presses Play at the first picture of the title there is (window.atOnce;
+## tests/web_pace.py --at-once): the first minute, with everything still to be made.
+const FIRST_MINUTE := {"arriving": 6.0, "standing": 4.0, "walking": 15.0, "driving": 35.0}
 ## name -> seconds of the game's own time
 const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 12.0, "changing": 16.0}
 ## A stretch ends early when it has taken this many times as long as it should.
@@ -193,6 +196,9 @@ func _ready() -> void:
 
 func _run() -> void:
 	seed(20261224)
+	if OS.has_feature("web") and JavaScriptBridge.eval("window.newLooks || 0", true):
+		await _new_looks()
+		return
 	if OS.has_feature("web"):
 		_share = float(JavaScriptBridge.eval("window.share || 1", true))
 	if OS.has_feature("web") and JavaScriptBridge.eval("window.each || 0", true):
@@ -211,15 +217,21 @@ func _run() -> void:
 	_starts = Transform3D(Basis(Vector3.UP, _yaw(line[0], line[1])), line[0].lerp(line[1], 0.5))
 	var menu: CanvasLayer = _main.systems["menu"]
 	var hour: float = _main.day_night.time_of_day
+	var at_once := OS.has_feature("web") and int(JavaScriptBridge.eval("window.atOnce || 0", true)) > 0
 	menu.open_title()
+	if at_once:
+		await _curtain()
 	# (By the clock, as whoever reads it: a timer of the game's counts less for a long picture, and
 	# how much less goes by how many steps there may be in one.)
 	var until := Time.get_ticks_msec() + int(ON_TITLE * 1000.0)
-	while Time.get_ticks_msec() < until:
+	while Time.get_ticks_msec() < until and not at_once:
 		await get_tree().process_frame
+	var pressed := _page_now()
 	await menu._play(_main.day_night.set_time.bind(hour))
-	for stretch: String in ROUTE:
-		await _play(stretch, float(ROUTE[stretch]) * _share)
+	print("PACE_START " + JSON.stringify({"pressed": pressed, "moves": _page_now()}))
+	var route := FIRST_MINUTE if at_once else ROUTE
+	for stretch: String in route:
+		await _play(stretch, float(route[stretch]) * _share)
 	print("PACE_DONE")
 	get_tree().quit()
 
@@ -381,9 +393,117 @@ func _yardstick() -> float:
 	return (Time.get_ticks_usec() - from) / 1000.0
 
 
+## Until the page has taken its curtain away and the title is seen: nobody can press anything sooner.
+func _curtain() -> void:
+	while not JavaScriptBridge.eval("window.openville && openville.started > 0", true):
+		await get_tree().process_frame
+
+
+func _page_now() -> float:
+	return float(JavaScriptBridge.eval("performance.now()", true)) if OS.has_feature("web") else float(Time.get_ticks_msec())
+
+
 ## (The page keeps a tally of its own by it: tests/web_pace.py.)
 func _page_clock() -> float:
 	return float(JavaScriptBridge.eval("window.mark ? mark() : performance.now()", true)) if OS.has_feature("web") else float(Time.get_ticks_msec())
+
+
+# --- What nobody has made ready -----------------------------------------------------------
+
+const NEW_LOOKS := ["one", "many", "see-through", "plain", "by a lamp", "in a searchlight", "by both", "in the sun", "in a shadow", "on the screen"]
+
+
+## What is in no list anywhere (core/shader_warmth.gd) is there and right in the first picture it is in,
+## however it is drawn: our engine makes programs when they are needed (tools/web_engine.patch), but
+## never leaves anything out for want of one. tests/web_pace.py --new-looks reads what this prints.
+func _new_looks() -> void:
+	var eye := Camera3D.new()
+	eye.environment = Environment.new()
+	eye.environment.background_mode = Environment.BG_COLOR
+	eye.environment.background_color = Color.BLACK
+	eye.environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	add_child(eye)
+	eye.make_current()
+	for what: String in NEW_LOOKS:
+		await get_tree().process_frame
+		var made := Node3D.new()
+		add_child(made)
+		var should := _new_look(what, made)
+		await RenderingServer.frame_post_draw
+		var picture := get_viewport().get_texture().get_image()
+		var seen := picture.get_pixelv(picture.get_size() / 2)
+		var right := (seen.r > 0.2) == (should.r > 0.5) and (seen.g > 0.2) == (should.g > 0.5) and (seen.b > 0.2) == (should.b > 0.5)
+		print("NEW_LOOK %s %s: %s, should be %s" % ["PASS" if right else "FAIL", what, seen.to_html(false), should.to_html(false)])
+		made.queue_free()
+	print("PACE_DONE")
+	get_tree().quit()
+
+
+## Puts it into `made`, in front of the camera; returns what color it should have there, each part of
+## it all or nothing. Every one has a shader of its own that the engine has not seen before.
+func _new_look(what: String, made: Node3D) -> Color:
+	var color := Color.from_hsv(NEW_LOOKS.find(what) % 6 / 6.0, 1.0, 1.0)
+	var lit := what.begins_with("by") or what.begins_with("in ")
+	var shader := Shader.new()
+	shader.code = "shader_type %s;\n%s\nvoid fragment() { %s = vec%s; }" % (
+			["canvas_item", "", "COLOR", "4(%.1f, %.1f, %.1f, 1.0)" % [color.r, color.g, color.b]] if what == "on the screen" else
+			["spatial", "" if lit else "render_mode unshaded;", "ALPHA = 0.95; ALBEDO" if what == "see-through" else "ALBEDO", "3(%.1f, %.1f, %.1f)" % [color.r, color.g, color.b]])
+	var material: Material = ShaderMaterial.new()
+	material.shader = shader
+	if what == "on the screen":
+		var sheet := ColorRect.new()
+		sheet.size = get_viewport().get_visible_rect().size
+		sheet.material = material
+		made.add_child(sheet)
+		return color
+	if what == "plain":
+		material = StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = color
+		material.grow = true
+		material.uv1_triplanar = true
+		material.disable_fog = true
+	var wall := QuadMesh.new()
+	wall.size = Vector2.ONE * 6.0
+	wall.material = material
+	var one: GeometryInstance3D
+	if what == "many":
+		one = MultiMeshInstance3D.new()
+		one.multimesh = MultiMesh.new()
+		one.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		one.multimesh.mesh = wall
+		one.multimesh.instance_count = 1
+		one.multimesh.set_instance_transform(0, Transform3D())
+	else:
+		one = MeshInstance3D.new()
+		one.mesh = wall
+	one.position.z = -4.0
+	made.add_child(one)
+	if what == "by a lamp" or what == "by both":
+		var lamp := OmniLight3D.new()
+		lamp.omni_range = 12.0
+		lamp.light_energy = 6.0
+		made.add_child(lamp)
+	if what == "in a searchlight" or what == "by both":
+		var beam := SpotLight3D.new()
+		beam.spot_range = 12.0
+		beam.light_energy = 6.0
+		made.add_child(beam)
+	if what == "in the sun" or what == "in a shadow":
+		var sun := DirectionalLight3D.new()
+		sun.basis = Basis.looking_at(Vector3(-1, 0, -1))
+		sun.light_energy = 2.0
+		sun.shadow_enabled = true
+		sun.directional_shadow_max_distance = 20.0
+		made.add_child(sun)
+	if what == "in a shadow":
+		var between := MeshInstance3D.new()
+		between.mesh = BoxMesh.new()
+		between.mesh.material = material
+		between.position = Vector3(2, 0, -2)
+		made.add_child(between)
+		return Color.BLACK
+	return color
 
 
 # --- The frame ----------------------------------------------------------------------------
