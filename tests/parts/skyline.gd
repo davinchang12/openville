@@ -258,6 +258,7 @@ func _check_trees(t: Node) -> void:
 	var off: Array[String] = []
 	var low: Array[String] = []
 	var bare: Array[String] = []
+	var longest := 0
 	for k in 400:
 		var foot := Vector3(k * 37.3, 0.15, k * 11.9)
 		var lean := Vector3.RIGHT if k % 2 == 0 else Vector3.ZERO
@@ -269,9 +270,11 @@ func _check_trees(t: Node) -> void:
 		seen[[called, lean]] = true
 		var batch := MeshBatcher.new()
 		var kit := StreetKit.new(batch, null, null, RandomNumberGenerator.new(), style)
+		var from := Time.get_ticks_usec()
 		kit.push(StreetKit.at(foot))
 		kit.grow(lean)
 		kit.pop()
+		longest = maxi(longest, Time.get_ticks_usec() - from)
 		var boxes := {}
 		for layer: int in [MeshBatcher.MAIN, MeshBatcher.SHADE]:
 			var node: MeshInstance3D = batch.build("Tree", layer)
@@ -288,6 +291,7 @@ func _check_trees(t: Node) -> void:
 				off.append("%s: %s, not %s" % [called, box, near])
 		if StreetTrees.room_of(one).position.y < 2.3:
 			low.append("%s %.1f m" % [called, StreetTrees.room_of(one).position.y])
+	print("COST the first tree of a kind takes %.1f ms at the most" % (longest / 1000.0))
 	t.check(seen.size() >= 18, "the trees of a city are of many kinds (%d)" % seen.size())
 	t.check(off.is_empty(), "each is as big from afar, and so is its shade (%d not: %s)" % [off.size(), off.slice(0, 3)])
 	t.check(low.is_empty(), "and one walks under its leaves (not: %s)" % [low])
