@@ -100,7 +100,7 @@ func build(settings: Dictionary, gates: Array) -> void:
 	var usable_gates: Array = []
 	for gate in gates:
 		var out: Vector2 = gate["pos"] + gate["dir"] * 160.0
-		if gen.land(out.x, out.y) > 0.6:
+		if _gen.land(out.x, out.y) > 0.6:
 			usable_gates.append(gate)
 	for gate in usable_gates:
 		nodes.append(gate["pos"])
