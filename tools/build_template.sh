@@ -2,10 +2,12 @@
 # Builds the engine of the browser version: Godot's web export template, from Godot's own source,
 # for speed. The official one is built for size (-Os, platform/web/detect.py). And without
 # the parts of the engine the game does not use, which makes up for most of what speed adds to
-# the download. About half an hour on four cores; whoever changes this file builds it anew.
+# the download. And with a few lines of our own (web_engine.patch). About half an hour on four cores;
+# whoever changes this file or those lines builds it anew.
 #   tools/build_template.sh <out.zip>
 set -eo pipefail
 out=$(realpath "$1")
+patch=$(realpath "$(dirname "$0")/web_engine.patch")
 
 GODOT=4.7.2-stable
 GODOT_SHA256=a18ce0ccec3ecc40b0dd6c4f5132ca934e9fb7c2979717940ff32aee1eb35481
@@ -37,5 +39,6 @@ emsdk/emsdk install "$EMSDK" > /dev/null
 emsdk/emsdk activate "$EMSDK" > /dev/null
 source emsdk/emsdk_env.sh > /dev/null 2>&1
 cd "godot-$GODOT"
+patch -p1 --fuzz=0 < "$patch"
 ../scons/bin/scons -j"$(nproc)" progress=no warnings=no "${options[@]}"
 cp bin/godot.web.template_release.wasm32.nothreads.zip "$out"
