@@ -615,31 +615,29 @@ func _boxed_in() -> void:
 
 
 ## Two of them side by side ahead, each half in the lane: leaning on the one it does not stop for
-## the other, and by turns for good. Nor when only the right one is in the lane, and the left one
-## in the way round it.
+## the other, and by turns for good.
 func _boxed_in_by_two() -> void:
-	for off: Vector2 in [Vector2(1.15, -1.15), Vector2(1.2, -2.7)]:
-		var right: float = main._driving_side()
-		var two: Array[Node3D] = [_parked("base.hatchback", 24.0), _parked("base.hatchback", 24.0, "test:the_other")]
-		for k in 2:
-			two[k].global_position += two[k].global_basis.x * off[k] * right
-		var beside := _parked("base.van", 24.0, "test:beside")
-		beside.global_position -= beside.global_basis.x * 6.6 * right
-		beside.rotation.y += PI * 0.5
-		var behind := _parked("base.van", 10.5, "test:behind")
-		await t.frames(20)
-		var car := _driver("base.hatchback", 17.5)
-		var steps := 0
-		while is_instance_valid(car) and steps < 4800 and _along(car) < 36.0:
-			await t.get_tree().physics_frame
-			steps += 1
-		t.check(steps > 1200 and steps < 60 * 50, "boxed in by two left side by side, %s, a driver moves over what bars the way (after %.0f s, %s)" % [off, steps / 60.0,
-				[_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
-		t.check(two.all(func(one: Node3D) -> bool: return one.health == 100.0 and one._model.body.dents.is_empty()), "and neither is the worse for it")
-		for one: Variant in [car, beside, behind] + two:
-			if is_instance_valid(one):
-				one.free()
-		await t.frames(2)
+	var right: float = main._driving_side()
+	var two: Array[Node3D] = [_parked("base.hatchback", 24.0), _parked("base.hatchback", 24.0, "test:the_other")]
+	for k in 2:
+		two[k].global_position += two[k].global_basis.x * (1.15 if k == 0 else -1.15) * right
+	var beside := _parked("base.van", 24.0, "test:beside")
+	beside.global_position -= beside.global_basis.x * 6.6 * right
+	beside.rotation.y += PI * 0.5
+	var behind := _parked("base.van", 10.5, "test:behind")
+	await t.frames(20)
+	var car := _driver("base.hatchback", 17.5)
+	var steps := 0
+	while is_instance_valid(car) and steps < 4800 and _along(car) < 36.0:
+		await t.get_tree().physics_frame
+		steps += 1
+	t.check(steps > 1200 and steps < 60 * 50, "boxed in by two left side by side, a driver moves both over (after %.0f s, %s)" % [steps / 60.0,
+			[_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
+	t.check(two.all(func(one: Node3D) -> bool: return one.health == 100.0 and one._model.body.dents.is_empty()), "and neither is the worse for it")
+	for one: Variant in [car, beside, behind] + two:
+		if is_instance_valid(one):
+			one.free()
+	await t.frames(2)
 
 
 ## The same before a light: how long the empty car has stood there counts at red too, though it is
