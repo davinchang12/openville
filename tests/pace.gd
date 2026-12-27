@@ -211,6 +211,10 @@ func _run() -> void:
 	while _main.minimap._fine_task >= 0:  # (what other threads run confuses the script debugger)
 		await get_tree().process_frame
 	print("PACE_READY %d" % (Time.get_ticks_msec() - from))
+	# (On a base from before there was such a thing, there is not.)
+	var kept: Script = load("res://core/worked_out.gd") if ResourceLoader.exists("res://core/worked_out.gd") else null
+	if kept and not OS.has_feature("editor") and not kept.missed.is_empty():
+		print("WORKED OUT ANEW, though it should have come with the game: ", kept.missed)
 	_player = _main.player
 	var lane: int = _main.lanes.nearest_lane(_player.global_position)
 	var line: PackedVector3Array = _main.lanes.lines[lane]

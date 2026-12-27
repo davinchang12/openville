@@ -100,7 +100,7 @@ COMPARED = ["#### Held against main, by turns on this machine: {order}", "",
             "Over {again} times, both are played again, up to three goes each. (Evened out: as if every picture had the usual number of steps of the game in it.)", "",
             "| what is over a limit | this, as it came | this, evened out | main, evened out | times main | |", "|---|---|---|---|---|---|"]
 # (The last ones are the graphics card's side: a program that did not work out, or was used wrongly.)
-ERRORS = ["SCRIPT ERROR", "PAGE ERROR", "Parse Error", "SHADER ERROR", "shader compilation failed", "Program linking failed", "unable to bind shader", "GL_INVALID", "WebGL: INVALID"]
+ERRORS = ["WORKED OUT ANEW", "SCRIPT ERROR", "PAGE ERROR", "Parse Error", "SHADER ERROR", "shader compilation failed", "Program linking failed", "unable to bind shader", "GL_INVALID", "WebGL: INVALID"]
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
 # Every turn of the page's own loop: when, and how long it kept the thread.
 WATCH = """(() => {
