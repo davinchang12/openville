@@ -1,9 +1,10 @@
 extends RefCounted
 ## The city from afar: for each square of blocks one mesh of its houses, a box or two each with
-## the windows drawn on by core/facade.gdshader, and one of its trees, a stem and a lump of
-## green or a palm's few fronds, and of what stands on the roofs (core/rooftops.gd). A block that stands there in full just now is folded away in
-## it by the shader (its number is in the vertices): so nothing here is ever made anew,
-## whatever comes and goes around you.
+## the windows drawn on by core/facade.gdshader, and one of what is small: the stems of its trees,
+## the tops of their crowns and what stands on the roofs (core/rooftops.gd). The crowns themselves are
+## with the houses, or a city far away would have no green in it. A block that stands there in full
+## just now is folded away in it by the shader (its number is in the vertices): so nothing here is
+## ever made anew, whatever comes and goes around you.
 
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
@@ -19,7 +20,7 @@ const SQUARE := 4
 const LOTS := 5
 const PLAIN := 0
 const ROOF := 7
-## Where a browser draws it, the trees of a square are there up to so many metres, from its
+## Where a browser draws it, the small things of a square are there up to so many metres, from its
 ## middle: beyond it they are a few pixels, and they are most of what there is to draw.
 const TREES_UP_TO := 600.0
 ## The windows of a row of shops are counted from here, for core/facade.gdshader to know it by.
@@ -142,8 +143,10 @@ func _add_ground(b: Dictionary) -> void:
 
 
 func _tree(style: Dictionary, foot: Vector3, lean: Vector3, plain: float) -> void:
-	for part: Array in StreetTrees.from_afar(StreetTrees.at_place(style, foot, lean)):
-		_shape(_unit(part[0]), Transform3D(Basis(), foot) * (part[1] as Transform3D), part[2], plain, Transform2D(), _trees)
+	var parts := StreetTrees.from_afar(StreetTrees.at_place(style, foot, lean))
+	for k in parts.size():
+		var part: Array = parts[k]
+		_shape(_unit(part[0]), Transform3D(Basis(), foot) * (part[1] as Transform3D), part[2], plain, Transform2D(), _houses if k == 0 else _trees)
 
 
 func _add_lot(lot: Dictionary, number: int) -> void:

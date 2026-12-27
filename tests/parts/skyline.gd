@@ -284,7 +284,7 @@ func _check_trees(t: Node) -> void:
 			node.free()
 		var far := CityFar.new(_lots, [] as Array[Dictionary])
 		far._tree(style, foot, lean, 0.0)
-		var away: AABB = Transform3D(Basis(), -foot) * _bounds(far._trees.v, foot.y + 1.9)
+		var away: AABB = Transform3D(Basis(), -foot) * _bounds(far._houses.v + far._trees.v, foot.y + 1.9)
 		for box: AABB in [away, boxes[MeshBatcher.SHADE], StreetTrees.room_of(one)]:
 			var near: AABB = boxes[MeshBatcher.MAIN]
 			if absf(box.end.y - near.end.y) > 1.3 or absf(box.size.x - near.size.x) > 1.8 or absf(box.size.z - near.size.z) > 1.8 or (box.get_center() - near.get_center()).slide(Vector3.UP).length() > 0.9:

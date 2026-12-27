@@ -527,8 +527,13 @@ func _villas(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 		for n in count:
 			var lot := _lot(b, "villa", room["at"] * Transform3D(Basis(), Vector3((n - (count - 1) * 0.5) * w, 0, 0)), w, deep, 7.0)
 			lot["color"] = _color(style_of(b["district"]), "wall_colors", ["wall_white"])
+			var own := _own_dice(b, "garden %d" % b["lots"].size())
+			var along := own.randf_range(-0.42, 0.42)
 			if _dice.randf() < 0.75:
-				b["trees"].append([lot["at"] * Vector3(_dice.randf_range(-0.42, 0.42) * w, 0, deep - 1.5), Vector3.ZERO])
+				along = _dice.randf_range(-0.42, 0.42)
+				b["trees"].append([lot["at"] * Vector3(along * w, 0, deep - 1.5), Vector3.ZERO])
+			if own.randf() < 0.7:  # (and another half a garden away from it)
+				b["trees"].append([lot["at"] * Vector3((along - 0.42 if along > 0.0 else along + 0.42) * w, 0, deep - 1.5), Vector3.ZERO])
 
 
 ## Warehouses back to back, with a yard between.

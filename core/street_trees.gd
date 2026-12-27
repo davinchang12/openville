@@ -184,7 +184,7 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 			var up := clampf(0.45 + at.y * 1.5, 0.0, 1.0)
 			Leaves.put(out, at, (at * 0.6 + Vector3(0, 0.4, 0)).normalized(), _leaf(dark.lerp(light, up), blossom, up * 0.8), Leaves.AFAR + Leaves.BROAD, half)
 		return out
-	var unit := CityShapes.ball(5, 3)
+	var unit := CityShapes.ball(6, 3)
 	var area := 0.0
 	for lobe: Array in all:
 		area += lobe[1] * lobe[2]
@@ -192,7 +192,7 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 			var points := PackedVector3Array()
 			var normals := PackedVector3Array()
 			for k in 3:
-				var p: Vector3 = unit[0][i + k] * Vector3(lobe[1], lobe[2], lobe[1]) * 1.3 + lobe[0] * 0.8
+				var p: Vector3 = unit[0][i + k] * Vector3(lobe[1], lobe[2], lobe[1]) * 1.15 + lobe[0] * 0.85
 				points.append(p)
 				normals.append((unit[1][i + k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
 			# (What looks into the crown nobody sees.)
@@ -201,7 +201,7 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 			out[0].append_array(points)
 			out[1].append_array(normals)
 			for k in 3:
-				out[2].append(dark.darkened(0.42))
+				out[2].append(dark.darkened(0.34))
 	out[3].resize(out[0].size())
 	var sprays := Leaves.round_about(all, SPRAYS)
 	var half := wide * sqrt(area / SPRAYS) * 1.63
@@ -302,18 +302,19 @@ static func _shade(name: String, which: int) -> Array:
 
 # --- From across the city ------------------------------------------------------------------------------------
 
-## The same tree in a few triangles: [[which of core/city_far.gd's shapes, where, color]].
+## The same tree in a few triangles: [[which of core/city_far.gd's shapes, where, color]], the most
+## of its crown first.
 static func from_afar(one: Dictionary) -> Array:
 	var size: float = one["size"]
 	if one["kind"] == "palm":
 		var top: Vector3 = one["top"]
 		var high := 2.3 * size
-		return [["stem", Transform3D(Basis(Vector3(0.3, 0, 0), top, Vector3(0, 0, 0.3)), Vector3.ZERO), PALM_BARK],
-			["fronds", Transform3D(Basis(Vector3.UP, one["turn"]) * Basis.from_scale(Vector3(4.9 * size, high, 4.9 * size)), top), LEAF_DARK.lerp(FROND_LIGHT, 0.5)]]
+		return [["fronds", Transform3D(Basis(Vector3.UP, one["turn"]) * Basis.from_scale(Vector3(4.9 * size, high, 4.9 * size)), top), LEAF_DARK.lerp(FROND_LIGHT, 0.5)],
+			["stem", Transform3D(Basis(Vector3(0.3, 0, 0), top, Vector3(0, 0, 0.3)), Vector3.ZERO), PALM_BARK]]
 	var kind: Dictionary = KINDS[one["kind"]]
 	var on := Transform3D(Basis(Vector3.UP, one["turn"]).scaled(Vector3.ONE * size), Vector3.ZERO)
 	var wide: float = kind["wide"]
-	var out := [["stem", on * Transform3D(Basis.from_scale(Vector3(float(kind["thick"]) * 2.2, kind["at"], float(kind["thick"]) * 2.2)), Vector3.ZERO), BARK]]
+	var out := []
 	var blossom := blossom_of(one["kind"], one["which"])
 	var box: Array = _bounds(one["kind"], one["which"])
 	for k in box.size():
@@ -322,6 +323,7 @@ static func from_afar(one: Dictionary) -> Array:
 		if blossom.a > 0.0:
 			leaf = leaf.lerp(Color(blossom, 1.0), 0.45)
 		out.append(["lump", on * Transform3D(Basis.from_scale(part.size * wide), Vector3(0, kind["at"], 0) + part.get_center() * wide), leaf])
+	out.append(["stem", on * Transform3D(Basis.from_scale(Vector3(float(kind["thick"]) * 2.2, kind["at"], float(kind["thick"]) * 2.2)), Vector3.ZERO), BARK])
 	return out
 
 
