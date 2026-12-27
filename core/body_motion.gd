@@ -382,7 +382,8 @@ static func _stand_at(at: float, way: int) -> Array:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		if carries == 0.0:
-			_reach(out, i, middle, hips, Vector3(side * 0.112, Body.ANKLE, side * 0.008), 0.0, deg_to_rad(7.0 + 5.0 * i))
+			# (Nobody has their feet level: one is a touch ahead and turned out more.)
+			_reach(out, i, middle, hips, Vector3(side * 0.110, Body.ANKLE, 0.012 - 0.022 * i), 0.0, deg_to_rad(5.0 + 13.0 * i))
 		elif side == carries:
 			_reach(out, i, middle, hips, Vector3(side * 0.088, Body.ANKLE, 0.018), 0.0, deg_to_rad(6.0))
 		else:
@@ -390,10 +391,11 @@ static func _stand_at(at: float, way: int) -> Array:
 		if HANDS.has(way) and HANDS[way][i] != null:
 			hold_at(out, i, HANDS[way][i], HANDS[way][2])
 			continue
-		# (The arm on the side that drops hangs a little further out and more bent.)
+		# (The arm on the side that drops hangs further out, ahead of the other and more bent: two
+		# that hang alike are a dummy's.)
 		var free := 0.5 - 0.5 * side * over
-		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(deg_to_rad(-5.0 + 4.0 * free), side * deg_to_rad(12.0), side * deg_to_rad(5.0 + 3.0 * free + 0.7 * breath)))
-		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(14.0 + 8.0 * free + 1.5 * breath))
+		out[Body.ARM_L + i] = Quaternion.from_euler(Vector3(deg_to_rad(-8.0 + 11.0 * free), side * deg_to_rad(8.0 + 16.0 * free), side * deg_to_rad(4.0 + 4.0 * free + 0.7 * breath)))
+		out[Body.FORE_L + i] = Quaternion(Vector3.RIGHT, deg_to_rad(9.0 + 19.0 * free + 1.5 * breath))
 	return [out, middle - Vector3(0, Body.HIP_HEIGHT, 0)]
 
 

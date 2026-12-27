@@ -79,9 +79,10 @@ func _glow(t: Node) -> void:
 ## The shade by day is read once, from one of its two maps, and not where the lamps are but for a minute as the sun
 ## goes down and one as it comes up: of those three (LIT_BY) a pixel takes one. Terrain and a track, which know no lamps, have it on top, and
 ## so has the sea, but for each point of its net alone.
+## Of the two of a person one is the relief of skin, hair and cloth, the other the lamps' light at night or the shade by day.
 ## Of the three of the night's lights a pixel takes two in an image on a wet street, one in what a wheel throws up, and none in a halo or a pool.
 func _reads(t: Node) -> void:
-	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 3], ["track", 3], ["night_lights", 3], ["window", 0], ["car_paint", 4], ["person", 1], ["water", 6], ["sky", 3]]:
+	for budget in [["built", 3], ["surface", 3, "LEAVES"], ["surface", 4], ["road", 4], ["terrain", 3], ["track", 3], ["night_lights", 3], ["window", 0], ["car_paint", 4], ["person", 2], ["water", 6], ["sky", 3]]:
 		var code := ""
 		for line: String in (load("res://core/%s.gdshader" % budget[0]).code as String).split("\n"):
 			code += ((load(line.get_slice("\"", 1)) as ShaderInclude).code if line.begins_with("#include") else line) + "\n"
@@ -91,7 +92,7 @@ func _reads(t: Node) -> void:
 		var within: Array[bool] = []  # (of each #if one is in, whether this is what it takes)
 		for line in code.split("\n"):
 			if line.begins_with("#if"):
-				within.append((line.get_slice(" ", 1) in without) == line.begins_with("#ifndef"))
+				within.append(not line.contains("CURRENT_RENDERER != RENDERER_COMPATIBILITY") and (line.get_slice(" ", 1) in without) == line.begins_with("#ifndef"))
 			elif line.begins_with("#else"):
 				within[-1] = not within[-1]
 			elif line.begins_with("#endif"):
