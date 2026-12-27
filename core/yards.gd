@@ -11,6 +11,7 @@ const ROOFS := [
 	{"kind": "gables", "rise": 0.08, "eaves": 0.35},
 	{},  # flat, with all sorts on it
 ]
+const Rooftops := preload("res://core/rooftops.gd")
 const SAFETY := Color("e8b923")
 const RUST := Color("7a4a35")
 const PIPES := [Color("c9cccb"), Color("d8a02f"), Color("5f8f86"), Color("b0b6ba")]
@@ -28,13 +29,35 @@ static func masses(lot: Dictionary) -> Array:
 	match String(lot["kind"]):
 		"warehouse":
 			var made := shed(lot)
-			return [made["body"]] + made["more"]
+			return [made["body"]] + made["more"] + _ridge_vent(made["body"])
 		"workshop":
 			return [_workshop_body(lot)]
 		"tank":
 			return [_tank_body(lot)]
 	var yard := _yard(lot)
 	return yard["boxes"] + yard["more"]
+
+
+## The things on a roof here: all sorts on a flat shed, a flue on a workshop.
+static func atop(lot: Dictionary, dice: RandomNumberGenerator) -> Array:
+	match String(lot["kind"]):
+		"warehouse":
+			return Rooftops.over_all(dice, [shed(lot)["body"]], Rooftops.ON["works"], 0.7)
+		"workshop":
+			return [["flue", _on(Vector3(-float(lot["w"]) * 0.3, float(lot["tall"]), float(lot["d"]) * 0.55)), dice.randi() % 2]]
+	return []
+
+
+## The hot air of a shed goes out under a small roof of its own, all along the ridge.
+static func _ridge_vent(body: Dictionary) -> Array:
+	if not body.has("lid") or body["lid"]["kind"] != "gable_z":
+		return []
+	var size: Vector3 = body["size"]
+	var out := mass(Vector3(2.6, 1.2, size.z - 3.0), Vector3(0, size.y + float(body["lid"]["rise"]) - 0.4, size.z * 0.5), (body["color"] as Color).darkened(0.35))
+	out["roof"] = Color("d8dcdb")
+	out["over"] = true
+	out["brim"] = 0.35
+	return [out]
 
 
 static func build(kit: RefCounted, lot: Dictionary) -> void:
@@ -58,7 +81,9 @@ static func shed(lot: Dictionary) -> Dictionary:
 	var brick: bool = lot.get("brick", false)
 	var body := mass(Vector3(w, tall, d), Vector3(0, 0, d * 0.5), color, PIERS if brick else CLAD, 3.4 if brick else 4.0, tall * 0.5 if brick else tall)
 	var roof: Dictionary = ROOFS[3 if brick else (own >> 6) % ROOFS.size()]
-	if not roof.is_empty():
+	if roof.is_empty():
+		body["parapet"] = 0.6
+	else:
 		body["lid"] = {"kind": roof["kind"], "rise": snappedf(w * float(roof["rise"]), 0.1), "eaves": roof["eaves"], "many": maxi(2, roundi(d / 5.0)) if roof["kind"] == "saw_z" else clampi(roundi(w / 8.0), 2, 4)}
 		body["roof"] = Color("8a5a48") if brick else Color("a9adac").lerp(color, 0.25)
 		body["roof_look"] = TILED if brick else SEAMED
@@ -168,7 +193,6 @@ static func _works_window() -> Array:
 static func _shed_roof(kit: RefCounted, body: Dictionary, dice: int, brick: bool, trim: Color) -> void:
 	var own := _dice(dice)
 	var size: Vector3 = body["size"]
-	var steel := Color("d8dcdb")
 	var kind: String = body["lid"]["kind"] if body.has("lid") else "flat"
 	var rise: float = body["lid"]["rise"] if body.has("lid") else 0.0
 	match kind:
@@ -176,12 +200,9 @@ static func _shed_roof(kit: RefCounted, body: Dictionary, dice: int, brick: bool
 			for k in int(size.z / 6.0):
 				kit.put(_made(["turning vent"], _turning_vent), _on(Vector3(own.randf_range(-0.5, 0.5), size.y + rise + 0.1, 3.0 + k * 6.0)), Color.WHITE, "plastic")
 		"gable_z":
-			# The hot air goes out under a small roof of its own, all along the ridge.
 			var long := size.z - 3.0
-			_box(kit, Vector3(2.6, 1.1, long), Vector3(0, size.y + rise + 0.2, size.z * 0.5), trim)
-			kit.put(CityShapes.keep(["ridge vent", snappedf(long, 0.1)], func() -> Array: return CityShapes.extrude(CityShapes.plan(3.3, long + 0.5, [0.0, 0.0, 0.0, 0.0]), 0.0, 0.14, true, true)), _on(Vector3(0, size.y + rise + 0.75, size.z * 0.5)), steel, "plastic")
 			for s: float in [-1.0, 1.0]:
-				_box(kit, Vector3(0.04, 0.4, long - 0.6), Vector3(s * 1.31, size.y + rise + 0.45, size.z * 0.5), IRON, "plastic")
+				_box(kit, Vector3(0.04, 0.4, long - 0.6), Vector3(s * 1.31, size.y + rise + 0.35, size.z * 0.5), IRON, "plastic")
 		"saw_z":
 			# Every tooth has glass toward the street, and whoever is on late has it lit.
 			var many: int = body["lid"]["many"]
@@ -203,9 +224,7 @@ static func _shed_roof(kit: RefCounted, body: Dictionary, dice: int, brick: bool
 					var pitch := rise / (size.x / many * 0.5)
 					kit.put(kit.unit("slab"), Transform3D(Basis(Vector3(0, 0, 1), -atan(pitch)) * Basis.from_scale(Vector3(1.2, 1, 3.0)), Vector3(x + size.x / many * 0.25, size.y + rise * 0.5 + THICK + 0.05, size.z * (0.3 + 0.4 * n))), Color("9fc0c8"), "plastic")
 		_:
-			for one: Array in [["machines", Vector3(size.x * 0.24, 0, size.z * 0.35)], ["machines", Vector3(-size.x * 0.1, 0, size.z * 0.62)], ["roof tank", Vector3(-size.x * 0.33, 0, size.z * 0.4)]]:
-				kit.put(_made([one[0]], _machines if one[0] == "machines" else _roof_tank), _on(Vector3(0, size.y + 0.05, 0) + one[1]) * Transform3D(Basis(Vector3.UP, (own.randi() % 4) * PI * 0.5), Vector3.ZERO), Color.WHITE, "plastic")
-			kit.put(_made(["ducts", snappedf(size.x, 1.0)], func() -> Array: return [_part("box", Vector3(size.x * 0.55, 0.5, 0.5), Vector3(0, 0.55, 0), Color("c2c7c8")), _part("box", Vector3(0.5, 0.5, 4.0), Vector3(size.x * 0.12, 0.55, 2.0), Color("c2c7c8"))]), _on(Vector3(0, size.y, size.z * 0.5)), Color.WHITE, "plastic")
+			pass  # (what stands on a flat one: atop())
 
 
 static func _turning_vent() -> Array:
@@ -767,6 +786,5 @@ static func _workshop(kit: RefCounted, lot: Dictionary) -> void:
 		kit.put(kit.unit("bead"), StreetKit.sized(Vector3(0.36, 0.24, 0.36), Vector3(x + s * 2.4, 3.36, -0.7)), LAMP, "light", MAIN, LAMPLIGHT)
 	_box(kit, Vector3(size.x * 0.7, 1.0, 0.14), Vector3(0, 4.3, -0.26), IRON)
 	_name(kit, lot["name"], Vector3(0, 4.3, -0.36), size.x * 0.62, 90, WHITE, Color("ffe9c4"))
-	# A flue, and what stands before the door.
-	kit.put(_made(["flue"], func() -> Array: return [_part("jar", Vector3(0.55, 4.6, 0.55), Vector3(0, 1.6, 0), Color("8f9596")), _part("cone", Vector3(1.0, 0.4, 1.0), Vector3(0, 4.25, 0), Color("6e7378")), _part("jar", Vector3(0.62, 0.1, 0.62), Vector3(0, 2.4, 0), IRON)]), _on(Vector3(-size.x * 0.3, size.y, size.z * 0.55)), Color.WHITE, "plastic")
+	# What stands before the door.
 	kit.put(_made(["tyres"], _tyres), _on(Vector3(signf(-x - 0.01) * (size.x * 0.5 - 1.3), 0, -0.55)) * Transform3D(Basis.from_scale(Vector3(0.62, 0.62, 0.62)), Vector3.ZERO), Color.WHITE, "plastic", FINE)

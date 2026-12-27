@@ -220,6 +220,38 @@ static func rim(outline: Array, inset: float, y0: float, y1: float, stripes: Arr
 	return sheet.shape()
 
 
+## A low wall that stands on a plan's edge, `thick`: what is under it comes up to y0 inside.
+static func parapet(outline: Array, thick: float, y0: float, y1: float) -> Array:
+	var sheet := Sheet.new()
+	var points: PackedVector2Array = outline[0]
+	var normals: PackedVector2Array = outline[1]
+	for i in points.size():
+		var j := (i + 1) % points.size()
+		if points[i].distance_squared_to(points[j]) < 1e-8:
+			continue
+		var na := Vector3(normals[i].x, 0, normals[i].y)
+		var nb := Vector3(normals[j].x, 0, normals[j].y)
+		var a := Vector3(points[i].x, y0, points[i].y)
+		var b := Vector3(points[j].x, y0, points[j].y)
+		var up := Vector3(0, y1 - y0, 0)
+		sheet.quad([a, b, b + up, a + up], [na, nb, nb, na])
+		sheet.quad([a + up, b + up, b + up - nb * thick, a + up - na * thick], [Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+		sheet.quad([a - na * thick, b - nb * thick, b + up - nb * thick, a + up - na * thick], [-na, -nb, -nb, -na])
+	return sheet.shape()
+
+
+## A plan as a flat piece at height y, seen from above.
+static func level(outline: Array, y := 0.0) -> Array:
+	var sheet := Sheet.new()
+	var points: PackedVector2Array = outline[0]
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		if a.distance_squared_to(b) > 1e-8:
+			sheet.triangle(Vector3(0, y, 0), Vector3(a.x, y, a.y), Vector3(b.x, y, b.y), Vector3.UP)
+	return sheet.shape()
+
+
 ## The same plan with a point at least every `every` metres along its straight sides.
 static func divided(outline: Array, every: float) -> Array:
 	var points := PackedVector2Array()

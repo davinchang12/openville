@@ -4,6 +4,8 @@ extends "res://core/city_parts.gd"
 ## shops with one of eight shapes on it (TOWERS); masses() has all of a shape that is solid or
 ## seen from afar, build() its skin, its ledges and fins, and what is on its roofs.
 
+const Rooftops := preload("res://core/rooftops.gd")
+
 const TOWERS := ["swept", "steps", "slabs", "pair", "drum", "terraces", "crystal", "flats"]
 const FLOOR := 3.8
 ## How high the shops at a tower's foot are, and the hall at an office's (m).
@@ -29,7 +31,8 @@ static func _floors(tall: float) -> float:
 
 # --- Towers -----------------------------------------------------------------------------------
 
-## {shape: which of TOWERS, all: its masses, the foot first, tops: those that have a crown}.
+## {shape: which of TOWERS, all: its masses, the foot first and then so many shafts and what is on
+## those, tops: the shafts that have a crown, crowns: which (crown_of)}.
 static func tower(lot: Dictionary) -> Dictionary:
 	var w: float = lot["w"]
 	var d: float = lot["d"]
@@ -124,7 +127,15 @@ static func tower(lot: Dictionary) -> Dictionary:
 			var one := _shaft(Vector3(tw * 0.86, _floors(high), td * 0.8), Vector3(0, up, z), color.lerp(WHITE, 0.55), BANDS, up, [3.0, 3.0, 3.0, 3.0], 3.0)
 			all.append(one)
 			tops = [one]
-	return {"shape": shape, "all": all, "tops": tops}
+	var shafts := all.size()
+	for one: Dictionary in all:
+		if not one.has("lid"):
+			one["parapet"] = 1.0
+	all[0]["parapet"] = 0.5
+	var crowns := _crowns(lot, tops)
+	for crown: Dictionary in crowns:
+		all.append_array(crown["masses"])
+	return {"shape": shape, "all": all, "tops": tops, "crowns": crowns, "shafts": shafts}
 
 
 ## The two corners that face each other, and the other two.
@@ -148,8 +159,6 @@ static func _tower(kit: RefCounted, lot: Dictionary) -> void:
 	var all: Array = made["all"]
 	var shape: String = made["shape"]
 	var own := int(lot["own"])
-	var dice := dice_of(lot)
-	dice.seed = hash([own, "looks"])
 	var foot: Dictionary = all[0]
 	var trim: Color = WHITE.lerp(lot["color"], 0.2)
 	kit.in_turn(_tower_foot.bind(kit, foot, own, trim))
@@ -158,16 +167,13 @@ static func _tower(kit: RefCounted, lot: Dictionary) -> void:
 		kit.push(_side(foot, side))
 		kit.in_turn(_tower_side.bind(kit, lot, side, _long(foot, side), trim))
 		kit.pop()
-	for i in range(1, all.size()):
+	for i in range(1, int(made["shafts"])):
 		kit.in_turn(_shaft_skin.bind(kit, all[i], int((all[i] as Dictionary).get("own", own)), shape, trim, i))
-	for top: Dictionary in made["tops"]:
-		kit.in_turn(_crown.bind(kit, top, lot["color"], trim, dice.randi()))
+	for k: int in made["tops"].size():
+		kit.in_turn(_crown.bind(kit, made["tops"][k], made["crowns"][k], lot["color"], trim))
+	for garden: Array in _gardens(lot, made):
+		kit.in_turn(_garden.bind(kit, garden))
 	match shape:
-		"terraces", "steps":
-			for i in range(1, all.size() - 1):
-				kit.in_turn(_terrace.bind(kit, all[i], all[i + 1], dice.randi()))
-		"swept", "drum", "crystal":
-			kit.in_turn(_terrace.bind(kit, foot, all[1], dice.randi()))
 		"slabs":
 			_beacon(kit, (all[1]["at"] as Vector3) + Vector3(all[1]["size"].x * 0.5 - 0.6, all[1]["size"].y + 8.0, 0), 6.0)
 
@@ -284,23 +290,124 @@ static func _wave(w: float, d: float, turn: int, low: float, high: float, slab: 
 
 
 ## What a tower ends in: a screen round the machines lit from below at night, a place for
-## helicopters, a garden, or fins that go on past the roof.
-static func _crown(kit: RefCounted, top: Dictionary, color: Color, trim: Color, dice: int) -> void:
+## helicopters, a garden, fins that go on past the roof, steps that end in a mast, or a cap of
+## copper with glass under it. {kind, high: where its mast stands, mast: how tall that is, masses}.
+const CROWNS := ["screen", "pad", "garden", "fins", "steps", "cap"]
+const CAPS := [Color("5f8f86"), Color("4f5f6b"), Color("8c5a43"), Color("6d7a82")]
+
+
+static func crown_of(top: Dictionary, color: Color, trim: Color, dice: int) -> Dictionary:
 	var own := _dice(dice)
 	var size: Vector3 = top["size"]
+	var foot: Vector3 = (top["at"] as Vector3) + Vector3(0, size.y, 0)
+	var out := {"kind": CROWNS[own.randi() % CROWNS.size()], "high": 0.0, "mast": 5.0 + own.randf() * 7.0, "masses": []}
+	var part := func(share: float, tall: float, up: float, paint: Color, look: int) -> Dictionary:
+		var one := mass(Vector3(size.x * share, tall, size.z * share), foot + Vector3(0, up, 0), paint, look, 1.7, tall)
+		if top.has("corners"):
+			one["corners"] = (top["corners"] as Array).map(func(r: float) -> float: return r * share)
+		if top.get("cut", false):
+			one["cut"] = true
+		one["trim"] = trim
+		one["roof"] = trim
+		one["bare"] = true
+		out["masses"].append(one)
+		return one
+	match String(out["kind"]):
+		"screen":
+			part.call(0.72, 4.7, 0.0, color, PLAIN)
+			out["high"] = 4.6
+		"pad":  # (no mast here, in the way of whoever lands)
+			var across := minf(size.x, size.z) * 0.82
+			var one: Dictionary = part.call(0.72, 3.0, 0.0, trim.darkened(0.3), PLAIN)
+			one["size"] = Vector3(across, 3.0, across)
+			one["corners"] = [across * 0.5, across * 0.5, across * 0.5, across * 0.5]
+			one["cut"] = false
+			one["roof"] = Color("6f7a80")
+		"garden":
+			var one: Dictionary = part.call(0.32, 3.4, 0.0, trim, PLAIN)
+			one["at"] = foot + Vector3(size.x * 0.1, 0, size.z * 0.12)
+			one.erase("corners")
+			one["over"] = true
+			one["brim"] = 0.2
+			out["high"] = 3.4
+		"fins":
+			var one: Dictionary = part.call(0.5, 3.0, 0.0, trim.darkened(0.2), PLAIN)
+			one.erase("corners")
+			var screen := mass(Vector3(size.x, 0.0, size.z), foot, trim)
+			screen["shape"] = _fins_from_afar(size)
+			screen["solid"] = false
+			out["masses"].append(screen)
+			out["high"] = 3.0
+		"steps":
+			var up := 0.0
+			for step: Array in [[0.76, 3.8], [0.52, 3.8], [0.28, 4.6]]:
+				var one: Dictionary = part.call(step[0], step[1], up, color.lerp(WHITE, 0.2), PIERS if step[0] > 0.3 else GLAZED)
+				one["over"] = true
+				one["brim"] = 0.25
+				up += float(step[1])
+			out["high"] = up
+			out["mast"] += 4.0
+		_:
+			var one: Dictionary = part.call(0.8, 3.4, 0.0, color, GLAZED)
+			one["over"] = true
+			one["roof"] = CAPS[own.randi() % CAPS.size()]
+			var narrow := minf(size.x, size.z) * 0.8
+			var is_round: bool = top.has("corners") and float((top["corners"] as Array).max()) > narrow * 0.55
+			one["lid"] = {"kind": "cone" if is_round else "hip", "rise": snappedf(narrow * 0.42, 0.02), "eaves": 0.4}
+			if not is_round:
+				one.erase("corners")
+				one.erase("cut")
+				one["roof_look"] = SEAMED
+			out["high"] = 3.2 + narrow * 0.42
+	if out["high"] > 0.0:
+		var mast := mass(Vector3(0.4, out["mast"], 0.4), foot + Vector3(0, out["high"], 0), WHITE)
+		mast["solid"] = false
+		mast["bare"] = true
+		out["masses"].append(mast)
+		var lamp := _shine(Vector3.ONE * 0.9, foot + Vector3(0, float(out["high"]) + float(out["mast"]) - 0.45, 0), Color("ff4a3a"))
+		out["masses"].append(lamp)
+	return out
+
+
+## The crown of each of a tower's tops, by the tower's own dice.
+static func _crowns(lot: Dictionary, tops: Array) -> Array:
+	var trim: Color = WHITE.lerp(lot["color"], 0.2)
+	var out := []
+	for k in tops.size():
+		out.append(crown_of(tops[k], lot["color"], trim, hash([int(lot["own"]), "crown", k])))
+	return out
+
+
+## Four rows of fins, the highest in the middle of each, as one sheet a side.
+static func _fins_from_afar(size: Vector3) -> Array:
+	var key := Vector2(snappedf(size.x, 0.1), snappedf(size.z, 0.1))
+	return CityShapes.keep(["fins from afar", key], func() -> Array:
+		var sheet := CityShapes.Sheet.new()
+		for side in 4:
+			var turn := Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
+			var long := (key.x if side % 2 == 0 else key.y) * 0.32
+			var out := -(key.y if side % 2 == 0 else key.x) * 0.5 + 0.3
+			for way: float in [-1.0, 1.0]:
+				var facing := turn * Vector3(0, 0, way)
+				for half: float in [-1.0, 1.0]:
+					sheet.quad([turn * Vector3(0, 0, out), turn * Vector3(half * long, 0, out), turn * Vector3(half * long, 4.4, out), turn * Vector3(0, 5.6, out)], [facing, facing, facing, facing])
+		return sheet.shape())
+
+
+static func _crown(kit: RefCounted, top: Dictionary, crown: Dictionary, color: Color, trim: Color) -> void:
+	var size: Vector3 = top["size"]
 	var on := _on((top["at"] as Vector3) + Vector3(0, size.y, 0))
-	var small := top.duplicate()
-	small["size"] = Vector3(size.x * 0.72, size.y, size.z * 0.72)
-	if top.has("corners"):
-		small["corners"] = (top["corners"] as Array).map(func(r: float) -> float: return r * 0.72)
-	var high := 0.0
-	match own.randi() % 4:
-		0:
-			high = 4.6
+	match String(crown["kind"]):
+		"screen":
+			var small: Dictionary = crown["masses"][0]
 			kit.put(CityShapes.extrude(outline(small), 0.0, 4.2), on, color, "light", MAIN, Color("9fc4e8") * 0.35)
 			kit.put(CityShapes.extrude(outline(small, 0.3), 4.2, 4.7, true, true), on, trim)
-		1:  # (no mast here, in the way of whoever lands)
+		"pad":
 			var across := minf(size.x, size.z) * 0.82
+			var small := top.duplicate()
+			small["size"] = Vector3(size.x * 0.72, size.y, size.z * 0.72)
+			if top.has("corners"):
+				small["corners"] = (top["corners"] as Array).map(func(r: float) -> float: return r * 0.72)
 			kit.put(CityShapes.extrude(outline(small, -1.0), 0.0, 2.6, false), on, trim.darkened(0.3))
 			kit.put(CityShapes.extrude(CityShapes.circle(across, 20), 2.6, 3.0, true, true), on, Color("6f7a80"))
 			kit.put(CityShapes.extrude(CityShapes.circle(across * 0.78, 20), 3.0, 3.02), on, WHITE)
@@ -309,13 +416,9 @@ static func _crown(kit: RefCounted, top: Dictionary, color: Color, trim: Color, 
 			for k in 10:
 				var out := Vector3(cos(TAU * k / 10.0), 0, sin(TAU * k / 10.0)) * across * 0.48
 				kit.put(kit.unit("bead"), on * StreetKit.sized(Vector3.ONE * 0.45, out + Vector3(0, 3.1, 0)), Color("8fe08a"), "light", MAIN, Color("4fd06a"))
-		2:
-			_garden(kit, top, Vector3.ZERO, Vector2.ZERO, own)
-			_box(kit, Vector3(size.x * 0.34, 3.4, size.z * 0.3), on * Vector3(size.x * 0.1, 1.7, size.z * 0.12), trim)
-			kit.put(_made(["machines"], _machines), on * _on(Vector3(size.x * 0.1, 3.4, size.z * 0.12)), Color.WHITE, "plastic")
-			high = 3.4
-		_:
-			high = 3.0
+		"garden":
+			kit.put(_made(["machines"], _machines), on * _on(Vector3(size.x * 0.1, 3.5, size.z * 0.12)), Color.WHITE, "plastic")
+		"fins":
 			_box(kit, Vector3(size.x * 0.5, 3.0, size.z * 0.5), on * Vector3(0, 1.5, 0), trim.darkened(0.2))
 			for side in 4:
 				var line := _side(top, side)
@@ -324,8 +427,8 @@ static func _crown(kit: RefCounted, top: Dictionary, color: Color, trim: Color, 
 					var tall := 4.6 + 1.6 * sin(PI * (k + 0.5) / 5.0)
 					kit.put(kit.unit("box"), line * StreetKit.sized(Vector3(0.3, tall, 0.9), Vector3((k - 2) * long * 0.25, size.y + tall * 0.5 - 0.6, 0.35)), trim)
 				kit.put(kit.unit("box"), line * StreetKit.sized(Vector3(long, 0.16, 0.16), Vector3(0, size.y + 1.4, 0.9)), Color("cfe6f4"), "light", MAIN, Color("9fc4e8") * 0.8)
-	if high > 0.0:
-		_beacon(kit, on * Vector3(0, high, 0), 5.0 + own.randf() * 7.0)
+	if crown["high"] > 0.0:
+		_beacon(kit, on * Vector3(0, crown["high"], 0), crown["mast"])
 
 
 static func _beacon(kit: RefCounted, at: Vector3, tall: float) -> void:
@@ -334,34 +437,61 @@ static func _beacon(kit: RefCounted, at: Vector3, tall: float) -> void:
 	kit.put(kit.unit("ball"), StreetKit.sized(Vector3.ONE * 0.9, at + Vector3(0, tall, 0)), Color("ff4a3a"), "light", MAIN, Color("ff2a1a"))
 
 
-## The roof of `under` round the foot of what stands on it: somebody has planted it.
-static func _terrace(kit: RefCounted, under: Dictionary, over: Dictionary, dice: int) -> void:
-	_garden(kit, under, (over["at"] as Vector3) - (under["at"] as Vector3), Vector2(over["size"].x, over["size"].z), _dice(dice))
+## The gardens a building has on its roofs, whoever asks for them: [the mass, the middle of what
+## stands on it, from the mass's own, how much ground that takes, the garden's dice].
+static func _gardens(lot: Dictionary, made: Dictionary) -> Array:
+	var out := []
+	var on := func(under: Dictionary, over: Dictionary) -> void:
+		var middle := Vector3.ZERO if over.is_empty() else (over["at"] as Vector3) - (under["at"] as Vector3)
+		out.append([under, middle, Vector2.ZERO if over.is_empty() else Vector2(over["size"].x, over["size"].z), hash([int(lot["own"]), "garden", out.size()])])
+	match String(made["shape"]):
+		"terraces", "steps":
+			for i in range(1, int(made["shafts"]) - 1):
+				on.call(made["all"][i], made["all"][i + 1])
+		"swept", "drum", "crystal":
+			on.call(made["all"][0], made["all"][1])
+		"terrace":
+			on.call(made["up"][0], made["up"][1])
+		"halves":
+			on.call(made["up"][1], {})
+	for k: int in made.get("crowns", []).size():
+		if made["crowns"][k]["kind"] == "garden":
+			on.call(made["tops"][k], {})
+	return out
 
 
 ## Beds and trees along the edges of a roof where there is room for them, `taken` (m) round
-## `middle` being built on.
-static func _garden(kit: RefCounted, roof: Dictionary, middle: Vector3, taken: Vector2, own: RandomNumberGenerator) -> void:
+## `middle` being built on: [where the bed is, how long, where its trees stand, which they are].
+static func _beds(roof: Dictionary, middle: Vector3, taken: Vector2, dice: int) -> Array:
+	var own := _dice(dice)
 	var size: Vector3 = roof["size"]
 	var on := _on((roof["at"] as Vector3) + Vector3(0, size.y + 0.05, 0))
+	var out := []
 	for side in 4:
 		var along_x := side % 2 == 0
 		var s := -1.0 if side == 0 or side == 3 else 1.0
 		var free := (size.z * 0.5 - s * middle.z - taken.y * 0.5) if along_x else (size.x * 0.5 - s * middle.x - taken.x * 0.5)
 		if free < 2.0:
 			continue
-		var out := (size.z if along_x else size.x) * 0.5 - 1.25
+		var from := (size.z if along_x else size.x) * 0.5 - 1.25
 		var room := (size.x if along_x else size.z) * 0.5 - 2.6
 		var long := snappedf(minf(room * 1.5, 12.0), 1.0)
-		var at := Vector3(own.randf_range(-0.2, 0.2) * room, 0, s * out) if along_x else Vector3(s * out, 0, own.randf_range(-0.2, 0.2) * room)
-		kit.put(_made(["roof bed", long], _bed.bind(long)), on * Transform3D(Basis(Vector3.UP, 0.0 if along_x else PI * 0.5), at), Color.WHITE)
+		var at := Vector3(own.randf_range(-0.2, 0.2) * room, 0, s * from) if along_x else Vector3(s * from, 0, own.randf_range(-0.2, 0.2) * room)
+		var turned := on * Transform3D(Basis(Vector3.UP, 0.0 if along_x else PI * 0.5), at)
+		var trees := []
 		if free > 3.4:
-			var which := own.randi() % 4
-			var crown := StreetKit.crown(which, 2.4)
 			for k in 2:
-				var t := at + (Vector3((k - 0.5) * long * 0.7, 0, 0) if along_x else Vector3(0, 0, (k - 0.5) * long * 0.7))
-				kit.segment(on * t, on * (t + Vector3(0, 2.2, 0)), 0.18, Color("7a5c42"), "trunk")
-				kit.put(crown, on * _on(t + Vector3(0, 2.7, 0)) * Transform3D(Basis.from_scale(Vector3(2.4, 2.6, 2.4)), Vector3.ZERO), StreetKit.LEAF_LIGHT, "foliage")
+				trees.append(turned * Vector3((k - 0.5) * long * 0.7, 0, 0))
+		out.append([turned, long, trees, own.randi() % 4])
+	return out
+
+
+static func _garden(kit: RefCounted, garden: Array) -> void:
+	for bed: Array in _beds.callv(garden):
+		kit.put(_made(["roof bed", bed[1]], _bed.bind(bed[1])), bed[0], Color.WHITE)
+		for t: Vector3 in bed[2]:
+			kit.segment(t, t + Vector3(0, 2.2, 0), 0.18, Color("7a5c42"), "trunk")
+			kit.put(StreetKit.crown(bed[3], 2.4), _on(t + Vector3(0, 2.7, 0)) * Transform3D(Basis.from_scale(Vector3(2.4, 2.6, 2.4)), Vector3.ZERO), StreetKit.LEAF_LIGHT, "foliage")
 
 
 static func _bed(long: float) -> Array:
@@ -414,6 +544,7 @@ static func office(lot: Dictionary) -> Dictionary:
 			up.append(_storeys(Vector3(w, high, d - 0.5), from, color, look, 1))
 	for k in up.size():
 		up[k]["own"] = own + k * 29
+		up[k]["parapet"] = 0.9
 	return {"shape": shape, "hall": hall, "up": up, "all": [hall] + up, "side": side}
 
 
@@ -432,14 +563,8 @@ static func _office(kit: RefCounted, lot: Dictionary) -> void:
 	kit.in_turn(_office_hall.bind(kit, lot, made["hall"], trim, accent))
 	for m: Dictionary in made["up"]:
 		kit.in_turn(_office_skin.bind(kit, m, trim, accent, made["shape"], own.randi()))
-	var up: Array = made["up"]
-	var top: Dictionary = up[-1] if made["shape"] == "terrace" else up[0]
-	kit.in_turn(_office_roof.bind(kit, top, trim, own.randi()))
-	match String(made["shape"]):
-		"terrace":
-			kit.in_turn(_terrace.bind(kit, up[0], up[1], own.randi()))
-		"halves":
-			kit.in_turn(_garden.bind(kit, up[1], Vector3.ZERO, Vector2.ZERO, _dice(own.randi())))
+	for garden: Array in _gardens(lot, made):
+		kit.in_turn(_garden.bind(kit, garden))
 
 
 ## The way in: glass between columns under what stands on them, its name over a canopy.
@@ -494,22 +619,25 @@ static func _balcony(wide: float, accent: Color) -> Array:
 	return parts
 
 
-static func _office_roof(kit: RefCounted, top: Dictionary, trim: Color, dice: int) -> void:
-	var own := _dice(dice)
-	var size: Vector3 = top["size"]
-	var on := _on((top["at"] as Vector3) + Vector3(0, size.y, 0))
-	_box(kit, Vector3(size.x * 0.3, 2.8, size.z * 0.34), on * Vector3(-size.x * 0.16, 1.4, size.z * 0.12), trim.darkened(0.1))
-	kit.put(_made(["machines"], _machines), on * _on(Vector3(size.x * 0.16, 0, -size.z * 0.1)), Color.WHITE, "plastic")
-	match own.randi() % 3:
-		0:
-			kit.put(_made(["roof tank"], _roof_tank), on * _on(Vector3(size.x * 0.32, 0, size.z * 0.22)), Color.WHITE)
-		1:
-			kit.put(_made(["masts"], func() -> Array:
-				var parts := []
-				for k in 3:
-					parts.append(_part("jar", Vector3(0.09, 4.0 + k * 1.3, 0.09), Vector3(k * 0.7, 2.0 + k * 0.65, 0), Color("c8cdd0")))
-					parts.append(_part("disc", Vector3(0.9, 0.9, 1), Vector3(k * 0.7, 2.0 + k, -0.1), Color("d9d9d4"), Vector3(-15, 0, 0)))
-				return parts), on * _on(Vector3(-size.x * 0.24, 2.8, size.z * 0.12)), Color.WHITE, "plastic")
-		_:
-			for k in 3:
-				kit.put(_made(["sun panels"], _sun_panels), on * _on(Vector3(size.x * 0.2 + (k - 1) * 2.2, 0, size.z * 0.25)), Color.WHITE, "plastic")
+# --- What stands on their roofs -----------------------------------------------------------------
+
+## The things on the roofs of a lot of either kind (Rooftops.THINGS): what stands on those that
+## are no garden, and what grows in one as it is from afar (up close _garden() makes it).
+static func atop(lot: Dictionary, dice: RandomNumberGenerator) -> Array:
+	var tall: bool = lot["kind"] == "skyscraper"
+	var made := tower(lot) if tall else office(lot)
+	var gardens := _gardens(lot, made)
+	var roofs: Array = (made["all"] as Array).map(func(m: Dictionary) -> Dictionary:
+		if not gardens.any(func(garden: Array) -> bool: return is_same(garden[0], m)):
+			return m
+		var planted := m.duplicate()
+		planted["bare"] = true
+		return planted)
+	roofs[0]["bare"] = roofs[0].get("bare", false) or not tall  # (what stands on an office's hall is as wide as that)
+	var out := Rooftops.over_all(dice, roofs, Rooftops.ON["office"], 0.75, "" if tall else ("lift" if float(lot["tall"]) > 24.0 else "bulkhead"))
+	for garden: Array in gardens:
+		for bed: Array in _beds.callv(garden):
+			out.append(["garden bed", (bed[0] as Transform3D) * Transform3D(Basis.from_scale(Vector3(bed[1], 1, 1)), Vector3.ZERO), 0])
+			for t: Vector3 in bed[2]:
+				out.append(["garden tree", _on(t), int(bed[3]) % 3])
+	return out

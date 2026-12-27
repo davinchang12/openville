@@ -7,6 +7,7 @@ extends RefCounted
 
 const CityShapes := preload("res://core/city_shapes.gd")
 const Facade := preload("res://core/facade.gd")
+const Rooftops := preload("res://core/rooftops.gd")
 const ShopWindow := preload("res://core/shop_window.gd")
 const MAIN := 0
 const FINE := 1
@@ -50,7 +51,6 @@ const WHITE := Color("f6f3ea")
 const FRAME := Color("f0efe9")
 const IRON := Color("2f3136")
 const GLASS := Color("4f7288")
-const TILE := Color("b9623f")
 ## What a window shows at night, most of them warm. (Materials.set_night lights them 1.6
 ## times over: brighter than this and every one burns out to the same cream.)
 const LIT := [Color("cca56e"), Color("c2965a"), Color("b37f45"), Color("d0b283"), Color("8f9fbe")]
@@ -74,6 +74,8 @@ var accent: Color
 var corner := 0
 ## Which end of the front has a sign standing out of it (see _fin()): -1, 1 or 0.
 var fin := 0
+## What stands on it, and what its roof is (core/rooftops.gd).
+var over := {}
 var is_home := false
 var interior := false
 var upper: Facade
@@ -106,6 +108,7 @@ func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, 
 	upper = _face(round_up)
 	ground = _face(minf(round_up, 0.7))
 	upper.high = h
+	over = Rooftops.shop(look["top"], kit.here().origin, width, h, corner, wall)
 	if look.get("bands", false) and floors >= 3 and not is_home and own.randf() < 0.6:
 		fin = -1 if own.randf() < 0.5 else 1
 	kit.in_turn(_mass.bind(round_up, minf(round_up, 0.7)))
@@ -170,15 +173,15 @@ func _mass(round_up: float, round_down: float) -> void:
 		var radii := [r if corner < 0 else 0.0, r if corner > 0 else 0.0, 0.0, 0.0]
 		return CityShapes.keep(["mass", width, radii, y0, y1], func() -> Array:
 			return CityShapes.extrude(CityShapes.plan(width, DEPTH, radii, Facade.BEND_STEPS), y0, y1, true, y0 > 0.0))
-	var above: Array = make.call(round_up, bottom, h)
+	var tall: float = h + over["attic"]
+	var above: Array = make.call(round_up, bottom, tall)
 	kit.put(above, middle, wall)
 	kit.put(above, middle, wall, "paint", SHADE)
 	if bottom == FLOOR:
 		var below: Array = make.call(round_down, 0.0, FLOOR)
 		kit.put(below, middle, wall)
 		kit.put(below, middle, wall, "paint", SHADE)
-	var whole := Transform3D(Basis.from_scale(Vector3(width, h + 0.4, DEPTH)), Vector3(0, (h + 0.4) * 0.5, DEPTH * 0.5))
-	kit.put(kit.unit("box"), whole, wall, "paint", FAR)
+	kit.put(kit.unit("box"), Transform3D(Basis.from_scale(Vector3(width, tall, DEPTH)), Vector3(0, tall * 0.5, DEPTH * 0.5)), wall, "paint", FAR)
 	# The back looks into the block: plain windows.
 	var back: Facade = Facade.new(kit, kit.at(Vector3(half, 0, DEPTH), 180.0), width)
 	for f in range(1, floors):
@@ -377,7 +380,13 @@ func _top() -> void:
 				var x := middle + (k - 1) * 0.36
 				upper.box(x - 0.07, x + 0.07, h - 0.35, h + 1.45, -SKIN - 0.16, -SKIN - 0.06, accent)
 		"tiles":
-			upper.moulding(PackedVector2Array([Vector2(0, h - 0.12), Vector2(-SKIN - 0.62, h - 0.02), Vector2(-SKIN - 0.68, h + 0.1), Vector2(0.35, h + 0.72), Vector2(0.35, h)]), -0.02, full + 0.02, TILE)
+			# (Up to a low wall where the roof behind it is flat, and else on into that one's tiles.)
+			var eave := PackedVector2Array([Vector2(0, h - 0.12), Vector2(-SKIN - 0.62, h - 0.02), Vector2(-SKIN - 0.68, h + 0.1), Vector2(0.35, h + 0.72), Vector2(0.35, h)])
+			var tiles: Color = Rooftops.TILES[0]
+			if over["attic"] > 0.0:
+				eave = PackedVector2Array([Vector2(0, h - 0.12), Vector2(-SKIN - 0.62, h - 0.02), Vector2(-SKIN - 0.68, h + 0.1), Vector2(0, h + 0.55)])
+				tiles = over["masses"][0]["roof"]
+			upper.moulding(eave, -0.02, full + 0.02, tiles.darkened(0.06))
 			for k in int(full / 0.5):
 				var x := (k + 0.5) * 0.5
 				upper.box(x - 0.06, x + 0.06, h - 0.24, h - 0.06, -SKIN - 0.45, -SKIN, trim, "paint", FINE)
@@ -401,60 +410,21 @@ func _top() -> void:
 
 
 func _roof(round_up: float) -> void:
-	var place := func(size: Vector3, pos: Vector3, color: Color, kind := "paint", layer := MAIN) -> void:
-		kit.put(kit.unit("box"), Transform3D(Basis.from_scale(size), pos), color, kind, layer)
-	var inset := 0.1 + round_up * 0.3
-	var roof := Color("cbc4b6")
-	place.call(Vector3(width - inset, 0.04, DEPTH - inset), Vector3(-corner * inset * 0.5, h + 0.02, DEPTH * 0.5 + inset * 0.5), roof)
-	place.call(Vector3(width, 0.04, DEPTH), Vector3(0, h + 0.42, DEPTH * 0.5), roof, "paint", FAR)
-	# A low edge along the neighbours and the back.
-	for x: float in [-half + 0.08, half - 0.08]:
-		if signf(x) != corner:
-			place.call(Vector3(0.16, 0.3, DEPTH), Vector3(x, h + 0.15, DEPTH * 0.5), wall)
-	place.call(Vector3(width, 0.3, 0.16), Vector3(0, h + 0.15, DEPTH - 0.08), wall)
-	# The stairs up, the machines, and on some a place to sit.
-	var stairs := Vector3(half * 0.4 * (1.0 if own.randf() < 0.5 else -1.0), h, DEPTH - 1.6)
-	place.call(Vector3(2.0, 2.1, 2.4), stairs + Vector3(0, 1.05, 0), wall.lerp(roof, 0.55))
-	place.call(Vector3(2.3, 0.14, 2.75), stairs + Vector3(0, 2.17, 0), trim)
-	place.call(Vector3(0.85, 1.8, 0.04), stairs + Vector3(-0.35, 0.95, -1.21), accent, "paint", FINE)
-	for k in own.randi_range(0, 2):
-		var at := Vector3(own.randf_range(-half + 0.9, half - 0.9), h, own.randf_range(6.0, 8.6))
-		place.call(Vector3(1.1, 0.75, 0.9), at + Vector3(0, 0.42, 0), Color("bfc3c4"), "plastic")
-		kit.put(kit.unit("drum"), Transform3D(Basis.from_scale(Vector3(0.7, 0.08, 0.7)), at + Vector3(0, 0.83, 0)), Color("55585c"), "plastic", FINE)
-	if String(look["top"]) in ["rail", "stepped"] and own.randf() < 0.6:
-		_terrace()
-	if dice["tank"] != "":
-		var at := Vector3(half * 0.4, h, 4.0)
-		place.call(Vector3(1.1, 0.5, 1.1), at + Vector3(0, 0.25, 0), Color("6b6f75"), "plastic")
-		kit.put(kit.unit("drum"), Transform3D(Basis.from_scale(Vector3(1.05, 1.2, 1.05)), at + Vector3(0, 1.1, 0)), kit.color_of(dice["tank"]), "plastic")
-		kit.put(kit.unit("ball"), Transform3D(Basis.from_scale(Vector3(1.05, 0.4, 1.05)), at + Vector3(0, 1.7, 0)), kit.color_of(dice["tank"]), "plastic")
-	if dice["antenna"]:
-		var foot := Vector3(-half * 0.5, h, 3.0)
-		kit.segment(foot, foot + Vector3(0, 2.4, 0), 0.04, Color("8a8f96"), "metal", FINE)
-		for k in 3:
-			var y := 1.7 + k * 0.28
-			kit.segment(foot + Vector3(-0.6 + k * 0.12, y, 0), foot + Vector3(0.6 - k * 0.12, y, 0), 0.025, Color("8a8f96"), "metal", FINE)
-
-
-## A deck with a pergola or a parasol, a table and something green.
-func _terrace() -> void:
-	var put := func(what: String, size: Vector3, pos: Vector3, color: Color, kind := "paint", layer := MAIN) -> void:
-		kit.put(kit.unit(what), Transform3D(Basis.from_scale(size), pos + Vector3(0, h, 0)), color, kind, layer)
-	put.call("box", Vector3(width - 1.2, 0.08, 3.4), Vector3(0, 0.08, 2.6), Color("a87b52"))
-	if own.randf() < 0.5:
-		for x: float in [-1.0, 1.0]:
-			for z: float in [1.2, 3.9]:
-				put.call("box", Vector3(0.12, 2.3, 0.12), Vector3(x * (half - 1.1), 1.15, z), WHITE)
-		for k in 6:
-			put.call("box", Vector3(width - 1.8, 0.1, 0.1), Vector3(0, 2.35, 1.2 + k * 0.54), WHITE)
-	else:
-		var shade: Color = accent
-		put.call("rod", Vector3(0.06, 2.3, 0.06), Vector3(0.4, 1.15, 2.4), WHITE, "plastic", FINE)
-		kit.put(CityShapes.parasol(shade, shade), Transform3D(Basis(), Vector3(0.4, h + 2.07, 2.4)), Color.WHITE, "parasol")
-	put.call("drum", Vector3(0.9, 0.06, 0.9), Vector3(0.4, 0.78, 2.4), WHITE, "plastic", FINE)
-	for x: float in [-half + 0.9, half - 0.9]:
-		put.call("pot", Vector3(0.6, 0.5, 0.6), Vector3(x, 0.35, 1.0), WHITE, "paint", FINE)
-		put.call("shrub", Vector3(0.95, 1.1, 0.95), Vector3(x, 0.95, 1.0), Color("4c8a3d"), "foliage", FINE)
+	var place := func(size: Vector3, pos: Vector3, color: Color, layer := MAIN) -> void:
+		kit.put(kit.unit("box"), Transform3D(Basis.from_scale(size), pos), color, "paint", layer)
+	kit.put(Rooftops.crest(look["top"], width, corner), Transform3D(Basis(), Vector3(0, h, 0)), over["masses"][0]["roof"] if over["attic"] > 0.0 else (Rooftops.TILES[0] if look["top"] == "tiles" else wall), "paint", FAR)
+	if over["roof"] not in Rooftops.COVERS:
+		var inset := 0.1 + round_up * 0.3
+		place.call(Vector3(width - inset, 0.04, DEPTH - inset), Vector3(-corner * inset * 0.5, h + 0.02, DEPTH * 0.5 + inset * 0.5), over["deck"])
+		place.call(Vector3(width, 0.04, DEPTH), Vector3(0, h + 0.02, DEPTH * 0.5), over["deck"], FAR)
+		# A low edge along the neighbours and the back.
+		for x: float in [-half + 0.08, half - 0.08]:
+			if signf(x) != corner:
+				place.call(Vector3(0.16, 0.3, DEPTH), Vector3(x, h + 0.15, DEPTH * 0.5), wall)
+		place.call(Vector3(width, 0.3, 0.16), Vector3(0, h + 0.15, DEPTH - 0.08), wall)
+	for m: Dictionary in over["masses"]:
+		kit.in_turn(Rooftops.raise.bind(kit, m, trim))
+	Rooftops.put(kit, over["things"])
 
 
 # --- The shop front ------------------------------------------------------------------------

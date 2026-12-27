@@ -13,6 +13,7 @@ const CityShapes := preload("res://core/city_shapes.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Buildings := preload("res://core/city_buildings.gd")
+const Rooftops := preload("res://core/rooftops.gd")
 const Pieces := preload("res://core/city_pieces.gd")
 
 const GROUND := CityPlan.CURB_HEIGHT
@@ -157,6 +158,8 @@ static func put_lot(kit: StreetKit, lot: Dictionary) -> void:
 			for m: Dictionary in Buildings.masses(lot) if not lot.has("room") else []:
 				if m["solid"]:
 					_put_mass(kit, m)
+			if kit.with_solids:
+				Rooftops.firm(kit, [], Buildings.atop(lot))
 	kit.pop()
 
 
@@ -170,19 +173,13 @@ static func _put_mass(kit: StreetKit, m: Dictionary) -> void:
 	kit.solid(size - Vector3(gone * 2.0, 0, 0), at)
 	if gone > 0.0:
 		kit.solid(size - Vector3(0, 0, gone * 2.0), at)
-	if m.has("lid") and kit.with_solids:
-		for hump in Buildings.humps(m):
-			var shape := ConvexPolygonShape3D.new()
-			shape.points = hump
-			var node := CollisionShape3D.new()
-			node.shape = shape
-			node.transform = kit.here() * Transform3D(Basis(), m["at"] + Vector3(0, size.y, 0))
-			kit.collision.add_child(node)
+	if m.has("lid"):
+		kit.solid_lid(m)
 	if m.get("close", false):
 		return
 	if minf(size.x, size.z) - gone * 2.0 > 4.0:
 		kit.occluder(size - Vector3(gone, 0, gone) * 2.0, at, 0.6)
-	if minf(size.x, size.z) > 2.0 and kit.takes(StreetKit.SHADE):
+	if minf(size.x, size.z) > 2.0 and not m.get("over", false) and kit.takes(StreetKit.SHADE):
 		if gone > 0.0:
 			kit.put(CityShapes.extrude(Buildings.outline(m, -0.15, 2), 0.0, size.y), Transform3D(Basis(), m["at"]), Color.WHITE, "paint", StreetKit.SHADE)
 		else:

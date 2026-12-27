@@ -15,6 +15,7 @@ const ShopWindow := preload("res://core/shop_window.gd")
 const Tower := preload("res://core/tower.gd")
 const Cottage := preload("res://core/cottage.gd")
 const SideWall := preload("res://core/side_wall.gd")
+const Rooftops := preload("res://core/rooftops.gd")
 const MAIN := MeshBatcher.MAIN
 const FINE := MeshBatcher.FINE
 const FAR := MeshBatcher.FAR
@@ -248,6 +249,19 @@ func solid(size: Vector3, pos: Vector3, turn := Basis()) -> void:
 	collision.add_child(node)
 
 
+## The same of a roof that rises on a mass (core/city_masses.gd, humps).
+func solid_lid(m: Dictionary) -> void:
+	if dry or not with_solids:
+		return
+	for hump in Rooftops.humps(m):
+		var shape := ConvexPolygonShape3D.new()
+		shape.points = hump
+		var node := CollisionShape3D.new()
+		node.shape = shape
+		node.transform = _stack[-1] * Transform3D(Basis(), (m["at"] as Vector3) + Vector3(0, (m["size"] as Vector3).y, 0))
+		collision.add_child(node)
+
+
 ## There is a floor to walk on in here, `width` by `depth` from the facade: what stands
 ## round it throws no shade of the street's over it (core/ground_shade.gd).
 func _indoors(width: float, depth: float) -> void:
@@ -353,14 +367,16 @@ const TILL := Vector3(0.3, 0.25, 0.4)
 func ruko(width: float, floors: int, shop_name: String, left_exposed := false, right_exposed := false, interior := false, home_plate := "", front := "shutter", trade := "") -> void:
 	var depth := Shophouse.DEPTH
 	var h := floors * Shophouse.FLOOR + 0.5
+	var corner := -1 if left_exposed else (1 if right_exposed else 0)
 	if not with_looks and not interior and home_plate.is_empty() and front not in ["hall", "room"]:
 		solid(Vector3(width, h, depth), Vector3(0, h * 0.5, depth * 0.5))
+		_firm_roof(width, h, corner)
 		return
 	var dice := _shophouse_dice(floors, width, left_exposed, right_exposed, interior)
 	if dry:
 		return
 	var wall: Color = dice["wall"]
-	var corner := -1 if left_exposed else (1 if right_exposed else 0)
+	_firm_roof(width, h, corner)
 	var house := Shophouse.new()
 	if with_looks:
 		house.build(self, width, floors, shop_name, corner, interior or front in ["hall", "room"], home_plate, ShopWindow.sold_at(style, trade if trade != "" else shop_name), dice)
@@ -389,6 +405,15 @@ func ruko(width: float, floors: int, shop_name: String, left_exposed := false, r
 		occluder(Vector3(width - r, h - foot, depth), Vector3(-corner * r * 0.5, (h + foot) * 0.5, depth * 0.5), inset)
 		occluder(Vector3(width, h - foot, depth - r), Vector3(0, (h + foot) * 0.5, (depth + r) * 0.5), inset)
 	_built.append({"at": here(), "width": width, "height": h, "corner": corner, "wall": wall, "accent": house.accent})
+
+
+## What is solid of what stands on a shophouse (core/rooftops.gd).
+func _firm_roof(width: float, h: float, corner: int) -> void:
+	if dry or not with_solids:
+		return
+	var where := here().origin
+	var top := Rooftops.shop(Shophouse.look_at_place(style, where)["top"], where, width, h, corner)
+	Rooftops.firm(self, top["masses"], top["things"])
 
 
 ## Everything the city's dice say of a shophouse, drawn in one place and always in this
@@ -475,6 +500,8 @@ func tower(size: Vector3) -> void:
 	if dry:
 		return
 	solid(size, Vector3(0, size.y * 0.5, 0))
+	if with_solids:
+		Rooftops.firm(self, [], Tower.on_top(Tower.look_at_place(style, here().origin), here().origin, size, wall))
 	if with_looks:
 		Tower.new().build(self, size, wall, lit)
 

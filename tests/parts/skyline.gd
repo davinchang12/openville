@@ -1,0 +1,248 @@
+extends RefCounted
+## What a city's houses end in (core/rooftops.gd): no two side by side are stamped from one die,
+## nothing on a roof hangs in the air or stands in another thing, and a house is the same one from
+## across the city as from the street before it.
+
+const Buildings := preload("res://core/city_buildings.gd")
+const CityBlock := preload("res://core/city_block.gd")
+const CityFar := preload("res://core/city_far.gd")
+const CityLots := preload("res://core/city_lots.gd")
+const MeshBatcher := preload("res://core/mesh_batcher.gd")
+const Rooftops := preload("res://core/rooftops.gd")
+const Shophouse := preload("res://core/shophouse.gd")
+const StreetKit := preload("res://core/street_kit.gd")
+
+## Between two places on a roof that are looked at (m).
+const STEP := 0.5
+
+var _lots: CityLots
+
+
+func run(t: Node) -> void:
+	t.small_bayport(false)
+	_lots = CityLots.new(Content.regions["bayport"]["city"])
+	_check_things(t)
+	_check_neighbours(t)
+	_check_standing(t)
+	_check_both(t)
+	_check_cost(t)
+	_check_shophouses(t)
+	t.small_bayport()
+
+
+## Each thing as it is drawn stays on the ground it says it takes, and stands on it.
+func _check_things(t: Node) -> void:
+	var wrong := []
+	var dear := []
+	for what: String in Rooftops.THINGS:
+		var thing: Dictionary = Rooftops.THINGS[what]
+		var foot: Vector2 = thing["foot"]
+		for tint in (thing["tints"] as Array).size():
+			var low := INF
+			var points := 0
+			for how in 3:
+				var made := Rooftops.shape(what, tint, how)
+				for p: Vector3 in made[0]:
+					low = minf(low, p.y)
+					if not what.begins_with("garden") and (absf(p.x) > foot.x * 0.5 + 0.08 or absf(p.z) > foot.y * 0.5 + 0.08):
+						wrong.append("%s reaches %s" % [what, p])
+				points += made[0].size()
+				if how == 0 and made[0].size() > 60 * 3:
+					dear.append("%s %d" % [what, made[0].size() / 3])
+			if points == 0 or absf(low) > 0.02:
+				wrong.append("%s begins at %.2f" % [what, low])
+	t.check(wrong.is_empty(), "what stands on roofs stands on its own feet and in its own place (%d kinds; not: %s)" % [Rooftops.THINGS.size(), wrong.slice(0, 4)])
+	t.check(dear.is_empty(), "and is a few triangles each from afar (not: %s)" % [dear])
+
+
+## Along a row of shops: how high each is, what its roof is, how that is covered and what is on it.
+func _check_neighbours(t: Node) -> void:
+	var pairs := 0
+	var same := 0
+	var roofs := {}
+	var hotels := {}
+	for b: Dictionary in _lots.by_number:
+		var before := []
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] == "hotel":
+				hotels[Buildings.masses(lot).size() * 100 + int(lot["floors"])] = true
+			if not lot["kind"] in ["shop", "hall"]:
+				before = []
+				continue
+			var over := Buildings.over_shop(lot)
+			roofs[over["roof"]] = roofs.get(over["roof"], 0) + 1
+			var now := [lot["floors"], over["roof"], over["deck"], (over["things"] as Array).map(func(thing: Array) -> String: return thing[0])]
+			if not before.is_empty():
+				pairs += 1
+				same += int(now == before)
+			before = now
+	print("  roofs of Bayport's shops: %s" % [roofs])
+	t.check(pairs > 500 and same * 100 < pairs, "no two shops side by side have the same roof (%d pairs, %d alike)" % [pairs, same])
+	var known := {}
+	for front: String in Rooftops.OVER:
+		known.merge(Rooftops.OVER[front])
+		known.merge(Rooftops.CORNER[front])
+	known.erase("ridge")  # (Jakarta's)
+	t.check(known.keys().all(func(roof: String) -> bool: return roofs.get(roof, 0) > 10), "and every kind of roof there is, is there")
+	t.check(hotels.size() >= 6, "hotels come in several shapes (%d)" % hotels.size())
+
+
+## Every thing on every roof of the city: on something flat, clear of its edge, of what rises
+## there and of each other.
+func _check_standing(t: Node) -> void:
+	var hangs: Array[String] = []
+	var in_another: Array[String] = []
+	var many := 0
+	for b: Dictionary in _lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			var masses := Buildings.masses(lot)
+			var grounds: Array[Rect2] = []
+			var heights: Array[float] = []
+			for thing: Array in Buildings.atop(lot):
+				if String(thing[0]) in ["stack", "flue"] or String(thing[0]).begins_with("garden"):
+					continue  # (these stand in a roof, or are a garden's)
+				many += 1
+				var at: Vector3 = (thing[1] as Transform3D).origin
+				var foot := Rooftops._foot(thing[0], roundi((thing[1] as Transform3D).basis.get_euler().y / (PI * 0.5)))
+				var on := Rect2(Vector2(at.x, at.z) - foot * 0.5, foot)
+				var stands := false
+				for m: Dictionary in masses:
+					var size: Vector3 = m["size"]
+					var ground := Rooftops.ground_of(m, 0.0)
+					var top: float = (m["at"] as Vector3).y + size.y
+					if m.has("shape") or m["look"] == Buildings.SHINES:
+						continue
+					if absf(at.y - top) < 0.45 and not m.has("lid") and ground.grow(0.01).encloses(on):
+						stands = true
+					elif (m["at"] as Vector3).y < at.y + 0.5 and top > at.y + 0.5 and ground.grow(-0.05).intersects(on):
+						in_another.append("%s of a %s in a wall" % [thing[0], lot["kind"]])
+				if not stands:
+					hangs.append("%s of a %s, %s" % [thing[0], lot["kind"], at])
+				for k in grounds.size():
+					if absf(heights[k] - at.y) < 1.0 and grounds[k].grow(-0.05).intersects(on):
+						in_another.append("%s of a %s" % [thing[0], lot["kind"]])
+				grounds.append(on)
+				heights.append(at.y)
+	t.check(many > 3000 and hangs.is_empty(), "all %d things on the city's roofs stand on one (not %d: %s)" % [many, hangs.size(), hangs.slice(0, 4)])
+	t.check(in_another.is_empty(), "and none in a wall or in another (%d: %s)" % [in_another.size(), in_another.slice(0, 4)])
+
+
+## A few of each kind of house, seen straight from above: as high up close as from afar.
+func _check_both(t: Node) -> void:
+	var some := {}
+	for b: Dictionary in _lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			var kind := String(lot["kind"])
+			if kind in ["shop", "hall"]:
+				kind = "shop, " + String(Buildings.over_shop(lot)["roof"])
+			elif kind == "skyscraper":
+				kind = "skyscraper, " + String(Buildings.OfficeTowers.tower(lot)["crowns"][0]["kind"]) if not Buildings.OfficeTowers.tower(lot)["crowns"].is_empty() else "skyscraper"
+			elif not kind in ["hotel", "tower", "office", "club", "warehouse", "workshop"]:
+				continue
+			var those: Array = some.get_or_add(kind, [])
+			if those.size() < 5:
+				those.append([lot, b])
+	var kinds := some.keys()
+	kinds.sort()
+	for kind: String in kinds:
+		var off := 0.0
+		var tallest := 0.0
+		for one: Array in some[kind]:
+			var lot: Dictionary = one[0]
+			var near := _heights(lot, _near(lot, one[1]))
+			var far := _heights(lot, _far(lot))
+			var differ := 0
+			var high := Vector2.ZERO
+			for k in near.size():
+				differ += int(absf(near[k] - far[k]) > 0.75)
+				high = high.max(Vector2(near[k], far[k]))
+			off = maxf(off, float(differ) / near.size())
+			tallest = maxf(tallest, absf(high.x - high.y))
+		print("  %s: up to %.0f %% of its roof is not as high from afar, its top %.1f m" % [kind, off * 100.0, tallest])
+		t.check(off < 0.2 and tallest < 2.6, "a %s is the same one from near and from far (%.0f %%, %.1f m)" % [kind, off * 100.0, tallest])
+
+
+func _near(lot: Dictionary, b: Dictionary) -> PackedVector3Array:
+	var batch := MeshBatcher.new()
+	var body := StaticBody3D.new()
+	var labels := Node3D.new()
+	body.add_child(labels)
+	var kit := CityBlock.kit_for(_lots, b, batch, body, labels, Callable())
+	kit.with_solids = false
+	CityBlock.put_lot(kit, lot)
+	var node: MeshInstance3D = batch.build("Near", MeshBatcher.MAIN)
+	var faces := node.mesh.get_faces()
+	node.free()
+	body.free()
+	return faces
+
+
+func _far(lot: Dictionary) -> PackedVector3Array:
+	var far := CityFar.new(_lots, [] as Array[Dictionary])
+	far._add_lot(lot, 0)
+	return far._houses.v + far._trees.v
+
+
+## How high it is over each place of a lot (0: open), every STEP across it and back.
+func _heights(lot: Dictionary, faces: PackedVector3Array) -> PackedFloat32Array:
+	var local: PackedVector3Array = (lot["at"] as Transform3D).affine_inverse() * faces
+	var across := int(float(lot["w"]) / STEP)
+	var down := int(float(lot["d"]) / STEP)
+	var out := PackedFloat32Array()
+	out.resize(across * down)
+	var from := Vector2(-across * 0.5, 0.0) * STEP + Vector2.ONE * STEP * 0.47
+	for k in range(0, local.size(), 3):
+		var a := Vector2(local[k].x, local[k].z) - from
+		var b := Vector2(local[k + 1].x, local[k + 1].z) - from
+		var c := Vector2(local[k + 2].x, local[k + 2].z) - from
+		var twice := (b - a).cross(c - a)
+		if absf(twice) < 0.0001:
+			continue
+		var low := (a.min(b).min(c) / STEP).ceil()
+		var high := (a.max(b).max(c) / STEP).floor()
+		for j in range(maxi(int(low.y), 0), mini(int(high.y), down - 1) + 1):
+			for i in range(maxi(int(low.x), 0), mini(int(high.x), across - 1) + 1):
+				var p := Vector2(i, j) * STEP
+				var u := (p - a).cross(c - a) / twice
+				var v := (b - a).cross(p - a) / twice
+				if u >= 0.0 and v >= 0.0 and u + v <= 1.0:
+					var y := local[k].y + (local[k + 1].y - local[k].y) * u + (local[k + 2].y - local[k].y) * v
+					out[j * across + i] = maxf(out[j * across + i], y)
+	return out
+
+
+## What the whole city is from afar, and how long the longest step of it takes.
+func _check_cost(t: Node) -> void:
+	var houses := 0
+	var small := 0
+	var longest := 0
+	var steps := 0
+	var all := 0
+	for square: Array in CityFar.squares(_lots):
+		var far := CityFar.new(_lots, square)
+		while true:
+			var from := Time.get_ticks_usec()
+			var done := far.step()
+			var took := Time.get_ticks_usec() - from
+			longest = maxi(longest, took)
+			all += took
+			steps += 1
+			if done:
+				break
+		houses += far._houses.v.size() / 3
+		small += far._trees.v.size() / 3
+	print("COST Bayport from afar: %d triangles of houses, %d of trees and what is on roofs, in %d steps of %.2f ms, the longest %.1f ms" % [houses, small, steps, all / 1000.0 / steps, longest / 1000.0])
+	t.check(houses < 330000 and small < 480000, "all of the city from afar is light enough (%d and %d triangles)" % [houses, small])
+
+
+## A row of Jakarta's: roofs of tiles and of tin, tanks and washing, and no two the same.
+func _check_shophouses(t: Node) -> void:
+	var style: Dictionary = Content.regions["jakarta"]["city"]["buildings"]
+	var roofs := {}
+	var looks := {}
+	for k in 60:
+		var at := Vector3(k * 5.7, 0.15, 40.0)
+		var over := Rooftops.shop(Shophouse.look_at_place(style, at)["top"], at, 5.7, 11.0, 0)
+		roofs[over["roof"]] = roofs.get(over["roof"], 0) + 1
+		looks[hash(over)] = true
+	t.check(roofs.get("ridge", 0) + roofs.get("tiled", 0) > 15 and roofs.get("lean", 0) > 3 and roofs.get("flat", 0) > 5 and looks.size() > 55, "a street of shophouses has roofs of tiles, of tin and flat ones, and hardly two alike (%s, %d of 60)" % [roofs, looks.size()])

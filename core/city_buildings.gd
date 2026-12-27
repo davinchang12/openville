@@ -14,7 +14,9 @@ extends "res://core/city_parts.gd"
 const Facade := preload("res://core/facade.gd")
 const OfficeTowers := preload("res://core/office_towers.gd")
 const Posters := preload("res://core/posters.gd")
+const Rooftops := preload("res://core/rooftops.gd")
 const SideWall := preload("res://core/side_wall.gd")
+const Tower := preload("res://core/tower.gd")
 const Villas := preload("res://core/villas.gd")
 const Yards := preload("res://core/yards.gd")
 const ELSEWHERE := {
@@ -48,19 +50,30 @@ static func masses(lot: Dictionary) -> Array:
 		return ELSEWHERE[kind].masses(lot)
 	match kind:
 		"shop", "hall":
-			return [mass(Vector3(w, tall, d), Vector3(0, 0, d * 0.5), color, 1, 2.8, 3.5)]
+			var over := over_shop(lot)
+			var house := mass(Vector3(w, tall + over["attic"], d), Vector3(0, 0, d * 0.5), color, ROOMS, 2.8, 3.5)
+			house["roof"] = over["deck"]
+			if over["roof"] in Rooftops.COVERS:
+				house["covered"] = true
+			var front := String(Shophouse.look_at_place(lot["style"], (lot["at"] as Transform3D).origin)["top"])
+			var edge := mass(Vector3(w, 0.0, 0.0), Vector3(0, tall, 0), color)
+			edge["shape"] = Rooftops.crest(front, w, lot["corner"])
+			edge["solid"] = false
+			if front == "tiles":
+				edge["color"] = over["masses"][0]["roof"] if over["attic"] > 0.0 else TILES[0]
+			return [house, edge] + over["masses"]
 		"tower":
-			return [mass(Vector3(w, tall, d), Vector3(0, 0, d * 0.5), color.lerp(GLASS, 0.3), 3, 3.2, 3.2)]
+			var out := Tower.masses(_tower_look(lot), Vector3(w, tall, d), color)
+			for m: Dictionary in out:
+				m["at"] = (m["at"] as Vector3) + Vector3(0, 0, d * 0.5)
+			return out
 		"hotel":
-			var house := mass(Vector3(w, tall, d - 0.6), Vector3(0, 0, d * 0.5 + 0.3), color, 3, 3.2, 3.3)
-			var r := minf(2.6, w * 0.2)
-			house["corners"] = [r, r, 0.0, 0.0]
-			return [house,
-				_shine(Vector3(0.5, tall - 4.0, 0.4), Vector3(0, 4.0, 0.3), NEON[int(lot["own"]) % NEON.size()])]
+			return _hotel_masses(lot)
 		"club":
 			var neon: Color = NEON[int(lot["own"]) % NEON.size()]
 			var house := mass(Vector3(w, tall, d - 0.4), Vector3(0, 0, d * 0.5 + 0.2), color)
 			house["corners"] = [1.4, 1.4, 0.0, 0.0]
+			house["parapet"] = 0.5
 			return [house, _shine(Vector3(w - 3.0, 0.5, 0.3), Vector3(0, tall - 1.2, 0.1), neon),
 				_shine(Vector3(minf(w - 4.0, 8.0), 1.4, 0.3), Vector3(0, 4.2, -0.2), neon)]
 		"showroom":
@@ -89,6 +102,118 @@ static func masses(lot: Dictionary) -> Array:
 			rim["shape"] = CityShapes.keep(["far wheel"], func() -> Array: return CityShapes.tube(_circle(21.0, 25.0, 32), PackedFloat32Array([0.5])))
 			return [mass(Vector3(12, 1.2, 8), Vector3.ZERO, PAVING), mass(Vector3(1.2, 26, 9), Vector3(0, 0, 0), WHITE), rim]
 	return []
+
+
+## Where the middle of a tower stands, which is what it goes by.
+static func _tower_at(lot: Dictionary) -> Vector3:
+	return (lot["at"] as Transform3D) * Vector3(0, 0, float(lot["d"]) * 0.5)
+
+
+static func _tower_look(lot: Dictionary) -> String:
+	return Tower.look_at_place(lot["style"], _tower_at(lot))
+
+
+## What a shophouse has over its walls (Rooftops.shop).
+static func over_shop(lot: Dictionary) -> Dictionary:
+	var at := (lot["at"] as Transform3D).origin
+	return Rooftops.shop(Shophouse.look_at_place(lot["style"], at)["top"], at, lot["w"], lot["tall"], lot["corner"], lot["color"])
+
+
+## The things on the roofs of a lot's building, in its own space (Rooftops.THINGS).
+static func atop(lot: Dictionary) -> Array:
+	var kind := String(lot["kind"])
+	var dice := _dice(hash([int(lot["own"]), "atop"]))
+	match kind:
+		"shop", "hall":
+			return over_shop(lot)["things"]
+		"tower":
+			var out := Tower.on_top(_tower_look(lot), _tower_at(lot), Vector3(lot["w"], lot["tall"], lot["d"]), lot["color"])
+			for thing: Array in out:
+				thing[1] = Transform3D(Basis(), Vector3(0, 0, float(lot["d"]) * 0.5)) * (thing[1] as Transform3D)
+			return out
+		"hotel":
+			return Rooftops.over_all(dice, masses(lot), Rooftops.ON["hotel"], 0.75, "stairs")
+		"office", "skyscraper":
+			return OfficeTowers.atop(lot, dice)
+		"warehouse", "workshop":
+			return Yards.atop(lot, dice)
+		"club", "showroom", "bay":
+			return Rooftops.over_all(dice, masses(lot).slice(0, 1), Rooftops.ON["works"], 0.7, "stairs" if kind != "showroom" else "")
+	return []
+
+
+## Hotels are not one box each: [what stands on the lowest part, by share of its width and depth,
+## how high it is (floors) and where from the middle to a side], "low": how many floors the
+## lowest part gives up for it.
+const HOTELS := [
+	{"low": 0, "parts": [[0.46, 0.6, 1, 0.5]]},
+	{"low": 2, "parts": [[0.78, 0.76, 1, 0.0], [0.5, 0.56, 2, 0.0]]},
+	{"low": 1, "parts": [[0.3, 0.9, 3, 0.0]], "lid": "arch"},
+	{"low": 1, "parts": [[0.26, 0.9, 2, -1.0], [0.26, 0.9, 2, 1.0]]},
+	{"low": 1, "parts": [[0.62, 0.8, 2, 1.0]]},
+	{"low": 1, "drum": 2, "parts": [[0.4, 0.55, 1, -0.6]]},
+]
+const HOTEL_FLOOR := 3.3
+
+
+static func _hotel_masses(lot: Dictionary) -> Array:
+	var w: float = lot["w"]
+	var d: float = lot["d"]
+	var color: Color = lot["color"]
+	var dice := _dice(hash([int(lot["own"]), "hotel"]))
+	var plan: Dictionary = HOTELS[dice.randi() % HOTELS.size()]
+	var tall: float = lot["tall"] - float(plan["low"]) * HOTEL_FLOOR
+	var trim := _hotel_trim(lot)
+	var house := mass(Vector3(w, tall, d - 0.6), Vector3(0, 0, d * 0.5 + 0.3), color, BANDS, 3.2, HOTEL_FLOOR)
+	var r := minf(2.6, w * 0.2)
+	house["corners"] = [r, r, 0.0, 0.0]
+	house["parapet"] = 0.5
+	house["roof"] = Rooftops.DECKS[dice.randi() % Rooftops.DECKS.size()]
+	var fin := _hotel_fin(lot, tall)
+	var blade := mass(Vector3(1.7, fin.y - 4.0, 1.0), Vector3(fin.x, 4.0, 0.1), trim)
+	blade["solid"] = false
+	blade["bare"] = true
+	var out := [house, _shine(Vector3(0.9, fin.y - 5.0, 0.1), Vector3(fin.x, 4.5, -0.44), NEON[int(lot["own"]) % NEON.size()]), blade]
+	var foot := tall
+	var side := 1.0 if dice.randf() < 0.5 else -1.0
+	for part: Array in plan["parts"]:
+		var size := Vector3(w * float(part[0]), float(part[2]) * HOTEL_FLOOR, (d - 0.6) * float(part[1]))
+		var one := mass(size, Vector3(side * float(part[3]) * (w - size.x) * 0.5, foot, d - size.z * 0.5), color.lerp(WHITE, 0.3) if dice.randf() < 0.5 else color, BANDS if dice.randf() < 0.7 else GLAZED, 1.8, HOTEL_FLOOR)
+		one["corners"] = [minf(r, size.x * 0.3), minf(r, size.x * 0.3), 0.0, 0.0]
+		one["roof"] = trim if plan.has("lid") else (house["roof"] as Color).lerp(WHITE, 0.3)
+		one["over"] = true
+		one["trim"] = trim
+		if plan.has("lid"):
+			one["corners"] = [0.0, 0.0, 0.0, 0.0]
+			one["lid"] = {"kind": plan["lid"], "rise": snappedf(size.x * 0.28, 0.02), "eaves": 0.3}
+		else:
+			one["brim"] = 0.4
+		out.append(one)
+		if float(part[3]) == 0.0:
+			foot += size.y  # (one on the other)
+	if plan.has("drum"):
+		# A round tower on one of its corners.
+		var across := minf(6.0, d * 0.5)
+		var one := mass(Vector3(across, float(plan["drum"]) * HOTEL_FLOOR, across), Vector3(side * (w - across) * 0.5, tall, across * 0.5 + 0.35), color.lerp(WHITE, 0.3), BANDS, 1.6, HOTEL_FLOOR)
+		var half := across * 0.5
+		one["corners"] = [half, half, half, half]
+		one["over"] = true
+		one["trim"] = trim
+		one["brim"] = 0.5
+		one["roof"] = trim
+		one["lid"] = {"kind": "dome", "rise": snappedf(across * 0.32, 0.02), "eaves": 0.0}
+		out.append(one)
+	return out
+
+
+static func _hotel_trim(lot: Dictionary) -> Color:
+	return WHITE if (lot["color"] as Color).get_luminance() < 0.8 else Content.color("teal_dark")
+
+
+## Where along its front a hotel's fin stands, and how high it goes.
+static func _hotel_fin(lot: Dictionary, tall: float) -> Vector2:
+	var dice := _dice(hash([int(lot["own"]), "fin"]))
+	return Vector2(dice.randf_range(-0.12, 0.12) * float(lot["w"]), tall + dice.randf_range(2.6, 4.4))
 
 
 static func _spire_masses(lot: Dictionary) -> Array:
@@ -127,11 +252,12 @@ static func _bay_masses(lot: Dictionary) -> Array:
 	var left := middle - room * 0.5
 	var out := [
 		# Over the bay, behind it, the rest of the house beside it, and the wall on its far side.
-		mass(Vector3(w, tall - BAY_TALL, d), Vector3(0, BAY_TALL, d * 0.5), color, 4, 2.8, tall - BAY_TALL),
+		mass(Vector3(w, tall - BAY_TALL, d), Vector3(0, BAY_TALL, d * 0.5), color, PIERS, 2.8, tall - BAY_TALL),
 		mass(Vector3(w, BAY_TALL, d - BAY_DEPTH), Vector3(0, 0, BAY_DEPTH + (d - BAY_DEPTH) * 0.5), color),
 		mass(Vector3(w * 0.5 - middle - room * 0.5, BAY_TALL, BAY_DEPTH), Vector3((middle + room * 0.5 + w * 0.5) * 0.5, 0, BAY_DEPTH * 0.5), color),
 		mass(Vector3(left + w * 0.5, BAY_TALL, BAY_DEPTH), Vector3((left - w * 0.5) * 0.5, 0, BAY_DEPTH * 0.5), color),
 	]
+	out[0]["parapet"] = 0.5
 	for side: float in [-1.0, 1.0]:  # (either side of the door)
 		out.append(mass(Vector3(0.6, BAY_TALL, 0.3), Vector3(middle + side * (room * 0.5 - 0.3), 0, 0.15), color))
 	return out
@@ -140,6 +266,14 @@ static func _bay_masses(lot: Dictionary) -> Array:
 # --- Up close -------------------------------------------------------------------------------
 
 static func build(kit: RefCounted, lot: Dictionary) -> void:
+	_build(kit, lot)
+	for m: Dictionary in masses(lot):
+		if m.get("over", false):
+			kit.in_turn(Rooftops.raise.bind(kit, m, m.get("trim", WHITE)))
+	Rooftops.put(kit, atop(lot))
+
+
+static func _build(kit: RefCounted, lot: Dictionary) -> void:
 	var kind := String(lot["kind"])
 	if ELSEWHERE.has(kind):
 		ELSEWHERE[kind].build(kit, lot)
@@ -162,7 +296,7 @@ static func build(kit: RefCounted, lot: Dictionary) -> void:
 static func _hotel(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator) -> void:
 	var body: Dictionary = masses(lot)[0]
 	var size: Vector3 = body["size"]
-	var trim: Color = WHITE if (lot["color"] as Color).get_luminance() < 0.8 else kit.color_of("teal_dark")
+	var trim := _hotel_trim(lot)
 	var neon: Color = NEON[int(lot["own"]) % NEON.size()]
 	var r := minf(2.6, size.x * 0.2)
 	var foot := 4.0
@@ -187,13 +321,12 @@ static func _hotel(kit: RefCounted, lot: Dictionary, own: RandomNumberGenerator)
 	kit.put(CityShapes.tube(edge, PackedFloat32Array([0.05])), _on(Vector3(0, foot - 0.36, 1.5)), neon.lerp(Color.WHITE, 0.35), "light", MAIN, neon)
 	_name(kit, lot["name"], Vector3(0, foot + 0.45, -1.1), size.x - 2.0, 96, IRON if trim == WHITE else WHITE, neon)
 	# The fin, and what it carries over the roof.
-	var x := own.randf_range(-0.12, 0.12) * size.x
-	var fin := size.y + own.randf_range(2.6, 4.4)
+	var x := _hotel_fin(lot, size.y).x
+	var fin := _hotel_fin(lot, size.y).y
 	_box(kit, Vector3(1.7, fin - foot, 1.0), Vector3(x, foot + (fin - foot) * 0.5, 0.1), trim)
 	for k in 3:
 		_box(kit, Vector3(0.12, fin - foot - 1.0, 0.1), Vector3(x + (k - 1) * 0.5, foot + (fin - foot) * 0.5, -0.44), neon.lerp(Color.WHITE, 0.3), "light", MAIN, neon * (1.0 if k == 1 else 0.6))
 	kit.put(kit.unit("ball"), Transform3D(Basis.from_scale(Vector3.ONE * 1.1), Vector3(x, fin + 0.5, 0.1)), trim)
-	_box(kit, Vector3(size.x * 0.4, 2.4, size.z * 0.3), Vector3(size.x * 0.2, size.y + 1.4, size.z * 0.65), lot["color"])
 
 
 ## Music behind a dark front: its name in a frame of neon, a marquee of bulbs over the door,

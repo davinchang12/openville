@@ -5,6 +5,7 @@ extends RefCounted
 
 const CityShapes := preload("res://core/city_shapes.gd")
 const Shophouse := preload("res://core/shophouse.gd")
+const Rooftops := preload("res://core/rooftops.gd")
 const MAIN := 0
 const FINE := 1
 const FAR := 2
@@ -40,8 +41,8 @@ func build(p_kit: RefCounted, p_size: Vector3, p_wall: Color, p_lit: Array) -> v
 	wall = p_wall
 	lit = p_lit
 	own = kit.own_dice("tower")
-	var kinds: Array = kit.style.get("towers", ["piers"])
-	var kind := String(kinds[own.randi() % kinds.size()])
+	var kind := look_at_place(kit.style, kit.here().origin)
+	own.randi()  # (which that was)
 	look = LOOKS[kind]
 	var foot := 0.0
 	for tier: Array in look["tiers"]:
@@ -49,6 +50,65 @@ func build(p_kit: RefCounted, p_size: Vector3, p_wall: Color, p_lit: Array) -> v
 		_tier(kind, float(look["body"]) + float(tier[1]), foot, top)
 		foot = top
 	_crown(kind, float(look["body"]) + float(look["tiers"][-1][1]))
+	Rooftops.put(kit, on_top(kind, kit.here().origin, size, wall))
+
+
+## Which of LOOKS a tower has that stands there.
+static func look_at_place(style: Dictionary, at: Vector3) -> String:
+	var kinds: Array = style.get("towers", ["piers"])
+	return String(kinds[Rooftops.dice_at("tower", at).randi() % kinds.size()])
+
+
+## The same tower as masses, for who sees it from afar: its foot's middle on (0, 0, 0).
+static func masses(kind: String, size: Vector3, wall: Color) -> Array:
+	var spec: Dictionary = LOOKS[kind]
+	var out := []
+	var foot := 0.0
+	var corner: float = spec["corner"]
+	for tier: Array in spec["tiers"]:
+		var top: float = roundf(size.y * float(tier[0]) / FLOOR) * FLOOR if tier != spec["tiers"][-1] else size.y
+		var inset: float = (0.0 if kind == "balconies" else float(spec["body"])) + float(tier[1])
+		var w := size.x - inset * 2.0
+		var m := Rooftops.mass(Vector3(w, top - foot, size.z - inset * 2.0), Vector3(0, foot, 0), wall)
+		match kind:
+			"balconies":
+				m["look"] = Rooftops.BANDS
+				m["bay"] = 3.2
+				m["corners"] = [corner + 0.6, corner + 0.6, corner + 0.6, corner + 0.6]
+				m["crust"] = 0.4
+			"piers":
+				m["look"] = Rooftops.PIERS
+				m["bay"] = w / 4.0
+			_:
+				m["look"] = Rooftops.ROOMS
+				m["bay"] = w / (3.0 if w > 6.5 else 2.0)
+				m["corners"] = [corner, corner, corner, corner]
+		m["floor"] = FLOOR
+		m["first"] = roundi(foot / FLOOR)
+		m["roof"] = WHITE if kind != "piers" else Color("b9b4a8")
+		out.append(m)
+		foot = top
+	var inner: Vector3 = out[-1]["size"]
+	var crown: Dictionary
+	match kind:
+		"stepped":
+			crown = Rooftops.mass(Vector3(inner.x * 0.5, 2.5, inner.x * 0.5), Vector3(0, foot, 0), WHITE)
+			var r := inner.x * 0.25
+			crown["corners"] = [r, r, r, r]
+		"balconies":
+			crown = Rooftops.mass(Vector3((size.x - 2.0) * 0.6, 3.0, (size.z - 2.0) * 0.55), Vector3(0, foot, 0), wall)
+			crown["roof"] = WHITE
+		_:
+			crown = Rooftops.mass(Vector3(inner.x * 0.45, 2.2, inner.z * 0.4), Vector3(inner.x * 0.12, foot, inner.z * 0.1), wall.lerp(Color.WHITE, 0.3))
+	crown["solid"] = false
+	crown["bare"] = true
+	out.append(crown)
+	return out
+
+
+## What stands on its roofs.
+static func on_top(kind: String, at: Vector3, size: Vector3, wall: Color) -> Array:
+	return Rooftops.over_all(Rooftops.dice_at("on a tower", at), masses(kind, size, wall), Rooftops.ON["office" if kind == "piers" else "flats"], 0.7)
 
 
 func _put(shape: Array, y: float, color: Color, kind := "paint", layer := MAIN, glow := Color.BLACK) -> void:
@@ -165,7 +225,6 @@ func _crown(kind: String, inset: float) -> void:
 		_:
 			_put(CityShapes.extrude(CityShapes.plan(w - 1.0, d - 1.0, [corner, corner, corner, corner], 3), 0.0, 0.05), top, Color("b9b4a8"))
 			_box(Vector3(w * 0.45, 2.2, d * 0.4), Vector3(w * 0.12, top + 1.1, d * 0.1), wall.lerp(Color.WHITE, 0.3))
-			_box(Vector3(1.6, 1.0, 1.2), Vector3(-w * 0.28, top + 0.5, -d * 0.2), Color("bfc3c4"), "plastic")
 	if size.y > 24.0:
 		var lamp_y := top + (6.6 if kind == "stepped" else 3.4)
 		kit.put(kit.unit("ball"), Transform3D(Basis.from_scale(Vector3.ONE * 0.45), Vector3(0, lamp_y, 0)), Color("ff4a3a"), "light", MAIN, Color("ff2a1a"))

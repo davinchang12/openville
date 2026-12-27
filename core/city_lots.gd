@@ -322,7 +322,7 @@ func _rows(b: Dictionary, place: Dictionary, landmark: Dictionary) -> void:
 	if inside == "tower" and room > 7.5 and _dice.randf() < float(style_of(b["district"]).get("tower_chance", 0.7)) + 0.2:
 		var tall: Array = theirs.get("tall", [14, 34])
 		var up := roundf(_dice.randf_range(float(tall[0]), float(tall[1])) / Tower.FLOOR) * Tower.FLOOR
-		_colored_like_the_kit(b, _lot(b, "tower", core["at"], minf(core["w"], 24.0), minf(core["d"], 24.0), up))
+		_colored_like_the_kit(b, _lot(b, "tower", core["at"], minf(core["w"], 24.0), minf(core["d"], 24.0), up, {"style": style_of(b["district"])}))
 	elif inside == "garden" and room > 6.0:
 		b["grounds"].append([middle, GRASS, "foliage"])
 		for n in 3:
@@ -393,7 +393,7 @@ func _stand(b: Dictionary, kind: String, name: String, at: Transform3D, w: float
 	if kind == "shop" or kind == "hall":
 		var floors: Array = style.get("floors", [1, 3])
 		var storeys := maxi(2 if kind == "hall" else 1, _dice.randi_range(int(floors[0]), int(floors[1])))
-		lot = _lot(b, kind, at, w, DEPTH, storeys * Shophouse.FLOOR + 0.5, {"floors": storeys, "name": name, "corner": corner})
+		lot = _lot(b, kind, at, w, DEPTH, storeys * Shophouse.FLOOR + 0.5, {"floors": storeys, "name": name, "corner": corner, "style": style})
 		_colored_like_the_kit(b, lot)
 	else:
 		var spec: Dictionary = IN_ROW[kind]
