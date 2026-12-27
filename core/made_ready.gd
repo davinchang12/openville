@@ -128,10 +128,10 @@ static func kinds(region: Dictionary) -> Array[String]:
 	return out
 
 
-## Would what you go out into still stop the game for what it is drawn with? The dark after the title
-## waits for that (core/menu.gd), and the rest gets a part of its pictures.
+## Is there something left that would be felt in the first minute out there: what the graphics card
+## has not drawn yet, a sound the page does not have? The dark after the title waits for it (core/menu.gd).
 func is_at_work() -> bool:
-	return _cold and (_warmth == null or not _warmth.has_shown_the_most())
+	return is_processing() and (not _is_all_made() or (_cold and (_warmth == null or not _warmth.has_shown_the_most())))
 
 
 func _process(_delta: float) -> void:

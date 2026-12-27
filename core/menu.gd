@@ -38,6 +38,9 @@ const TITLE_HOUR := 18.15
 const WAITS := 6.0
 ## How long it may stay dark for the street you come out in (ms).
 const LONGEST_DARK := 4000
+## And after the title, for all that would be felt in the first minute: whoever stayed there for some
+## seconds has it by then, and waits for none of it.
+const LONGEST_AFTER_TITLE := 6000
 ## How long it takes to get dark (s).
 const GETS_DARK := 0.25
 ## A device that makes fewer pictures a second than that builds in long ones while it is dark because you
@@ -260,13 +263,12 @@ func _seen_again() -> void:
 
 
 ## Three pictures, and then until what is right in front of you stands there and the street is
-## full, and after the title until the graphics card can draw it (core/made_ready.gd: whoever stayed
-## there for a moment has that by then).
+## full, and after the title until nothing is left to be made that would be felt (core/made_ready.gd).
 func _until_it_is_there(from_title := false) -> void:
 	_world.systems["population"]._look_in = 0.0
 	for i in 3:
 		await get_tree().process_frame
-	var until := Time.get_ticks_msec() + LONGEST_DARK
+	var until := Time.get_ticks_msec() + (LONGEST_AFTER_TITLE if from_title else LONGEST_DARK)
 	while _world.city and _world.city.has_method("wanting") and Time.get_ticks_msec() < until \
 			and (_world.city.wanting() or _world.systems["population"].filling or (from_title and _world.systems["made_ready"].is_at_work())):
 		await get_tree().process_frame
