@@ -45,6 +45,8 @@ const IN_MENU := 0.5
 const ANIMALS_IN_PLAY := 0.03
 ## So many times as many looks in a picture that is dark, of which there are few.
 const IN_THE_DARK := 3
+## And so long for all the rest in each of those (µs), once the street is there.
+const UNSEEN := 150000.0
 
 var _world: Node
 var _models: Array[Dictionary] = []
@@ -54,6 +56,8 @@ var _bodies := false  # all there
 var _paces: Array[Array] = []  # [which of SPEEDS, crouched, the manner]: those that are left
 var _names: Array[String] = []  # over shops, those needed first at the end
 var _sounds: Array[Array] = []  # [path, whether it goes on]
+var _skins := false  # all there
+var _buttons := false
 var _warmth: Node3D  # null: not begun, or done
 var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility" and DisplayServer.get_name() != "headless"
 
@@ -124,6 +128,11 @@ static func kinds(region: Dictionary) -> Array[String]:
 	return out
 
 
+## Is there something left that would be felt in play? The dark after the title waits for it (core/menu.gd).
+func is_at_work() -> bool:
+	return is_processing() and (_cold or not _is_all_made())
+
+
 func _process(_delta: float) -> void:
 	var in_menu: bool = _world.systems["menu"].is_open()
 	var unseen: bool = _world.city != null and _world.city.get("unseen") == true
@@ -131,9 +140,9 @@ func _process(_delta: float) -> void:
 		_warm_up(IN_THE_DARK if unseen else 1)
 	if _warmth:
 		_warmth.visible = in_menu
-	if unseen:
-		return  # (the street is waited for, and nothing of this is)
-	var share := Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY)
+	if unseen and (_world.city.wanting() or _world.systems["population"].filling):
+		return  # (the street first)
+	var share := UNSEEN if unseen else Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY)
 	var began := Time.get_ticks_usec()
 	var until := began + int(share)
 	_left = minf(_left + share, share)
@@ -142,7 +151,15 @@ func _process(_delta: float) -> void:
 			_models.pop_front()
 	_left -= Time.get_ticks_usec() - began
 	var left := float(until - Time.get_ticks_usec()) if in_menu else Screen.between * 1e6 * ANIMALS_IN_PLAY
-	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
+	_skins = AnimalBody.Shape.make_next(maxf(left, 0.0))
+	_one_of_each(in_menu, until)
+	while unseen and Time.get_ticks_usec() < until and not _is_all_made():
+		_one_of_each(true, until)
+	if not _cold and _is_all_made():
+		set_process(false)
+
+
+func _one_of_each(in_menu: bool, until: int) -> void:
 	if in_menu:
 		_world.systems["sea_life"].make_next()
 		if _models.is_empty():
@@ -157,9 +174,12 @@ func _process(_delta: float) -> void:
 		_have(_sounds.pop_front())
 	if not _plants.is_empty() and (in_menu or Screen.my_turn()):
 		Plants.mesh(_plants.pop_back().id, true)
-	var buttons: bool = _world.touch.all_made() or ((in_menu or Screen.my_turn()) and _world.touch.make_next())
-	if _models.is_empty() and _sounds.is_empty() and _plants.is_empty() and skins and not _cold and buttons:
-		set_process(false)
+	_buttons = _world.touch.all_made() or ((in_menu or Screen.my_turn()) and _world.touch.make_next())
+
+
+## (But for what is only made under a menu: whatever of that is left when play begins is made when it is seen.)
+func _is_all_made() -> bool:
+	return _models.is_empty() and _sounds.is_empty() and _plants.is_empty() and _skins and _buttons
 
 
 func _have(sound: Array) -> void:

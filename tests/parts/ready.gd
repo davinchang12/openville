@@ -120,6 +120,7 @@ func _the_world_kept(t: Node) -> void:
 		off += int(before[0].height(at.x, at.y) != after[0].height(at.x, at.y))
 	t.check(off == 0, "and it is as high everywhere (%d places are not)" % off)
 	t.check(before[3].get_data() == after[3].get_data() and before[3].get_meta("depths").get_data() == after[3].get_meta("depths").get_data(), "and so is its picture on the map")
+	# (Heights are kept in two bytes each, which over 512 m go by steps of half a metre.)
 	var worst := [0.0, 0.0, 0.0]
 	var others := 0
 	var seen := 0
@@ -141,7 +142,7 @@ func _the_world_kept(t: Node) -> void:
 			var one: Color = whole.colors[i]
 			var other: Color = here.colors[i]
 			worst[2] = maxf(worst[2], maxf(maxf(absf(one.r - other.r), absf(one.g - other.g)), maxf(absf(one.b - other.b), absf(one.a - other.a))))
-	t.check(others == 0 and seen > 100 and worst[0] < 0.2 and worst[1] < 0.03 and worst[2] < 0.01, "from afar it is what it was (%d tiles, %d of them others; at worst %.2f m, normals %.3f, colors %.3f off)" % [seen, others, worst[0], worst[1], worst[2]])
+	t.check(others == 0 and seen > 100 and worst[0] < 0.3 and worst[1] < 0.03 and worst[2] < 0.01, "from afar it is what it was (%d tiles, %d of them others; at worst %.2f m, normals %.3f, colors %.3f off)" % [seen, others, worst[0], worst[1], worst[2]])
 	# (Whoever changes any of it, and has the old file yet, is not given the old land.)
 	for what: String in ["hills", "towns", "railway", "gates", "streets"]:
 		var settings: Dictionary = region["world"].duplicate(true)

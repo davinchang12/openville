@@ -224,7 +224,7 @@ func _through_the_dark(change: Callable) -> void:
 	if _world.city:
 		_world.city.set("unseen", true)
 	change.call()
-	await _until_it_is_there()
+	await _until_it_is_there(true)
 	_busy = false
 	_seen_again()
 	_get_light()
@@ -257,14 +257,15 @@ func _seen_again() -> void:
 
 
 ## Three pictures, and then until what is right in front of you stands there and the street is
-## full. (After the title it mostly is.)
-func _until_it_is_there() -> void:
+## full, and with `all` until what else would be felt in play is made (core/made_ready.gd): whoever
+## stayed at the title for a moment has it all by then.
+func _until_it_is_there(all := false) -> void:
 	_world.systems["population"]._look_in = 0.0
 	for i in 3:
 		await get_tree().process_frame
 	var until := Time.get_ticks_msec() + LONGEST_DARK
 	while _world.city and _world.city.has_method("wanting") and Time.get_ticks_msec() < until \
-			and (_world.city.wanting() or _world.systems["population"].filling):
+			and (_world.city.wanting() or _world.systems["population"].filling or (all and _world.systems["made_ready"].is_at_work())):
 		await get_tree().process_frame
 
 
