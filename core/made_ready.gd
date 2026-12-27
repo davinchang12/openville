@@ -171,7 +171,7 @@ func _one_of_each(in_menu: bool, until: int) -> void:
 			Humanoid.Motion.gait.callv(_paces.pop_back())
 		elif not _bodies:
 			_bodies = Humanoid.Body.make_next(until)
-	if not _sounds.is_empty():
+	if not _sounds.is_empty() and (in_menu or Screen.my_turn()):
 		_have(_sounds.pop_front())
 	if not _plants.is_empty() and (in_menu or Screen.my_turn()):
 		Plants.mesh(_plants.pop_back().id, true)
