@@ -169,18 +169,21 @@ func _side_span(face: Facade) -> Vector2:
 func _mass(round_up: float, round_down: float) -> void:
 	var bottom: float = kit.SHOP_ROOM_HEIGHT if interior or is_home else FLOOR
 	var middle: Transform3D = kit.at(Vector3(0, 0, DEPTH * 0.5))
-	var make := func(r: float, y0: float, y1: float) -> Array:
+	# (In a row its top is under the roof, and where its two parts meet nobody looks.)
+	var make := func(r: float, y0: float, y1: float, top: bool, under: bool) -> Array:
 		var radii := [r if corner < 0 else 0.0, r if corner > 0 else 0.0, 0.0, 0.0]
-		return CityShapes.keep(["mass", width, radii, y0, y1], func() -> Array:
-			return CityShapes.extrude(CityShapes.plan(width, DEPTH, radii, Facade.BEND_STEPS), y0, y1, true, y0 > 0.0))
+		return CityShapes.keep(["mass", width, radii, y0, y1, top, under], func() -> Array:
+			return CityShapes.extrude(CityShapes.plan(width, DEPTH, radii, Facade.BEND_STEPS), y0, y1, top, under))
 	var tall: float = h + over["attic"]
-	var above: Array = make.call(round_up, bottom, tall)
-	kit.put(above, middle, wall)
-	kit.put(above, middle, wall, "paint", SHADE)
+	if kit.takes(MAIN):
+		kit.put(make.call(round_up, bottom, tall, corner != 0, bottom != FLOOR), middle, wall)
+	if kit.takes(SHADE):
+		kit.put(make.call(round_up, bottom, tall, true, true), middle, wall, "paint", SHADE)
 	if bottom == FLOOR:
-		var below: Array = make.call(round_down, 0.0, FLOOR)
-		kit.put(below, middle, wall)
-		kit.put(below, middle, wall, "paint", SHADE)
+		if kit.takes(MAIN):
+			kit.put(make.call(round_down, 0.0, FLOOR, corner != 0, false), middle, wall)
+		if kit.takes(SHADE):
+			kit.put(make.call(round_down, 0.0, FLOOR, true, false), middle, wall, "paint", SHADE)
 	kit.put(kit.unit("box"), Transform3D(Basis.from_scale(Vector3(width, tall, DEPTH)), Vector3(0, tall * 0.5, DEPTH * 0.5)), wall, "paint", FAR)
 	# The back looks into the block: plain windows.
 	var back: Facade = Facade.new(kit, kit.at(Vector3(half, 0, DEPTH), 180.0), width)
@@ -231,8 +234,8 @@ func _floor(f: int) -> void:
 func _walls_above() -> void:
 	var bottom: float = FRONT_TOP if not is_home else float(kit.SHOP_ROOM_HEIGHT)
 	upper.wall(0.0, upper.length, bottom, h, _openings, -SKIN, SKIN, wall, wall.darkened(0.28))
-	for x: float in [0.0, upper.length - 0.03]:
-		upper.box(x, x + 0.03, bottom, h, -SKIN, 0.0, wall)
+	upper.end(0.0, -1, bottom, h, -SKIN, 0.0, wall)
+	upper.end(upper.length, 1, bottom, h, -SKIN, 0.0, wall)
 	if look.get("piers", false):
 		for x: float in [0.0, upper.length - 0.4]:
 			upper.box(x, x + 0.4, bottom, h - 0.3, -SKIN - 0.1, -SKIN, wall.darkened(0.08))
@@ -414,13 +417,13 @@ func _roof(round_up: float) -> void:
 		kit.put(kit.unit("box"), Transform3D(Basis.from_scale(size), pos), color, "paint", layer)
 	kit.put(Rooftops.crest(look["top"], width, corner), Transform3D(Basis(), Vector3(0, h, 0)), over["masses"][0]["roof"] if over["attic"] > 0.0 else (Rooftops.TILES[0] if look["top"] == "tiles" else wall), "paint", FAR)
 	if over["roof"] not in Rooftops.COVERS:
-		var inset := 0.1 + round_up * 0.3
-		place.call(Vector3(width - inset, 0.04, DEPTH - inset), Vector3(-corner * inset * 0.5, h + 0.02, DEPTH * 0.5 + inset * 0.5), over["deck"])
+		var inset := 0.1 + round_up * 0.3 if corner != 0 else 0.0
+		kit.flat(Vector2(width - inset, DEPTH - inset), Vector3(-corner * inset * 0.5, h + 0.04, DEPTH * 0.5 + inset * 0.5), over["deck"])
 		place.call(Vector3(width, 0.04, DEPTH), Vector3(0, h + 0.02, DEPTH * 0.5), over["deck"], FAR)
 		# A low edge along the neighbours and the back.
 		for x: float in [-half + 0.08, half - 0.08]:
 			if signf(x) != corner:
-				place.call(Vector3(0.16, 0.3, DEPTH), Vector3(x, h + 0.15, DEPTH * 0.5), wall)
+				kit.put(kit.unit("packet"), Transform3D(Basis.from_scale(Vector3(0.16, 0.3, DEPTH)), Vector3(x, h + 0.15, DEPTH * 0.5)), wall)
 		place.call(Vector3(width, 0.3, 0.16), Vector3(0, h + 0.15, DEPTH - 0.08), wall)
 	for m: Dictionary in over["masses"]:
 		kit.in_turn(Rooftops.raise.bind(kit, m, trim))
@@ -472,8 +475,8 @@ func _shop_front(sells: String) -> void:
 	var cut := holes.map(func(hole: Dictionary) -> Dictionary: return {"x0": hole["x0"], "x1": hole["x1"], "y0": hole["y0"], "y1": hole["y1"], "rise": hole["rise"]})
 	var face := wall.lerp(Color.WHITE, 0.3) if look.get("bands", false) else wall
 	ground.wall(0.0, ground.length, 0.0, FRONT_TOP, cut, -FRONT_SKIN, FRONT_SKIN, face, face.darkened(0.3))
-	for x: float in [0.0, ground.length - 0.03]:
-		ground.box(x, x + 0.03, 0.0, FRONT_TOP, -FRONT_SKIN, 0.0, face)
+	ground.end(0.0, -1, 0.0, FRONT_TOP, -FRONT_SKIN, 0.0, face)
+	ground.end(ground.length, 1, 0.0, FRONT_TOP, -FRONT_SKIN, 0.0, face)
 	# A darker foot, broken by the doors.
 	var from := 0.0
 	var doors := holes.filter(func(hole: Dictionary) -> bool: return hole["y0"] < 0.1)
@@ -624,8 +627,8 @@ func _canopy() -> void:
 				ground.moulding(PackedVector2Array([Vector2(z - 0.98, 2.99), Vector2(z - 1.0, 2.95), Vector2(z - 1.04, 2.96), Vector2(z - 1.04, 3.01)]), a + 0.05, b - 0.05, neon.lerp(Color.WHITE, 0.35), "light", MAIN, false, [], neon)
 		"awning":
 			var curve := PackedVector2Array([Vector2(0, 3.24)])
-			for k in 6:
-				var t := k / 5.0
+			for k in 5:
+				var t := k / 4.0
 				curve.append(Vector2(z - 1.18 * sin(t * PI * 0.5), 2.62 + 0.62 * cos(t * PI * 0.5)))
 			# (Under it first, out to the lip, then back over the top.)
 			var under := curve.duplicate()

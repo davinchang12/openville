@@ -22,7 +22,7 @@ const FROND_LIGHT := Color("86b34e")
 const KINDS := {
 	"round": {"wide": 4.7, "at": 5.0, "fork": 2.7, "thick": 0.15, "dark": LEAF_DARK, "light": LEAF_LIGHT, "limbs": 3},
 	"wide": {"wide": 6.0, "at": 4.7, "fork": 2.3, "thick": 0.19, "dark": Color("35602a"), "light": Color("86ab48"), "limbs": 4, "blossom": Color("d9622f")},
-	"tall": {"wide": 3.3, "at": 5.4, "fork": 3.0, "thick": 0.13, "dark": Color("234f2c"), "light": Color("5c9446"), "limbs": 2},
+	"tall": {"wide": 3.3, "at": 5.4, "fork": 3.0, "thick": 0.13, "dark": Color("2f6038"), "light": Color("5c9446"), "limbs": 2},
 	"loose": {"wide": 5.2, "at": 5.0, "fork": 2.5, "thick": 0.14, "dark": Color("315a35"), "light": Color("7ca356"), "limbs": 4},
 }
 const NAMES := ["round", "wide", "tall", "loose"]
@@ -193,7 +193,7 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 		var p: Vector3 = heart.get_center() + unit[0][k] * heart.size
 		out[0].append(p)
 		out[1].append((unit[1][k] + (p + Vector3(0, 0.15, 0)).normalized()).normalized())
-		out[2].append(dark.darkened(0.34))
+		out[2].append(dark.darkened(0.22))
 	out[3].resize(out[0].size())
 	var sprays := Leaves.round_about(all, SPRAYS)
 	var half := wide * sqrt(area / SPRAYS) * 1.63
@@ -205,14 +205,14 @@ static func crown(all: Array, dark: Color, light: Color, wide: float, far := fal
 	return out
 
 
-## What is so far inside a crown that no edge of it shows; less still where the sky is to be seen
-## between the lumps, as there is none in the middle.
+## What is so far inside a crown that no edge of it shows; less still in a narrow one, and where the sky
+## is to be seen between the lumps, as there is none in the middle.
 static func _heart(all: Array) -> AABB:
 	var open := (all[0][0] as Vector3).slide(Vector3.UP).length() > 0.2
 	var box := AABB(all[0][0], Vector3.ZERO)
 	for lobe: Array in all:
 		box = box.expand(lobe[0])
-	var size := (box.size + Vector3(0.16, 0.12, 0.16)) * (0.45 if open else 0.72)
+	var size := (box.size + Vector3(0.16, 0.12, 0.16)) * (0.45 if open or box.size.y > box.size.x * 1.6 else 0.72)
 	return AABB(box.get_center() - size * 0.5, size)
 
 

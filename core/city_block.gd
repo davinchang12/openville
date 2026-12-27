@@ -337,6 +337,7 @@ func _signals() -> void:
 		_kit.push(lights[k])
 		_kit.put(CityShapes.keep(["signal pole"], _signal_pole), Transform3D.IDENTITY, Color("4a4f55"), "metal")
 		_kit.put(CityShapes.keep(["signal head"], _signal_head), Transform3D.IDENTITY, Color("24272b"), "plastic")
+		_kit.put(CityShapes.keep(["signal hoods"], _signal_hoods), Transform3D.IDENTITY, Color("24272b"), "plastic", StreetKit.FINE)
 		for lamp in 3:
 			_batch.put_signal(CityShapes.keep(["signal lens"], _signal_lens), _kit.here() * Transform3D(Basis(), Vector3(0, SIGNAL_AT.y + (1 - lamp) * SIGNAL_EVERY, SIGNAL_AT.z)), LAMPS[lamp], lamp + (3 if k % 2 == 1 else 0))
 		_kit.pop()
@@ -351,10 +352,15 @@ static func _signal_pole() -> Array:
 	return StreetKit.joined(parts).slice(0, 2)
 
 
-## Round at the corners, with a hood over each of its lamps.
+## Round at the corners.
 static func _signal_head() -> Array:
 	var case := CityShapes.extrude(CityShapes.plan(0.36, 1.04, [0.15, 0.15, 0.15, 0.15], 3), -SIGNAL_AT.z - 0.19, -SIGNAL_AT.z - 0.01, true, true)
-	var parts := [[case, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, SIGNAL_AT.y, 0)), Color.WHITE]]
+	return StreetKit.joined([[case, Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0, SIGNAL_AT.y, 0)), Color.WHITE]]).slice(0, 2)
+
+
+## A hood over each of its lamps.
+static func _signal_hoods() -> Array:
+	var parts := []
 	const STEPS := 7
 	for lamp in 3:
 		var hood := CityShapes.Sheet.new()
@@ -450,8 +456,8 @@ func _down_the_middle() -> void:
 		var long := way.length()
 		var frame := Transform3D(Basis(Vector3.UP, atan2(way.x, way.z)), (strip[0] + strip[1]) * 0.5)
 		var r := MEDIAN * 0.5 - 0.01
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN, long, [r, r, r, r]), 0.0, 0.15), frame, Color("b9b4a8"))
-		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2]), 0.0, 0.165), frame, CityLots.GRASS, "foliage")
+		_kit.put(CityShapes.rim(CityShapes.plan(MEDIAN, long, [r, r, r, r], 3), 0.2, 0.0, 0.15, [Color("b9b4a8")]), frame, Color("b9b4a8"))
+		_kit.put(CityShapes.extrude(CityShapes.plan(MEDIAN - 0.4, long - 0.4, [r - 0.2, r - 0.2, r - 0.2, r - 0.2], 3), 0.1, 0.16), frame, CityLots.GRASS, "foliage")
 		for tree: Array in palms_on(strip):
 			_kit.in_turn(_tree.bind(tree[0], tree[1]))
 

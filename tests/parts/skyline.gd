@@ -15,8 +15,9 @@ const StreetTrees := preload("res://core/street_trees.gd")
 
 ## Between two places on a roof that are looked at (m).
 const STEP := 0.5
-## So much higher or lower (m) is not the same.
-const UNLIKE := 0.75
+## So much higher or lower (m) is not the same: more than a parapet, which from afar is as high and has
+## no thickness.
+const UNLIKE := 1.1
 
 var _lots: CityLots
 
@@ -167,7 +168,7 @@ func _check_both(t: Node) -> void:
 				where = _where(lot, near, far)
 			tallest = maxf(tallest, absf(high.x - high.y))
 		print("  %s: up to %.0f %% of its roof is not as high from afar, its top %.1f m%s" % [kind, off * 100.0, tallest, where])
-		t.check(off < 0.2 and tallest < 2.6, "a %s is the same one from near and from far (%.0f %%, %.1f m)" % [kind, off * 100.0, tallest])
+		t.check(off < 0.15 and tallest < 1.5, "a %s is the same one from near and from far (%.0f %%, %.1f m)" % [kind, off * 100.0, tallest])
 
 
 ## Where on a lot the one is not as high as the other, and by how much, for whoever has to mend it.
@@ -255,7 +256,7 @@ func _check_cost(t: Node) -> void:
 		houses += far._houses.v.size() / 3
 		small += far._trees.v.size() / 3
 	print("COST Bayport from afar: %d triangles of houses, %d of trees and what is on roofs, in %d steps of %.2f ms, the longest %.1f ms" % [houses, small, steps, all / 1000.0 / steps, longest / 1000.0])
-	t.check(houses < 330000 and small < 480000, "all of the city from afar is light enough (%d and %d triangles)" % [houses, small])
+	t.check(houses < 130000 and small < 130000, "all of the city from afar is light enough (%d and %d triangles)" % [houses, small])
 
 
 ## A row of Jakarta's: roofs of tiles and of tin, tanks and washing, and no two the same.

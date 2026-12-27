@@ -847,7 +847,7 @@ func power_pole(pos: Vector3) -> void:
 		add("box", Vector3(1.2, 0.1, 0.1), pos + Vector3(0, 7.1, 0), "#6b6f75", "metal", Vector3.ZERO, FINE)
 		return
 	put(CityShapes.keep(["column"], func() -> Array:
-		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 10)),
+		return CityShapes.tube(PackedVector3Array([Vector3.ZERO, Vector3(0, 0.5, 0), Vector3(0, 0.7, 0), Vector3(0, 6.25, 0)]), PackedFloat32Array([0.13, 0.115, 0.07, 0.05]), 8)),
 		Transform3D(Basis(), pos), COLUMN, "plastic")
 	add("box", Vector3(0.25, 6.4, 0.25), pos + Vector3(0, 3.2, 0), "white", "paint", Vector3.ZERO, SHADE)
 
@@ -915,9 +915,8 @@ func grow(lean := Vector3.ZERO) -> void:
 
 ## A square of earth in the pavement with an edge of stone round it.
 static func _tree_pit() -> Array:
-	var edge := CityShapes.rim(CityShapes.plan(1.3, 1.3, [0.22, 0.22, 0.22, 0.22], 2), 0.13, 0.0, 0.07, [Color("d8d0c0")])
-	var earth := CityShapes.extrude(CityShapes.plan(1.1, 1.1, [0.12, 0.12, 0.12, 0.12], 1), 0.0, 0.055)
-	var all := joined([[earth, Transform3D.IDENTITY, Color("6d5a45")]])
+	var edge := CityShapes.rim(CityShapes.plan(1.3, 1.3, [0.22, 0.22, 0.22, 0.22], 1), 0.13, 0.0, 0.07, [Color("d8d0c0")])
+	var all := joined([[unit("slab"), sized(Vector3(1.12, 1, 1.12), Vector3(0, 0.055, 0)), Color("6d5a45")]])
 	return [edge[0] + all[0], edge[1] + all[1], edge[2] + all[2]]
 
 

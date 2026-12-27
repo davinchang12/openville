@@ -162,9 +162,10 @@ func _add_lot(lot: Dictionary, number: int) -> void:
 	var plain := MeshBatcher.face_code(PLAIN, 0, number)
 	if lot["kind"] == "villa":
 		for one: Array in Buildings.Villas.garden_from_afar(lot):
-			if one[3]:
-				_shape(_unit("mat"), at * (one[1] as Transform3D), one[2], plain)
-			if not one[3] or one[0] != "mat":
+			var is_bar: bool = one[0] == "bar"
+			if one[3] or is_bar:
+				_shape(_unit("mat"), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _houses if one[3] else _trees)
+			if is_bar or not one[3]:
 				_shape(_unit(one[0]), at * (one[1] as Transform3D), one[2], plain, Transform2D(), _trees)
 	for thing: Array in Buildings.atop(lot):
 		var made := Rooftops.shape(thing[0], thing[2], 0)
@@ -334,11 +335,12 @@ static func _unit(what: String) -> Array:
 					n.append((p + Vector3(0, 0.5 if is_tuft else 0.1, 0)).normalized())
 					uv.append(Vector2.ZERO)
 		"mat", "bar":
-			# (A piece of ground; and a hedge or a fence along x, of which nobody sees the ends.)
-			v.append_array([Vector3(-0.5, 1, -0.5), Vector3(0.5, 1, -0.5), Vector3(0.5, 1, 0.5), Vector3(-0.5, 1, -0.5), Vector3(0.5, 1, 0.5), Vector3(-0.5, 1, 0.5)])
-			for k in 6:
-				n.append(Vector3.UP)
-			if what == "bar":
+			# (A piece of ground, or the top of a hedge or a fence along x; and that one's two sides.)
+			if what == "mat":
+				v.append_array([Vector3(-0.5, 1, -0.5), Vector3(0.5, 1, -0.5), Vector3(0.5, 1, 0.5), Vector3(-0.5, 1, -0.5), Vector3(0.5, 1, 0.5), Vector3(-0.5, 1, 0.5)])
+				for k in 6:
+					n.append(Vector3.UP)
+			else:
 				for out: float in [-1.0, 1.0]:
 					var a := Vector3(out * 0.5, 0, out * 0.5)
 					var b := Vector3(-out * 0.5, 0, out * 0.5)
@@ -350,8 +352,8 @@ static func _unit(what: String) -> Array:
 			for k in 3:
 				var a := Vector3(cos(k * TAU / 3.0), 0, sin(k * TAU / 3.0)) * 0.5
 				var b := Vector3(cos((k + 1) * TAU / 3.0), 0, sin((k + 1) * TAU / 3.0)) * 0.5
-				v.append_array([a, b, a + Vector3.UP, a + Vector3.UP, b, b + Vector3.UP])
-				for m in 6:
+				v.append_array([a * 1.3, b * 1.3, Vector3.UP])  # (its end is lost in the crown)
+				for m in 3:
 					n.append((a + b).normalized())
 					uv.append(Vector2.ZERO)
 		"fronds":

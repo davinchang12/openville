@@ -104,7 +104,8 @@ static func _windows(face: Facade, y0: float, y1: float, own: RandomNumberGenera
 		for k in across:
 			var x := face.length * (k + 0.5) / across
 			var glow: Color = Shophouse.LIT[0] if own.randf() < 0.35 else DARK_ROOM
-			face.box(x - 0.6, x + 0.6, y - 0.08, y + 1.38, -LIFT, 0.0, FRAME)
+			face.pane(x - 0.6, x + 0.6, y - 0.08, y + 1.38, -LIFT, FRAME)
+			face.box(x - 0.6, x + 0.6, y - 0.08, y + 1.38, -LIFT, 0.0, FRAME, "paint", FINE)
 			face.pane(x - 0.52, x + 0.52, y, y + 1.3, -LIFT * 2.0, GLASS, "window", MAIN, glow)
 			face.box(x - 0.7, x + 0.7, y - 0.16, y - 0.06, -0.2, 0.0, FRAME, "paint", FINE)
 
@@ -115,10 +116,20 @@ static func _pipe(face: Facade, y0: float, y1: float) -> void:
 
 static func _creeper(face: Facade, y0: float, y1: float, own: RandomNumberGenerator) -> void:
 	var kind := own.randi() % 4
-	var leaves := CityShapes.keep(["ivy", kind], func() -> Array: return CityShapes.ivy(kind, Color("2c5a2a"), Color("6da545")))
 	var size := Vector3(own.randf_range(4.5, 6.5), minf((y1 - y0) * own.randf_range(0.75, 0.95), 9.0), 0.5)
 	var x := own.randf_range(size.x * 0.6, face.length - size.x * 0.6)
-	face.kit.put(leaves, face.at(x, y0, 0.0) * Transform3D(Basis.from_scale(size), Vector3.ZERO), Color.WHITE, "foliage")
+	var on := face.at(x, y0, 0.0) * Transform3D(Basis.from_scale(size), Vector3.ZERO)
+	for layer: int in [MAIN, FINE]:
+		if face.kit.takes(layer):
+			face.kit.put(CityShapes.keep(["ivy", kind, layer], _ivy.bind(kind, layer == FINE)), on, Color.WHITE, "foliage", layer)
+
+
+## Its stems and half of its leaves, as green from down the street as with the others.
+static func _ivy(kind: int, others: bool) -> Array:
+	var all := CityShapes.ivy(kind, Color("2c5a2a"), Color("6da545"))
+	var points := (all[0] as PackedVector3Array).size()
+	var half := points / 12 * 6
+	return all.map(func(one: Variant) -> Variant: return one.slice(half, points) if others else one.slice(0, half))
 
 
 static func _shape(face: Facade, points: PackedVector2Array, z: float, color: Color) -> void:

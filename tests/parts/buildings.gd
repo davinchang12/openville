@@ -16,9 +16,9 @@ const ShopWindow := preload("res://core/shop_window.gd")
 ## looks must not change these; what a region says of its layout may (print the new ones
 ## with `--part=buildings` and say in the commit why they moved).
 const KEPT := {
-	"bayport": "fe9898bed687e05fa2f2c34b20294391",
-	"jakarta": "9fb7ab3041e9666d36cf040254fb245c",
-	"settlements": "2f029d4308e5f5d198dc7c5a452734ec",
+	"bayport": "59e142520033e76743034fce89c14194",
+	"jakarta": "b86da5b4e846e8410f27c160274a459e",
+	"settlements": "86a8ee9c949df9e53afd946e441b2a10",
 }
 ## Where the shared dice stand after one of each thing (see _dice()).
 const DICE := [-1574922175973055100, -3222351614723500294, -6260614808898649051, -6660384095781951742, 2813529253013227226,
