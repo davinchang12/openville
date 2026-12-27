@@ -333,6 +333,8 @@ func _process(delta: float) -> void:
 			_start_judging()
 			_remember()
 	_last_frame = now
+	if _world.systems["menu"].is_played() and Engine.time_scale >= 1.0:  # (slowed, a picture has fewer steps to take)
+		Screen.played(_is_quiet(_world.player))
 	_pace_timer -= delta
 	if _pace_timer <= 0.0 and OS.has_feature("web"):
 		_pace_timer = PACE_EVERY
@@ -345,6 +347,14 @@ func _process(delta: float) -> void:
 		if not _comes_and_goes():
 			_count_people()
 			_count_cars()
+
+
+## Nothing is under way that another number of steps could spoil: no jump, fall, slide or crash.
+static func _is_quiet(player: CharacterBody3D) -> bool:
+	var car: Node3D = player.vehicle
+	if car == null:
+		return player.is_on_floor() and not player.thrown and not player.busy and player.sliding <= 0.0 and player.rolling <= 0.0 and player.getting_in.is_empty()
+	return car.on_ground and car._crash_cool <= 0.0 and not (car.handling and car.handling.sliding)
 
 
 func _remember() -> void:

@@ -40,7 +40,7 @@ const LOOKS := 1.8
 const LOOKS_ALONG := 7.0  # past the end of one that lies
 ## What takes so much of a car's speed takes so many times that of a walker's pace.
 const SLOWS := 3.0
-const KEEPS_TO := 90  # steps of the physics engine
+const KEEPS_TO := 1.5  # s
 const BRUSH := 0.02
 ## Who walks straight at a trunk goes on along it with this share of their pace at least.
 const SLIDES := 0.45
@@ -147,7 +147,7 @@ static func past(from: Vector3, step: Vector3, wide := 0.3, far := LOOKS_ALONG, 
 			turns.append(wrapf(straight - half, -PI, PI))
 			turns.append(wrapf(straight + half, -PI, PI))
 	var now := Engine.get_physics_frames()
-	var side: float = _sides[who].x if _sides.has(who) and now - int(_sides[who].y) < KEEPS_TO else 0.0
+	var side: float = _sides[who].x if _sides.has(who) and now - int(_sides[who].y) < KEEPS_TO * Screen.steps else 0.0
 	if side == 0.0:
 		turns.sort_custom(func(a: float, b: float) -> bool: return absf(a) < absf(b))
 	else:

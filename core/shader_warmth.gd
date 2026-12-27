@@ -53,9 +53,10 @@ func setup(world: Node) -> void:
 	_specks.mesh = _speck
 	_specks.instance_count = 1
 	_specks.set_instance_transform(0, Transform3D())
-	_kept = _later(world)
+	var later := _later(world)
+	_kept.assign(later.keys())
 	var streets := _once(_of_a_city())
-	var looks := _looks(world, streets)
+	var looks := _looks(world, streets, later)
 	for some: Array in [streets.values(), looks.values()]:
 		for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
 			for look: Array in some:
@@ -132,17 +133,17 @@ static func _place(way: int) -> Vector3:
 
 
 ## What some materials look like, each look once: what tells it from others -> [a material that has
-## it, many at once].
-static func _once(materials: Array[Material], many := false) -> Dictionary:
+## it, many at once (none of these)].
+static func _once(materials: Array[Material]) -> Dictionary:
 	var out := {}
 	for material in materials:
-		out[[_look(material), many]] = [material, many]
+		out[[_look(material), false]] = [material, false]
 	return out
 
 
-## Every look something in the world has, once, but for `known`: likewise (for words, what counts
-## of them instead of a material).
-static func _looks(world: Node, known: Dictionary) -> Dictionary:
+## Every look something in the world has or will have (`later`), once, but for `known`: likewise (for
+## words, what counts of them instead of a material).
+static func _looks(world: Node, known: Dictionary, later: Dictionary) -> Dictionary:
 	var found := {}
 	for one: GeometryInstance3D in world.find_children("*", "GeometryInstance3D", true, false):
 		if one is Label3D:
@@ -165,19 +166,20 @@ static func _looks(world: Node, known: Dictionary) -> Dictionary:
 		for material in used:
 			if material:
 				found[[_look(material), not one is MeshInstance3D]] = [material, not one is MeshInstance3D]
-	for many: bool in [false, true]:
-		found.merge(_once(_kept, many))
+	for material: Material in later:
+		found.merge({[_look(material), later[material]]: [material, later[material]]})
 	for look: Array in known:
 		found.erase(look)
 	return found
 
 
-## What the blocks of a city are drawn with (core/city_block.gd, core/city_far.gd): hardly
-## any of them stands yet when the title opens. These come first, for whoever is quick to leave the
+## What the blocks of a city are drawn with, and the rooms in them (core/city_block.gd,
+## core/city_far.gd): hardly any of them stands yet when the title opens. These come first, for whoever is quick to leave the
 ## title goes out into a street: with the houses afar near the end of the list, one time in two they
 ## stopped the game at the first lamp and searchlight that reached one of them.
 static func _of_a_city() -> Array[Material]:
-	var out: Array[Material] = [Materials.built_material(), Materials.far_material(), Materials.street_material(), Materials.shade_material()]
+	# (Rooms are built as you come near them, on foot or in a chase, and each has a material of its own.)
+	var out: Array[Material] = [Materials.built_material(), Materials.far_material(), Materials.street_material(), Materials.shade_material(), Materials.room_material()]
 	for kind: String in Materials.SURFACES.keys() + Materials.GLOWING + ["lacquer", "metal", "asphalt"]:
 		out.append(Materials.kind_material(kind))
 	for look: Material in [Materials.built_material(), Materials.kind_material("foliage")]:
@@ -188,32 +190,40 @@ static func _of_a_city() -> Array[Material]:
 
 ## What nothing in the world looks like until something happens: a skid, spilt fuel, a car
 ## that smokes, burns and burns out, its window in crumbs, a helicopter and its beam, a parachute, an animal
-## and its tracks, a room one walks into, all there is under water.
-static func _later(world: Node) -> Array[Material]:
+## and its tracks, all there is under water. Each with whether it is drawn many at once: in the way it is
+## not, it would keep the title for nothing.
+static func _later(world: Node) -> Dictionary:
 	var tree := world.get_tree()
 	var trail := FuelTrail.of(tree)
 	var damage := VehicleDamage.new()
 	var fire := GroundFire.new()
 	var canopy := Canopy.new()
 	Spotter._cone_of_light()
-	var out: Array[Material] = [SkidMarks.of(tree).multimesh.mesh.material, trail._puddles.multimesh.mesh.material, trail._fire.multimesh.mesh.material,
-		VehicleDamage._charred(), damage._particles(Color.WHITE, 1, 1.0, 1.0, 1.0).mesh.material,
-		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material, Helicopter._blur(), Spotter._beam_material, canopy.material_override,
-		VehicleSecurity._crumbs().surface_get_material(0),
-		AnimalBody.material(Content.kinds("animals")["base.dog"], 0), world.systems["hunting"].signs.look()]
+	var out := {
+		SkidMarks.of(tree).multimesh.mesh.material: true,
+		trail._puddles.multimesh.mesh.material: true,
+		trail._fire.multimesh.mesh.material: true,
+		VehicleDamage._charred(): false,
+		damage._particles(Color.WHITE, 1, 1.0, 1.0, 1.0).mesh.material: true,
+		fire._cloud(1, 1.0, Vector2.ONE, 1.0, true).mesh.material: true,
+		Helicopter._blur(): false,
+		Spotter._beam_material: false,
+		canopy.material_override: false,
+		VehicleSecurity._crumbs().surface_get_material(0): false,
+		AnimalBody.material(Content.kinds("animals")["base.dog"], 0): false,
+		world.systems["hunting"].signs.look(): true,
+	}
 	damage.free()
 	fire.free()
 	canopy.free()
-	# (Rooms are built as you come near them, and each has a material of its own.)
-	out.append(Materials.room_material())
 	# (The country, where the title is in town.)
 	if world.terrain:
-		out.append_array(world.terrain.looks())
-		out.append_array(world.terrain.undergrowth().looks())
-		out.append(Materials.track_material())
+		for plants: Material in world.terrain.looks() + world.terrain.undergrowth().looks():
+			out[plants] = true
+		out[Materials.track_material()] = false
 	# (And what is seen only at sea and under it.)
 	for name: String in ["diving", "sea_life", "wakes"]:
-		out.append_array(world.systems[name].looks())
+		out.merge(world.systems[name].looks())
 	return out
 
 

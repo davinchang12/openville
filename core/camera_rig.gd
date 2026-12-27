@@ -10,6 +10,7 @@ extends Node3D
 const Cockpit := preload("res://core/cockpit.gd")
 const Settings := preload("res://core/settings.gd")
 const CameraRoom := preload("res://core/camera_room.gd")
+const Onward := preload("res://core/onward.gd")
 const CameraWood := preload("res://core/camera_wood.gd")
 const MOUSE_SENSITIVITY := 0.0035
 ## Where each style looks from: how far back, how far up and to the right of the target's
@@ -94,10 +95,12 @@ var _wood := CameraWood.new()
 var _no_room := false
 var _over := 0.0  # 0: behind you, 1: up over you
 var _cut := true  # it is somewhere else from one picture to the next
+var _onward := Onward.new()
 
 
 func _ready() -> void:
 	add_to_group("camera_rig")
+	_onward.setup(self)
 	_spring = SpringArm3D.new()
 	_spring.collision_mask = 1  # (Buildings and ground. People never move it, vehicles by `_room`.)
 	_spring.margin = 0.2
@@ -234,9 +237,10 @@ func _process(delta: float) -> void:
 	if not driving and target.has_method("stoops"):
 		up -= target.stoops()
 	_up = lerpf(_up, up, minf(1.0, 14.0 * delta)) if _up > 0.0 else up
-	var focus_point := target.get_global_position() + Vector3.UP * _up
+	var onward := Onward.of(target)
+	var focus_point := target.get_global_position() + onward + Vector3.UP * _up
 	if first and driving:
-		focus_point = (target.deck() if target.has_method("deck") else target.get_global_transform()) * Cockpit.eyes(target, get_parent()._driving_side())
+		focus_point = (target.deck() if target.has_method("deck") else target.get_global_transform()) * Cockpit.eyes(target, get_parent()._driving_side()) + onward
 	elif first:
 		focus_point += Vector3.FORWARD.rotated(Vector3.UP, turned) * EYES
 	_right = lerpf(_right, maxf(how["right"], PAST_SHOULDER * (1.0 - minf(_room.room / TIGHT, 1.0)) * (1.0 - _over)), soon)

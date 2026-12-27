@@ -39,7 +39,7 @@ from playwright.sync_api import sync_playwright
 #
 # How long a picture takes swings by itself, on a slow machine most: one that is a little late
 # has three steps of the game to make up instead of two, which makes it later still. So two
-# builds are told apart by what a picture would take with the usual "steps" in it, and by the
+# builds are told apart by what a picture would take with the usual number of steps in it, and by the
 # mean of up to three goes each. (December 2026: four machines, each with six goes of one
 # phone build and three of one made 1.3 to 1.6 times as dear in a chase, in every order they
 # could have come. The build against itself was red in none of 2880, where one go against one
@@ -65,7 +65,6 @@ DARK = "until the light comes back"
 LONGER = 300  # ms, than on main
 LIMITS = {
     "browser": {
-        "steps": 1,  # of the game in a picture, where it keeps its pace
         "steps, physics and scripts": 0.55,  # yardsticks, the median of a stretch
         "work": 0.95,  # the same, with all that drawing takes
         STANDS: 400,  # yardsticks, once
@@ -76,7 +75,6 @@ LIMITS = {
         "shaders": 12,  # made while playing, in the whole route (core/shader_warmth.gd)
     },
     "phone": {
-        "steps": 2,
         "steps, physics and scripts": 0.65,
         "work": 1.0,
         DARK: 4700,
@@ -278,7 +276,7 @@ def turns_of(got: dict, stretch: dict) -> list:
 # is seen the page cannot know: only the browser's own trace says, and it is not what one would
 # work out from when the picture was done.)
 OFF, WINDOW, MOVES, PUT = 0.25, 5, 1.0, 5.0  # share, pictures, m/s, m (further in one picture: put there)
-SEEN = {"camera": (9, None), "you": (12, 18), "a car": (15, 19)}  # where in a frame its place is, and who it is
+SEEN = {"camera": (9, None), "you": (12, 18), "a car": (15, 19), "a person": (20, 23), "an animal": (24, 27)}  # where in a frame its place is, and who it is
 
 
 def evenness(stretch: dict) -> dict:
@@ -289,6 +287,8 @@ def evenness(stretch: dict) -> dict:
         off = []
         for k in range(half + 1, len(frames) - half):
             about = frames[k - half - 1:k + half + 1]
+            if len(frames[k]) < at + 3 or who is not None and len(frames[k]) <= who:
+                continue  # (an older route says nothing of it)
             if who is not None and len({frame[who] for frame in about}) > 1 or not any(frames[k][at:at + 3]):
                 continue
             gone = [math.dist(one[at:at + 3], next_[at:at + 3]) for one, next_ in zip(about, about[1:])]
@@ -377,10 +377,13 @@ def figures(got: dict, limits: dict) -> tuple:
         turns = turns_of(got, one)
         if not one["frames"]:
             continue
+        # (As many steps as belong in a picture: a build may take thirty a second, from somewhere in the stretch on.)
+        apart = got["marks"][index * 2 + 1]["pace"][1]
+        usual = max(1, round(one.get("steps_a_second", 60) * apart / 1000, 1))
         for name, frames, work in spells(one, turns, limits):
             each = [sum(frame[2:5]) / 1000 for frame in frames]
             in_steps = statistics.mean(sum(frame[2:4]) / 1000 for frame in frames)
-            evened = in_steps * (limits["steps"] / max(statistics.mean(frame[1] for frame in frames), 1) - 1)
+            evened = in_steps * (usual / max(statistics.mean(frame[1] for frame in frames), 1) - 1)
             times[name, "steps, physics and scripts"] = (statistics.median(each) / yard, (statistics.mean(each) + evened) / yard)
             times[name, "work"] = (share(work, 0.5) / yard, (statistics.mean(work) + evened) / yard)
         if one["stretch"] == "arrested":

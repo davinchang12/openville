@@ -249,15 +249,15 @@ func _see_with(camera: Camera3D) -> void:
 		camera.far = SIGHT
 
 
-## What there will be to draw down there (core/shader_warmth.gd).
-func looks() -> Array[Material]:
+## What there will be to draw down there, and whether many at once (core/shader_warmth.gd).
+func looks() -> Dictionary:
 	if _look == null:
 		_make_look()
 		for one: Node3D in [_look, _specks, _haze]:
 			one.visible = under
-	var out: Array[Material] = [_haze.material_override, _specks.material_override, Submarine.bubble().material, Submarine.beam_look()]
+	var out := {_haze.material_override: false, _specks.material_override: true, Submarine.bubble().material: true, Submarine.beam_look(): false}
 	if _shafts:
-		out.append(_shafts.material_override)
+		out[_shafts.material_override] = false
 	return out
 
 
