@@ -285,8 +285,8 @@ func _people_in(delta: float) -> void:
 		if is_instance_valid(room) and room.looked_into and room.ready_now and room.waits_for_more() \
 				and (nearest == null or room.position.distance_squared_to(you) < nearest.position.distance_squared_to(you)):
 			nearest = room
-	# (With you at the door they come however late a picture is, or they would be seen to.)
-	if nearest and (_off(nearest, you) < AT_THE_DOOR or (nearest.next_is_ready() and Screen.my_turn())):
+	# (With you at the door they come however late a picture is.)
+	if nearest and (_off(nearest, you) < CLOSE or (nearest.next_is_ready() and Screen.my_turn())):
 		nearest.let_one_in()
 		_next_one = ONE_BY_ONE
 	elif nearest == null:
