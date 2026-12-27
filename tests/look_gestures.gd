@@ -259,30 +259,41 @@ func _moods() -> void:
 	_clear(made)
 
 
-## A pavement as it is at two in the afternoon, every half a second of four.
+## A pavement at two in the afternoon with ten who do what people of a street do, every half a second of
+## four: three who talk, one who waits for a bus, one at a wall, one on the phone, and four who walk, two of
+## them towards each other.
 func _street() -> void:
 	_main.day_night.set_time(14.0)
 	await _look._go(Vector3(66, 0, 66))
-	await _look._wait(500)
-	var where: Vector3 = _look._busiest()
-	var from := where + Vector3(0.0, 1.7, 0.0) + _back_from(where) * 7.5
+	await _look._wait(300)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var who: Array = []
+	for i in 10:
+		var how: Array = Likeness.PEOPLE[i % 8] if i < 8 else Likeness.MORE[i - 8]
+		var one: Node3D = Strangers.make(_main, _main, dice, PAVEMENT, &"pedestrian", {"shirt": how[0], "pants": how[1], "skin": how[2], "hijab": how[3], "build": how[4]})
+		one.needed = true
+		who.append(one)
+	for i in 3:
+		var turn := TAU * i / 3.0 + PI
+		var out := Vector3(sin(turn), 0, cos(turn)) * 0.69
+		who[i].position = PAVEMENT + Vector3(0.7, 0, 0) + out
+		who[i].do({"pose": "talk", "company": who.slice(0, 3), "face": atan2(out.x, out.z), "seconds": 90.0})
+	who[3].position = PAVEMENT + Vector3(1.3, 0, 3.0)
+	who[3].do({"pose": "stand", "face": -PI * 0.5, "seconds": 90.0, "scenario": {"acts": ["watch", "looks_left"]}})
+	who[4].position = PAVEMENT + Vector3(1.4, 0, -3.0)
+	who[4].do({"pose": "stand", "face": PI * 0.8, "seconds": 90.0})
+	who[5].position = PAVEMENT + Vector3(-0.9, 0, 2.2)
+	who[5].do({"pose": "phone", "face": PI * 0.9, "seconds": 90.0})
+	for i in 4:
+		var there := 7.0 if i % 2 else -7.0
+		var beside: float = [-0.2, -0.15, -0.9, -1.0][i]
+		who[6 + i].position = PAVEMENT + Vector3(beside, 0, there + (i / 2) * 2.0)
+		who[6 + i].do({"way": [PAVEMENT + Vector3(beside, 0, -there * 3.0)], "pace": 1.2 + 0.1 * i, "seconds": 90.0, "carry": "bag" if i == 2 else ""})
+	var from := PAVEMENT + Vector3(0.2, 1.65, 8.6)
 	_look._settle(from)
 	_look._camera.global_position = from
-	_look._camera.look_at(where + Vector3(0, 1.0, 0))
-	await _look._wait(60)
-	await _strip("gest_street", Vector2i(640, 360), 8, 2, 0.5, from, where + Vector3(0, 0.95, 0), 48.0, func(_delta: float) -> void: pass)
-
-
-## Along the pavement they are on, whichever way there is no wall for 9 m.
-func _back_from(where: Vector3) -> Vector3:
-	var space: PhysicsDirectSpaceState3D = _main.get_world_3d().direct_space_state
-	var best := Vector3.RIGHT
-	var most := 0.0
-	for k in 8:
-		var way := Vector3.RIGHT.rotated(Vector3.UP, k * TAU / 8.0)
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(where + Vector3.UP * 1.6, where + Vector3.UP * 1.6 + way * 9.0))
-		var far := 9.0 if hit.is_empty() else where.distance_to(hit["position"])
-		if far > most + 0.1:
-			most = far
-			best = way
-	return best
+	_look._camera.look_at(PAVEMENT + Vector3(0.1, 0.95, 0))
+	await _look._wait(100)
+	await _strip("gest_street", Vector2i(640, 400), 8, 2, 0.5, from, PAVEMENT + Vector3(0.1, 0.95, 0), 42.0, func(_delta: float) -> void: pass)
+	_clear(who)
