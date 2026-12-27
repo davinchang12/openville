@@ -73,6 +73,16 @@ jobs:
             echo "--- $what"
             ~/linux/godot --headless --main-pack ~/game.pck res://tests/bad.tscn -- --bad=$what 2>&1 | grep -vE "^Godot|^$|RID|resources still|PagedAlloc" | head -30
           done
+      - name: A script that is another one by now
+        if: ${{ !cancelled() }}
+        run: |
+          cp -r scout/reload ~/reload; cd ~/reload
+          ~/godot-cache/godot --headless --path . --import > /dev/null 2>&1 || true
+          ~/godot-cache/godot --headless --path . --export-pack "Web" ~/one.pck > /dev/null 2>&1
+          bash second.sh
+          ~/godot-cache/godot --headless --path . --export-pack "Web" ~/two.pck > /dev/null 2>&1
+          strings ~/one.pck | grep "gdc" | head -3
+          cd ~/empty; ~/linux/godot --headless --main-pack ~/one.pck -- ~/two.pck 2>&1 | grep -vE "^Godot|^$"
       - name: Every script of the game by itself
         if: ${{ !cancelled() }}
         run: |
