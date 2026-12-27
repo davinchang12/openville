@@ -520,19 +520,35 @@ func _smooth(points: PackedVector3Array, times: int) -> PackedVector3Array:
 
 
 func _round_walls(gen: RefCounted, points: PackedVector3Array) -> PackedVector3Array:
-	for time in BENT_OUT:
-		var moved := false
+	var box := Rect2(points[0].x, points[0].z, 0.0, 0.0)
+	for p in points:
+		box = box.expand(Vector2(p.x, p.z))
+	# Which of the points come near one at all, and near which: the others are not asked again.
+	var by := {}
+	for wall: PackedVector2Array in gen.rails.walls_in(box.grow(OFF_WALLS + STEP), HIGH_WALL):
 		for k in range(1, points.size() - 1):
 			var here := Vector2(points[k].x, points[k].z)
-			var wall: Vector2 = gen.rails.wall_by(here.x, here.y, HIGH_WALL)
-			if wall.distance_to(here) < OFF_WALLS:
-				here = wall + (here - wall).normalized() * OFF_WALLS
-				points[k] = Vector3(here.x, gen.height(here.x, here.y), here.y)
+			if here.distance_to(wall[0]) < OFF_WALLS * 3.0 or here.distance_to(wall[1]) < OFF_WALLS * 3.0:
+				by.get_or_add(k, []).append(wall)
+	for time in BENT_OUT:
+		var moved := false
+		for k: int in by:
+			var here := Vector2(points[k].x, points[k].z)
+			var nearest := Vector2.INF
+			for wall: PackedVector2Array in by[k]:
+				var on := Geometry2D.get_closest_point_to_segment(here, wall[0], wall[1])
+				if on.distance_squared_to(here) < nearest.distance_squared_to(here):
+					nearest = on
+			if nearest.distance_to(here) < OFF_WALLS:
+				here = nearest + (here - nearest).normalized() * OFF_WALLS
+				points[k] = Vector3(here.x, points[k].y, here.y)
 				moved = true
 		if not moved:
 			break
 		if time < BENT_OUT - 1:
 			points = _smooth(points, 1)
+	for k: int in by:
+		points[k].y = gen.height(points[k].x, points[k].z)
 	return points
 
 

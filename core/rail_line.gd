@@ -327,23 +327,21 @@ func distance(x: float, z: float) -> float:
 	return _nearest_to(x, z, false).z
 
 
-## The nearest place on the walls of its bridges, where they begin and are no higher over the
-## ground than `high`: whoever crosses the line there meets them (INF: none within REACH).
-func wall_by(x: float, z: float, high: float) -> Vector2:
-	var span := _bucket(x, z)
-	var here := Vector2(x, z)
-	var out := Vector2.INF
-	for i in range(span.x, span.y):
-		var k := _flat_ids[i]
+## The walls of its bridges within a box, as [from, to] seen from above, a point of the line at a
+## time, where they stand no higher over the ground than `high`: whoever crosses there meets them.
+func walls_in(box: Rect2, high: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for k in points.size() - 1:
 		if not on_deck(k):
 			continue
 		var a := Vector2(points[k].x, points[k].z)
 		var b := Vector2(points[k + 1].x, points[k + 1].z)
+		if not box.has_point(a) and not box.has_point(b):
+			continue
 		var side := (b - a).normalized().orthogonal() * HALF_DECK
 		for edge: Vector2 in [side, -side]:
-			var on := Geometry2D.get_closest_point_to_segment(here, a + edge, b + edge)
-			if on.distance_squared_to(here) < out.distance_squared_to(here) and points[k].y - _gen.height(on.x, on.y) < high:
-				out = on
+			if minf(points[k].y - _gen.height(a.x + edge.x, a.y + edge.y), points[k + 1].y - _gen.height(b.x + edge.x, b.y + edge.y)) < high:
+				out.append(PackedVector2Array([a + edge, b + edge]))
 	return out
 
 
