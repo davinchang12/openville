@@ -130,6 +130,9 @@ var doing: StringName = &"open"
 var runs := true
 ## Grenades on them (what an officer of a tactical team carries).
 var grenades := 0
+## Someone they keep by, whatever they plan, and no further from them than this (m). Null: nobody.
+var by: Node3D
+var within := 0.0
 
 var _start_health := 100.0
 var _sees := false
@@ -402,6 +405,8 @@ func _go_round(delta: float) -> bool:
 			return false
 		var at := _on_a_ring(_tried)
 		_tried += 1
+		if _strays(at):
+			continue
 		var y: float = who._footing(at)
 		if is_nan(y) or absf(y - who.global_position.y) > 1.2:
 			continue
@@ -411,6 +416,11 @@ func _go_round(delta: float) -> bool:
 			_tried = 0
 			return true
 	return not _no_way
+
+
+## Is that further from whoever they keep by than they go?
+func _strays(at: Vector3) -> bool:
+	return is_instance_valid(by) and Vector2(at.x - by.global_position.x, at.z - by.global_position.z).length() > within
 
 
 ## Down behind it, and up (or a step out) for a burst, by turns. Not worth it any more when
@@ -693,7 +703,7 @@ func _on_a_ring(nth: int) -> Vector3:
 
 func _consider(at: Vector3, far: float) -> void:
 	var y: float = who._footing(at)
-	if is_nan(y) or absf(y - who.global_position.y) > 1.2:
+	if is_nan(y) or absf(y - who.global_position.y) > 1.2 or _strays(at):
 		return
 	at.y = y
 	var from_foe := (last_seen if foe.get("vehicle") == null else foe.global_position) + Vector3.UP * EYES
@@ -758,7 +768,7 @@ func _plan_flank() -> void:
 	for side: float in [1.0, -1.0]:
 		var at := foe.global_position + out.normalized().rotated(Vector3.UP, turn * side) * clampf(out.length() * 0.85, NEAREST_FIGHT, 25.0)
 		var y: float = who._footing(at)
-		if is_nan(y) or absf(y - who.global_position.y) > 1.2:
+		if is_nan(y) or absf(y - who.global_position.y) > 1.2 or _strays(at):
 			continue
 		at.y = y
 		if _walkable(who.global_position, at) and _open(at + Vector3.UP * EYES, HitVolumes.chest(foe)):

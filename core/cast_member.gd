@@ -214,6 +214,8 @@ func _draw_on(whom: Node3D) -> void:
 	elif _gun.foe == null:
 		_gun.take_out()
 	_gun.foe = whom
+	_gun.by = _leader if order == "follow" else null
+	_gun.within = WITH_YOU * 1.4
 
 
 func _put_gun_away() -> void:
