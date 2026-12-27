@@ -59,10 +59,12 @@ func _on_a_wall(t: Node) -> void:
 ## Every street of the city, a step out from its houses.
 func _streets(t: Node, world: Node) -> void:
 	var doors: Array[Transform3D] = []
+	var tall := {}
 	for block: Dictionary in world.city.lots.by_number:
 		for lot: Dictionary in block["lots"]:
 			if lot["kind"] in ["shop", "hall"]:  # (those stand at the pavement)
 				doors.append(lot["at"])
+				tall[lot["at"]] = float(lot["tall"])
 	doors = doors.filter(func(door: Transform3D) -> bool: return doors.find(door) % ceili(doors.size() / 120.0) == 0)
 	var dark := {}
 	for hour: float in [9.0, 12.3, 16.0]:
@@ -74,7 +76,8 @@ func _streets(t: Node, world: Node) -> void:
 			var reaches := SunShade.reaches(Vector2(out.x, out.z), to_sun)
 			dark[hour].append(reaches > EYES)
 			var faces := -door.basis.z.normalized()
-			wrong += int(Vector2(faces.x, faces.z).normalized().dot(Vector2(to_sun.x, to_sun.z).normalized()) < -0.5 and SunShade.steepness(to_sun) < 1.5 and reaches < EYES)
+			var before := -Vector2(faces.x, faces.z).normalized().dot(Vector2(to_sun.x, to_sun.z).normalized())
+			wrong += int(before > 0.5 and tall[door] - 2.0 / before * SunShade.steepness(to_sun) > EYES + 0.5 and reaches < EYES)
 		var count: int = dark[hour].count(true)
 		print("  at %.1f %d of %d doors in the shade" % [hour, count, doors.size()])
 		t.check(wrong == 0, "at %.0f no door is in the sun whose house stands before it (%d)" % [hour, wrong])

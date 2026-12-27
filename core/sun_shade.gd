@@ -283,7 +283,7 @@ func setup(world: Node) -> void:
 		add_child(map.view)
 		_maps.append(map)
 		RenderingServer.global_shader_parameter_set(one[1], map.view.get_texture().get_rid())
-	_tell_where()
+		_tell_where(map)
 
 
 ## The houses of the villages and of a city that is there all at once, as they are solid.
@@ -339,8 +339,13 @@ func _process(delta: float) -> void:
 ## tile, or to draw one. Says how long that takes besides (µs), -1: there was nothing to do.
 func _step() -> float:
 	if _gathering:
-		if _gather(_gathering, GATHER):
-			_gathering.map.kept[_gathering.tile] = _gathered(_gathering) + [_gathering.to_sun]
+		# (Of what is found the one mesh in one picture and the other in the next.)
+		if not _gathering.found:
+			_gathering.found = _gather(_gathering, GATHER)
+		elif _gathering.solid_mesh == null:
+			_gathering.solid_mesh = _mesh_of(_gathering.solid)
+		else:
+			_gathering.map.kept[_gathering.tile] = [_gathering.solid_mesh, _mesh_of(_gathering.thin), _gathering.to_sun]
 			_gathering = null
 		return 0.0
 	if _due.is_empty():
@@ -361,7 +366,7 @@ func _step() -> float:
 	var is_new := not map.drawn.has(tile)
 	_draw(map, Rect2i(tile, Vector2i.ONE), map.kept[tile])
 	if is_new:
-		_tell_where()
+		_tell_where(map)
 	return TAKES
 
 
@@ -383,15 +388,13 @@ func _look(delta: float, eye: Vector3) -> void:
 				map.kept.clear()
 			_due.clear()
 			_gathering = null
-		if not _new_trees.is_empty():
-			_gathering = null
-		for where in _new_trees:
-			var reach := where.grow(STICKS_OUT + TREES / steepness(_to_sun))
-			for tile: Vector2i in _maps[0].drawn:
-				if reach.intersects(Rect2(Vector2(tile) * _maps[0].side, Vector2.ONE * _maps[0].side)):
-					_maps[0].old[tile] = true
-					_maps[0].kept.erase(tile)
-		_new_trees.clear()
+	elif not _new_trees.is_empty():
+		_gathering = null
+		var reach := _new_trees.pop_back().grow(STICKS_OUT + TREES / steepness(_to_sun))
+		for tile: Vector2i in _maps[0].drawn:
+			if reach.intersects(Rect2(Vector2(tile) * _maps[0].side, Vector2.ONE * _maps[0].side)):
+				_maps[0].old[tile] = true
+				_maps[0].kept.erase(tile)
 	var steep := steepness(_to_sun)
 	var way := Vector2(_to_sun.x, _to_sun.z).normalized() / steep
 	var now := Vector4(FOLLOWED * steep if _shines else 0.0, _ground, way.x, way.y)
@@ -403,7 +406,7 @@ func _look(delta: float, eye: Vector3) -> void:
 			_due.clear()
 			_gathering = null
 			_asked_in = 0.0
-			_tell_where()
+			_tell_where(map)
 
 
 ## Has the map lie round the eye. True if it has moved.
@@ -449,7 +452,7 @@ func _draw(map: Map, tiles: Rect2i, kept: Array = []) -> void:
 	if kept.is_empty():
 		var all := _begin_gathering(map, tiles, _to_sun, false)
 		_gather(all, INF)
-		kept = _gathered(all)
+		kept = [_mesh_of(all.solid), _mesh_of(all.thin)]
 	var way := Vector2(_to_sun.x, _to_sun.z).normalized()
 	var on := Vector2(posmod(tiles.position.x, TILES), posmod(tiles.position.y, TILES)) / TILES
 	var size := Vector2(tiles.size) / TILES
@@ -480,6 +483,8 @@ class Gathering:
 	var next := 0
 	var solid: PackedFloat32Array
 	var thin: PackedFloat32Array
+	var found := false
+	var solid_mesh: MultiMesh
 
 
 ## `for_long`: and what will while the sun goes on as far as KEEPS.
@@ -495,6 +500,7 @@ static func _begin_gathering(map: Map, tiles: Rect2i, to_sun: Vector3, for_long:
 		g.steep = maxf(tan(atan(g.steep) - acos(KEEPS)), LOWEST)
 		g.wider = tan(acos(KEEPS)) / maxf(Vector2(to_sun.x, to_sun.z).length(), 0.1)  # (seen from above it turns the faster the higher it is)
 	g.solid = _packed(GROUND, Vector3.ZERO, Vector3.RIGHT, Vector3.BACK, 0.0, 0.0, 0.0)
+	g.thin = crown(Vector3(g.piece.position.x - 1000.0, 0, 0), 1.0, 0.0, 1.0)  # (never none, for _process; this one is not on it)
 	var furthest := (_tallest + 4.0) / g.steep
 	var all := g.piece.merge(Rect2(g.piece.position + g.way * furthest, g.piece.size)).grow(STICKS_OUT + furthest * g.wider)
 	var from := Vector2i((all.position / CHUNK).floor())
@@ -527,41 +533,35 @@ static func _gather(g: Gathering, so_long: float) -> bool:
 	return true
 
 
-## [the mesh of what is solid, of what is thin].
-static func _gathered(g: Gathering) -> Array:
-	if g.thin.is_empty():
-		g.thin = crown(Vector3(g.piece.position.x - 1000.0, 0, 0), 1.0, 0.0, 1.0)  # (none is on it: see _process)
-	var out := []
-	for all: PackedFloat32Array in [g.solid, g.thin]:
-		var many := MultiMesh.new()
-		many.transform_format = MultiMesh.TRANSFORM_3D
-		many.mesh = _flat
-		many.instance_count = all.size() / EACH
-		many.buffer = all
-		out.append(many)
-	return out
+static func _mesh_of(all: PackedFloat32Array) -> MultiMesh:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.custom_aabb = AABB(Vector3.ZERO, Vector3.ONE)  # (or the engine asks each of them where it is)
+	many.mesh = _flat
+	many.instance_count = all.size() / EACH
+	many.buffer = all
+	return many
 
 
-## Tells the shaders which part of each map is there: the widest square of tiles round the camera
+## Tells the shaders which part of a map is there: the widest square of tiles round the camera
 ## that has none missing.
-func _tell_where() -> void:
-	for map in _maps:
-		var from := map.middle
-		var to := map.middle
-		var there := map.middle != Vector2i.MAX and map.drawn.has(map.middle)
-		if there:
-			for ring in TILES / 2:
-				for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-					var row := Rect2i(from, to - from + Vector2i.ONE)
-					if side.x != 0:
-						row = Rect2i(from.x - 1 if side.x < 0 else to.x + 1, from.y, 1, row.size.y)
-					else:
-						row = Rect2i(from.x, from.y - 1 if side.y < 0 else to.y + 1, row.size.x, 1)
-					if _has_all(map, row):
-						from = from.min(row.position)
-						to = to.max(row.end - Vector2i.ONE)
-		var area := Vector4(from.x, from.y, to.x + 1, to.y + 1) * map.side if there else Vector4.ZERO
-		RenderingServer.global_shader_parameter_set(map.where, area)
+static func _tell_where(map: Map) -> void:
+	var from := map.middle
+	var to := map.middle
+	var there := map.middle != Vector2i.MAX and map.drawn.has(map.middle)
+	if there:
+		for ring in TILES / 2:
+			for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var row := Rect2i(from, to - from + Vector2i.ONE)
+				if side.x != 0:
+					row = Rect2i(from.x - 1 if side.x < 0 else to.x + 1, from.y, 1, row.size.y)
+				else:
+					row = Rect2i(from.x, from.y - 1 if side.y < 0 else to.y + 1, row.size.x, 1)
+				if _has_all(map, row):
+					from = from.min(row.position)
+					to = to.max(row.end - Vector2i.ONE)
+	var area := Vector4(from.x, from.y, to.x + 1, to.y + 1) * map.side if there else Vector4.ZERO
+	RenderingServer.global_shader_parameter_set(map.where, area)
 
 
 static func _has_all(map: Map, tiles: Rect2i) -> bool:
@@ -601,4 +601,5 @@ func settle() -> void:
 					_draw(map, tiles)
 			RenderingServer.force_draw(false)
 	view.disable_3d = was
-	_tell_where()
+	for map in _maps:
+		_tell_where(map)
