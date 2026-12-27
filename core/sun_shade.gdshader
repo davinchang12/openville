@@ -141,8 +141,8 @@ void fragment() {
 		// (Softer the further off what throws it is. Wider than the thing by a hand, or the sun would
 		// come in between two houses that stand wall to wall.)
 		float soft = max(0.1 + off * 0.01, texel * 0.4);
-		float in_it = 0.3 - beside;
-		reaches = min(reaches, 0.5 + (in_it > 0.0 ? in_it * 40.0 : in_it / soft * 0.5));
+		float in_it = 0.12 - beside;
+		reaches = min(reaches, 0.5 + (in_it > 0.0 ? in_it * 100.0 : in_it / soft * 0.5));
 		// Nor does it begin before the wall the sun is on.
 		reaches = min(reaches, way.y > 0.3 ? 0.5 + (way.y - 0.3) * 40.0 : (way.y - 0.15) / 0.3);
 		if (way.x < 0.0 && way.y < own(way)) {
