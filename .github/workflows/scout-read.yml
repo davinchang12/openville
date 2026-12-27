@@ -1,0 +1,99 @@
+name: Scout read
+on:
+  push:
+    branches: [scout/quick-read]
+permissions:
+  contents: read
+concurrency:
+  group: scout-quick-read
+  cancel-in-progress: true
+jobs:
+  engine:
+    name: The engine with its patch
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v4
+        id: engine
+        with:
+          path: ~/patched
+          key: scout-web-${{ hashFiles('tools/build_template.sh', 'tools/web_engine.patch') }}
+          lookup-only: true
+      - if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/patched
+          bash tools/build_template.sh ~/patched/web_nothreads_release.zip > engine.txt 2>&1 || { grep -m20 -A8 "error" engine.txt; tail -30 engine.txt; exit 1; }
+          ls -la ~/patched
+      - uses: actions/cache/save@v4
+        if: steps.engine.outputs.cache-hit != 'true'
+        with:
+          path: ~/patched
+          key: scout-web-${{ hashFiles('tools/build_template.sh', 'tools/web_engine.patch') }}
+  play:
+    name: Main's engine and the patched one, as a ${{ matrix.size }}
+    needs: engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [laptop, phone]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/godot-cache
+          key: godot-4.7.2-stable-editor
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/web-engine
+          key: web-engine-4.7.2-stable-7183ff172e8d8ab0e4c4a3f7db20dea1b62f6d456b0ed2bfddc3756e0f7f5a5c
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/patched
+          key: scout-web-${{ hashFiles('tools/build_template.sh', 'tools/web_engine.patch') }}
+          fail-on-cache-miss: true
+      - name: It can be read at all
+        timeout-minutes: 5
+        run: GODOT=~/godot-cache/godot sh tools/check_scripts.sh
+      - name: Export with one and with the other
+        run: |
+          T=~/.local/share/godot/export_templates/4.7.2.stable; mkdir -p $T
+          git diff --stat origin/main -- . ':!.github'
+          sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/pace.tscn"#' project.godot
+          sed -i 's#tests/\*, ##; s#^progressive_web_app/enabled=true#progressive_web_app/enabled=false#' export_presets.cfg
+          for time in 1 2; do ~/godot-cache/godot --headless --path . --import > /dev/null || true; done
+          for build in main this; do
+            mkdir -p build/$build
+            from=~/web-engine; [ $build = this ] && from=~/patched
+            cp $from/web_nothreads_release.zip $T/
+            ~/godot-cache/godot --headless --path . --export-release "Web" "$PWD/build/$build/index.html" > export.txt 2>&1 || true
+            grep "\[shapes\]" export.txt
+            ls -la build/$build/index.pck build/$build/index.wasm; gzip -k -c build/$build/index.wasm | wc -c
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: A browser
+        run: |
+          pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
+          playwright install --with-deps chromium > /dev/null
+          lscpu | grep "Model name"
+      - name: Play them by turns
+        run: |
+          set -o pipefail
+          how=""; [ ${{ matrix.size }} = phone ] && how="--slow=4 --quality=phone --size=422x195"
+          n=0
+          goes="main this main this main this"; [ ${{ matrix.size }} = phone ] && goes="main this this main main this this main main this this main"
+          for which in $goes; do
+            n=$((n+1)); echo "GO $n $which"
+            python tests/web_pace.py build/$which pace/$n-$which --hollow --at-once $how
+          done
