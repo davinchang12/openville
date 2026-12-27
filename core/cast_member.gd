@@ -35,6 +35,7 @@ const HIT := 9.0
 ## round for them so often (s).
 const COVERS := 40.0
 const WITH_YOU := 12.0
+const WAITS := 3.0
 const LOOKS := 0.4
 ## How well they shoot (0 to 1): whoever is in your way, and whoever you brought.
 const FOES_AIM := 0.35
@@ -109,6 +110,7 @@ var _was_down := false
 var _gun: RefCounted
 var _gunner: CarGunner
 var _looks_in := 0.0
+var _waited := 0.0  # for a foe they do not see, as far from you as they go (s)
 var _lands_in := 0.0
 var _hit_by: Node3D
 
@@ -214,6 +216,8 @@ func _draw_on(whom: Node3D) -> void:
 	elif _gun.foe == null:
 		_gun.take_out()
 	_gun.foe = whom
+	_gun.by = _leader if order == "follow" else null
+	_gun.within = WITH_YOU * 1.4
 
 
 func _put_gun_away() -> void:
@@ -249,7 +253,7 @@ func _covers_you(delta: float) -> bool:
 
 
 ## They know of him and see nothing of him, for a car or a corner: to where they do, but no
-## further from you than WITH_YOU. (There they wait for him, until you have gone on.)
+## further from you than WITH_YOU. There they wait for him, and after WAITS look for another way.
 func _to_a_view(delta: float) -> bool:
 	if _gun.foe == null:
 		return false
@@ -258,6 +262,10 @@ func _to_a_view(delta: float) -> bool:
 		return false
 	if off > WITH_YOU or _go(_gun.foe.global_position, JOG, delta, KEEP.x):
 		_tread(delta)
+		_waited += delta
+		if _waited > WAITS:
+			_waited = 0.0
+			_gun.told(_gun.foe.global_position)
 	return true
 
 

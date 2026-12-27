@@ -351,7 +351,7 @@ func drive(wish: float, red: bool, delta: float) -> float:
 		gap = INF
 	_listen(delta)
 	var out := wish
-	if who and _car._impatient <= 0.0:
+	if who and _car._impatient <= 0.0 and as_well() == null:
 		out = minf(out, _behind(gap, pace))
 	elif who and not who.has_method("moving"):
 		out = minf(out, EASES_THROUGH)
@@ -457,17 +457,17 @@ func _shoulder_aside(out: float, delta: float) -> float:
 		if _held_at.distance_to(_car.global_position) > HELD_UP_WITHIN:
 			_held_at = _car.global_position
 			_held_up = 0.0
-		elif who and _left_empty(who) and _car.speed < 1.0 and _car._stunned <= 0.0 and not holds:
+		elif _bars() and _car.speed < 1.0 and _car._stunned <= 0.0 and not holds:
 			_held_up += delta * (3.0 if _car._presses_on() else 1.0)
-		if _held_up < SHOULDERS_AFTER or at_red or who == null or not _left_empty(who):
+		if _held_up < SHOULDERS_AFTER or at_red or _bars() == null:
 			return out
 		if _car.turning_round():
 			_car.rejoin()  # (on ahead, then)
 			look()
-			if who == null or not _left_empty(who):
+			if _bars() == null:
 				_held_up = 0.0
 				return 0.0
-		shoulders = who
+		shoulders = _bars()
 		_shouldered_for = 0.0
 		passing = null
 		aside = 0.0
@@ -479,12 +479,31 @@ func _shoulder_aside(out: float, delta: float) -> float:
 	if not done and _shouldered_for > 1.0:
 		_face_ahead()
 		done = gap_to(shoulders) == INF and _car.clear_of(shoulders)
+		if done and as_well():
+			# (Past the one it had caught on, and the other one is what bars the way: that next.)
+			shoulders = who
+			_shouldered_for = 0.0
+			look()
+			return 0.0
 	if done:
 		shoulders = null
 		_held_up = 0.0
 		waited = 0.0
 		return out
 	return minf(out, SHOULDERS_AT * clampf(_car.mass / shoulders.mass, 0.4, 1.0))
+
+
+## The empty car that keeps it where it is: ahead, or the one it caught on while going round it.
+func _bars() -> Node3D:
+	if who and _left_empty(who):
+		return who
+	return passing if is_instance_valid(passing) and _left_empty(passing) else null
+
+
+## Another empty car close beside the one it shoulders, which bars the way as much: that goes over
+## with it. (Two side by side, it leaned on the one and stopped for the other, by turns.)
+func as_well() -> Node3D:
+	return who if is_instance_valid(shoulders) and is_instance_valid(who) and gap < STANDS_OFF + 0.5 and _left_empty(who) else null
 
 
 ## A car, a van, a bus with nobody in it.
