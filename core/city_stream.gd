@@ -63,7 +63,7 @@ const IN_MENU := 0.5
 const IN_THE_DARK := 1.0
 ## And so long in each picture (µs) while the screen is dark and stays so until the street is there:
 ## nobody sees that they are long ones, and all else there is in a picture is only in their way.
-const UNSEEN := 100000.0
+const UNSEEN := 250000.0
 const FRONT := 45.0
 ## Where there is less than that left of a picture it is less, but never less than this much on
 ## average; and what is missing right in front of you is seen for as long as it is.

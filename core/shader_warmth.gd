@@ -74,8 +74,8 @@ func setup(world: Node) -> void:
 		add_child(lamp)
 
 
-## Shows the next ones, for one picture. False when there is none left.
-func next() -> bool:
+## Shows the next ones, for one picture, `times` as many as usual. False when there is none left.
+func next(times := 1) -> bool:
 	for one in _shown:
 		one.queue_free()
 	_shown.clear()
@@ -84,7 +84,7 @@ func next() -> bool:
 	var camera := get_viewport().get_camera_3d()
 	if camera:
 		global_transform = camera.global_transform.translated_local(Vector3(0, 0, -AHEAD))
-		for k in mini(AT_A_TIME, _todo.size()):
+		for k in mini(AT_A_TIME * times, _todo.size()):
 			_show(_todo.pop_front())
 	return true
 

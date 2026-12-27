@@ -38,6 +38,8 @@ const TITLE_HOUR := 18.15
 const WAITS := 6.0
 ## How long it may stay dark for the street you come out in (ms).
 const LONGEST_DARK := 4000
+## How long it takes to get dark (s).
+const GETS_DARK := 0.25
 
 var _world: Node
 var _shade: Control
@@ -52,6 +54,7 @@ var _open: Array[Dictionary] = []
 var _tab: String = Settings.PAGES[0]
 var _by := "keys"  # "finger", "mouse", "keys" or "pad": what was used last
 var _busy := false  # the screen is dark between two places
+var _light: Tween  # it gets light again
 var _dark := 0  # or because you have been put down somewhere: how many times over
 var _picture: Image  # the game as it was when you paused
 var _mouse_was_ours := false
@@ -217,16 +220,35 @@ func _through_the_dark(change: Callable) -> void:
 	if _busy:
 		return
 	_busy = true
-	var down := create_tween()
-	down.tween_property(_veil, "color:a", 1.0, 0.25)
-	await down.finished
+	await _get_dark()
 	if _world.city:
 		_world.city.set("unseen", true)
 	change.call()
 	await _until_it_is_there()
 	_busy = false
 	_seen_again()
-	create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
+	_get_light()
+
+
+## In GETS_DARK by the clock, however few pictures that is. (A tween's time is the game's, which counts
+## no more than a few steps for a long picture: a phone took five of them to get dark, two seconds.)
+func _get_dark() -> void:
+	if _light:
+		_light.kill()
+	var before := Time.get_ticks_usec()
+	while _veil.color.a < 1.0:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		var gone := maxf((now - before) / 1e6, get_process_delta_time())
+		_veil.color.a = minf(1.0, _veil.color.a + gone / GETS_DARK)
+		before = now
+
+
+func _get_light() -> void:
+	if _light:
+		_light.kill()
+	_light = create_tween()
+	_light.tween_property(_veil, "color:a", 0.0, 0.5)
 
 
 func _seen_again() -> void:
@@ -250,6 +272,8 @@ func _until_it_is_there() -> void:
 ## when that place is there, or after LONGEST_DARK. The game goes on, without you till then.
 func wake_up_elsewhere() -> void:
 	_dark += 1
+	if _light:
+		_light.kill()
 	_veil.color.a = 1.0
 	if _world.city:
 		_world.city.set("unhurried", true)
@@ -261,7 +285,7 @@ func wake_up_elsewhere() -> void:
 	if _dark == 0:
 		_world.player.away = false
 	if _dark == 0 and not _busy:
-		create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
+		_get_light()
 
 
 ## What was on the screen a moment ago, small, for the card of a save.

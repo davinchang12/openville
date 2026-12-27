@@ -43,6 +43,8 @@ const GO_ON := ["sounds/fire.wav", "sounds/rush.wav", "sounds/stall_horn.wav", "
 const IN_PLAY := 0.09
 const IN_MENU := 0.5
 const ANIMALS_IN_PLAY := 0.03
+## So many times as many looks in a picture that is dark, of which there are few.
+const IN_THE_DARK := 3
 
 var _world: Node
 var _models: Array[Dictionary] = []
@@ -124,10 +126,13 @@ static func kinds(region: Dictionary) -> Array[String]:
 
 func _process(_delta: float) -> void:
 	var in_menu: bool = _world.systems["menu"].is_open()
+	var unseen: bool = _world.city != null and _world.city.get("unseen") == true
 	if _cold and in_menu:
-		_warm_up()
+		_warm_up(IN_THE_DARK if unseen else 1)
 	if _warmth:
 		_warmth.visible = in_menu
+	if unseen:
+		return  # (the street is waited for, and nothing of this is)
 	var share := Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY)
 	var began := Time.get_ticks_usec()
 	var until := began + int(share)
@@ -163,12 +168,12 @@ func _have(sound: Array) -> void:
 		AudioServer.register_stream_as_sample(stream)
 
 
-func _warm_up() -> void:
+func _warm_up(times: int) -> void:
 	if _warmth == null:
 		_warmth = ShaderWarmth.new()
 		add_child(_warmth)
 		_warmth.setup(_world)
-	elif not _warmth.next():
+	elif not _warmth.next(times):
 		_warmth.queue_free()
 		_warmth = null
 		_cold = false

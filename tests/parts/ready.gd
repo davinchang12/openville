@@ -90,6 +90,7 @@ func _kept(t: Node) -> void:
 ## is anywhere, and what is seen of it from afar.
 func _the_world_kept(t: Node) -> void:
 	const FILE := "user://world_test.bin"
+	t.small_bayport(false)
 	var region: Dictionary = Content.regions["bayport"]
 	var plan: RefCounted = CityPlan.of(region["city"])
 	var world := func() -> Array:
@@ -143,6 +144,7 @@ func _the_world_kept(t: Node) -> void:
 	t.check(others == 0 and seen > 100 and worst[0] < 0.2 and worst[1] < 0.03 and worst[2] < 0.01, "from afar it is what it was (%d tiles, %d of them others; at worst %.2f m, normals %.3f, colors %.3f off)" % [seen, others, worst[0], worst[1], worst[2]])
 	KeptShapes.open(KeptShapes.FILE)
 	DirAccess.remove_absolute(FILE)
+	t.small_bayport()
 
 
 ## What throws the shadow of a model on the high tier: [how many points it has, up to how far off it is
