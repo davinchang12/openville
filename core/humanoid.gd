@@ -137,15 +137,18 @@ const RUN_IN := ["shorts", "leggings", "slim"]
 const SETTLES := 26.0
 ## How long somebody stands one way before they shift to another (s, from and to), and how long that
 ## takes; and the same coming to a stop, and setting off.
-const STANDS := Vector2(4.5, 13.0)
+const STANDS := Vector2(6.0, 16.0)
 const SHIFTS := 0.8
 const SHIFTING := ["stand", "phone", "talk", "film", "read", "serve", "umbrella", "shield"]
 const STOPS := 0.42
 const SETS_OFF := 0.3
 ## Whoever stands nearer to the camera than this (m) moves in every picture, beyond that as often as
-## there is another row of the table; and nearer than that their feet are put one after the other.
+## there is another row of the table. Nearer than the second their feet are put one after the other where
+## they stop, turn and set off (where they only shift: as near as the first). Next to each other (m) no
+## two stand the same way.
 const EVERY_PICTURE := 9.0
 const FEET_SEEN := 16.0
+const BESIDE := 2.2
 ## A foot that is not where it should be is lifted and put there: how long that takes (s; in a turn as
 ## little as the second of these), how high it goes (m, and so much more for each metre it covers).
 ## One that is off by less than CLOSE_BY (m; a radian counts as so many of them) stays.
@@ -161,8 +164,10 @@ const ROLLS := 5.0
 const WRUNG := 0.9
 const CARRIED := 1.0
 const TOO_FAR := 0.95
-## Setting off no faster than this (m/s) the foot that carries stays where it is until its step is over.
+## Setting off no faster than this (m/s) a foot on the ground stays where it is until its step is over, and
+## so it does slowing down from less than the second.
 const UNHURRIED := 2.4
+const SLOWS_FROM := 1.3
 ## Coming round (rad/s): at the most, and the last little of it. Across a street, on the spot, the feet
 ## step meanwhile as if going this fast (m/s), in quick short steps (so many times as often).
 const ROUND := Vector2(4.6, 1.2)
@@ -274,6 +279,7 @@ var _way := Motion.LOOSE
 var _ways: Array[int] = []
 var _which := 0
 var _stands_for := 0.0
+var _knows_beside := false
 var _beat := 0.0
 ## How fast they breathe, beside others.
 var _slowly := 1.0
@@ -299,11 +305,14 @@ var _lift_toes := 0.0
 var _lift_tip := 0.0
 var _was_at := Vector3.ZERO
 var _legs: Array[Quaternion] = []
-## They set off: each foot stays until its step is over, then goes over to the walk (how far: 0 to 1,
-## -1: it stays yet). And how long the last step of theirs took (s).
-var _sets_off := false
+## They set off or slow down, and each foot that is on the ground stays there until its step is over: how far
+## it is from there to where the walk has it (0 to 1, -1: on the ground), and where in its step it left
+## (0 to 1). And how long the last step of theirs took (s).
+var _treads := false
 var _gone: Array[float] = [-1.0, -1.0]
+var _left_at: Array[float] = [0.0, 0.0]
 var _took := 0.0
+var _keeps_pace := false
 ## Frames let go by between two moves, and the time in them.
 var _every := 1
 var _frame := 0
@@ -603,6 +612,8 @@ func _ready() -> void:
 	var on := 1 + _own(39, ways.size() - 1)
 	for k in 3:
 		_ways.append(ways[(first + k * on) % ways.size()])
+	while _ways[0] == Motion.TEXTING:
+		_ways.append(_ways.pop_front())  # (not from the start: a phone is another draw, and only for those who are near)
 	_way = _ways[0]
 	_choose_stand()
 	if _dressed.is_empty():
@@ -1010,8 +1021,10 @@ func _show() -> void:
 func _put_bones() -> void:
 	if _eases:
 		var part := smoothstep(0.0, 1.0, _blend)
+		# (What the arms are at does not wait for that: a gun is where it is aimed.)
+		var at_it := _acts or carrying
 		for bone in Body.BONES:
-			_pelvis.set_bone_pose_rotation(bone, _from[bone].slerp(_to[bone], part))
+			_pelvis.set_bone_pose_rotation(bone, _to[bone] if at_it and not STEPPING.has(bone) else _from[bone].slerp(_to[bone], part))
 		_pelvis.set_bone_pose_position(Body.HIPS, _hips_from.lerp(_hips_to, part))
 		return
 	if _blend >= 1.0:
@@ -1152,14 +1165,26 @@ func animate(speed: float, delta: float) -> void:
 		var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 		_far_off = camera.get_global_position().distance_to(get_global_position()) if camera else 0.0
 		_every = 1 if _far_off < FAR[0] else (2 if _far_off < FAR[1] else 3)
+		if not _knows_beside and _pace == 0.0 and speed == 0.0 and _far_off < FEET_SEEN:
+			_knows_beside = true
+			if _somebody_stands(_way):
+				_stands_for = 0.0
 	if comes_round and (_behind != 0.0 or get_parent_node_3d().rotation.y != _owner_faced):
 		if _every == 1 and _moved_in - moved < UP_TO_DATE:
 			_come_round(delta)
 		else:
 			_look_that_way()
+	if _row >= 0 and speed == 0.0 and _pace == 0.0 and _behind == 0.0 and not _steps and not is_processing():
+		# (As they were a moment ago, to the next row of their table.)
+		var on := _idle + delta / (_row_of.seconds * _slowly)
+		if int(on * Motion.KEPT) == _row:
+			_idle = on
+			_stands_for -= delta
+			return
 	if _close and weighs:
 		_carry_weight(speed, delta)
 	var keeps_on := speed == _asked
+	_keeps_pace = keeps_on and _pace == speed
 	_asked = speed
 	_took = delta
 	if _eases:
@@ -1170,18 +1195,21 @@ func animate(speed: float, delta: float) -> void:
 	var goes := speed
 	var steps := _behind != 0.0 and speed == 0.0 and absf(_behind) > NEEDS_STEPS
 	if speed == 0.0:
-		if (_pace > 0.0 or steps) and (not _steps or _sets_off) and _minds_feet():
+		if (_pace > 0.0 or steps) and (not _steps or _treads) and _minds_feet():
 			_keep_feet()
 			if _pace > 0.0:
 				_pace = 0.0
 				_ease_into(STOPS)
 				_stands_for = maxf(_stands_for, 1.5)
+				_knows_beside = false
 				if _runs:
 					_runs = false
 					close_hands()
 		steps = steps and not _steps
 	elif _pace == 0.0:
 		_set_off(speed)
+	elif speed < _pace and speed < SLOWS_FROM and not _treads and _minds_feet():
+		_tread()
 	if steps:
 		goes = ON_THE_SPOT
 		if _pace == 0.0:
@@ -1202,7 +1230,7 @@ func animate(speed: float, delta: float) -> void:
 		way = -1.0 if back else 1.0
 	if _acts and Motion.upper(pose).seconds > 0.0:
 		_moment = fmod(_moment + delta / Motion.upper(pose).seconds, 1.0)
-	var free := (_blend >= 1.0 and not _sets_off) and _punch <= 0.0 and not carrying and not phoning and not _acts and _aside == 0.0 and twist == 0.0
+	var free := (_blend >= 1.0 and not _treads) and _punch <= 0.0 and not carrying and not phoning and not _acts and _aside == 0.0 and twist == 0.0
 	var crouched := low or pose == "crouch"
 
 	# Keeping to a speed, as nearly everyone does nearly always: one table.
@@ -1245,7 +1273,7 @@ func animate(speed: float, delta: float) -> void:
 				one = _at_rest()
 				two = one
 				free = free and _blend >= 1.0
-		if _steps and not _sets_off:
+		if _steps and not _treads:
 			_step_on(one, delta)
 		if _pace > 0.01:
 			var i := 0
@@ -1345,16 +1373,33 @@ func _ease_into(seconds: float) -> void:
 func _shift() -> void:
 	_beat = fmod(_beat + 0.381966, 1.0)
 	_stands_for = lerpf(STANDS.x, STANDS.y, _beat)
-	_which = (_which + 1) % _ways.size()
-	if _ways[_which] == _way or _every > 2:
+	if _every > 1:
+		return
+	for k in _ways.size():
+		_which = (_which + 1) % _ways.size()
+		var next := _ways[_which]
+		if next != _way and not (next == Motion.TEXTING and _far_off > FEET_SEEN) and not _somebody_stands(next):
+			break
+	if _ways[_which] == _way:
 		return
 	_way = _ways[_which]
 	_choose_stand()
-	if _minds_feet():
+	if _far_off < EVERY_PICTURE and _minds_feet():
 		_keep_feet()
 	_ease_into(SHIFTS)
 	_take_in_hand()
 	close_hands()
+
+
+## Does anybody next to them stand like that?
+func _somebody_stands(way: int) -> bool:
+	if not is_inside_tree():
+		return false
+	var here := get_global_position()
+	for one: Node3D in get_tree().get_nodes_in_group(&"bodies"):
+		if one != self and one._way == way and one._pace == 0.0 and one.pose in SHIFTING and here.distance_squared_to(one.get_global_position()) < BESIDE * BESIDE:
+			return true
+	return false
 
 
 ## Near enough for anybody to see where they put their feet, and on them.
@@ -1378,14 +1423,14 @@ func _keep_feet() -> void:
 		_toes[i] = atan2(-ahead.x, -ahead.z)
 	_was_at = here.origin
 	_lifts = -1
-	_sets_off = false
+	_treads = false
 	_steps = true
 
 
 ## The feet are where the pose and the walk have them again.
 func _let_go() -> void:
 	_steps = false
-	_sets_off = false
+	_treads = false
 
 
 ## The leg first that nothing rests on.
@@ -1393,17 +1438,25 @@ func _set_off(speed: float) -> void:
 	var first := 1 if Motion.CARRIES.get(_way, 1.0 if _beat < 0.5 else -1.0) < 0.0 else 0
 	if _steps and _lifts >= 0:
 		first = _lifts
-	# (Its step on the ground is over, the other's a third.)
-	_phase = fposmod(Motion.ON_THE_GROUND + 0.02 + 0.14 * _beat - 0.5 * first, 1.0)
+	# (Its step on the ground is all but over, the other's a third.)
+	_phase = fposmod(Motion.ON_THE_GROUND + 0.01 + 0.10 * _beat - 0.5 * first, 1.0)
 	if speed > UNHURRIED or not _minds_feet():
 		_let_go()
 		return
-	if not _steps:
-		_keep_feet()
-	_sets_off = true
+	var were := _steps
+	_tread(not were)
 	_gone[0] = -1.0
 	_gone[1] = -1.0
 	_ease_into(SETS_OFF)
+
+
+## From here on a foot of theirs that is on the ground stays there until its step is over.
+func _tread(from_here := true) -> void:
+	if from_here:
+		_keep_feet()
+	_treads = true
+	for i in 2:
+		_gone[i] = -1.0 if fposmod(_phase + 0.5 * i, 1.0) < Motion.ON_THE_GROUND else 1.0
 
 
 ## Where a foot of somebody who stands so should be, in the world.
@@ -1473,11 +1526,11 @@ func _set_feet() -> void:
 	if _legs.is_empty():
 		_legs.resize(Body.BONES)
 	var here := global_transform
-	if _sets_off:
+	if _treads:
 		_go_over(here)
 	var hips := _pelvis.get_bone_pose_rotation(Body.HIPS)
 	var middle := _pelvis.get_bone_pose_position(Body.HIPS) + Vector3(0.0, Body.HIP_HEIGHT, 0.0)
-	if _lifts >= 0 and not _sets_off:
+	if _lifts >= 0 and not _treads:
 		middle.x += (0.016 if _lifts == 0 else -0.016) * sin(PI * _lift)
 	var there := here.affine_inverse()
 	var faces := here.basis.get_euler().y
@@ -1506,22 +1559,34 @@ func _set_feet() -> void:
 		_pelvis.set_bone_pose_rotation(Body.FOOT_L + i, _legs[Body.FOOT_L + i])
 
 
-## Setting off: whichever foot is on the ground stays there and only rolls over its toes, as the walk has
-## it do; whichever goes is on its way from there to where the walk has it.
+## Setting off and slowing down: whichever foot is on the ground stays there and only rolls over, as the walk
+## has it do; whichever is in the air is on its way from there to where the walk has it, and is there when
+## it comes down.
 func _go_over(here: Transform3D) -> void:
 	var all := true
 	for i in 2:
 		var at := foot(i)
 		var ahead := -at.basis.z.normalized()
 		var tip := asin(clampf(ahead.y, -1.0, 1.0))
+		var on := fposmod(_phase + 0.5 * i, 1.0)
+		var down := on < Motion.ON_THE_GROUND and _pace < UNHURRIED + 0.4
+		if _gone[i] >= 1.0 and down and not _keeps_pace:
+			_gone[i] = -1.0
 		if _gone[i] < 0.0:
-			if fposmod(_phase + 0.5 * i, 1.0) < Motion.ON_THE_GROUND and _pace < UNHURRIED + 0.4:
-				_tips[i] = move_toward(_tips[i], minf(tip, 0.0), ROLLS * _took)
+			if down:
+				_tips[i] = move_toward(_tips[i], tip, ROLLS * _took)
+				_stood[i].y = move_toward(_stood[i].y, Body.ANKLE, 0.4 * _took)
 				all = false
 				continue
 			_gone[i] = 0.0
-		var share := minf(1.0, _took / maxf(0.02, SETS_OFF * (1.0 - _gone[i])))
-		_gone[i] = minf(1.0, _gone[i] + _took / SETS_OFF)
+			_left_at[i] = maxf(on, Motion.ON_THE_GROUND)
+		var share := 1.0
+		if _gone[i] < 1.0 and not down:
+			var gone := smoothstep(0.0, 1.0, (on - _left_at[i]) / maxf(0.05, 0.97 - _left_at[i]))
+			share = clampf((gone - _gone[i]) / (1.0 - _gone[i]), 0.0, 1.0)
+			_gone[i] = gone
+		else:
+			_gone[i] = 1.0
 		all = all and _gone[i] >= 1.0
 		ahead = (here.basis * Vector3(ahead.x, 0.0, ahead.z)).normalized()
 		var over := Motion.rolled(tip)
@@ -1530,7 +1595,7 @@ func _go_over(here: Transform3D) -> void:
 		_stood[i] = _stood[i].lerp(to, share)
 		_toes[i] = lerp_angle(_toes[i], atan2(-ahead.x, -ahead.z), share)
 		_tips[i] = lerpf(_tips[i], tip, share)
-	if all:
+	if all and _keeps_pace:
 		_let_go()
 
 

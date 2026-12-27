@@ -4,7 +4,7 @@ extends RefCounted
 ## core/ can be measured by the same rule.)
 
 const STEP := 1.0 / 60.0
-const PARTS := ["setting off", "stopping", "turning"]
+const PARTS := ["setting off", "walking", "stopping", "turning"]
 const GOES := 12
 const PACE := 1.35
 
@@ -33,11 +33,13 @@ static func measured(parent: Node, humanoid: GDScript, person_script: GDScript) 
 		body._phase = float(go) / GOES
 		var person: Node3D = person_script.new()
 		person.speed = PACE
-		var room := 2.6 + 0.11 * go
+		var room := 3.4 + 0.11 * go
 		var stops := -1
 		var last: Array[Transform3D] = []
-		var slid := {"setting off": [0.0, 0.0], "stopping": [0.0, 0.0], "turning": [0.0, 0.0]}
-		for i in 60 * 7:
+		var slid := {}
+		for part: String in PARTS:
+			slid[part] = [0.0, 0.0]
+		for i in 60 * 8:
 			var pace := 0.0
 			if room > 0.02:
 				pace = person._eased(PACE, room, STEP)
@@ -46,7 +48,7 @@ static func measured(parent: Node, humanoid: GDScript, person_script: GDScript) 
 				stops = i
 			elif i == stops + 100:
 				whose.rotation.y += PI * (0.75 if go % 2 else -0.6)
-			var part: String = "turning" if stops >= 0 and i >= stops + 100 else "stopping" if room < 0.6 else "setting off"
+			var part: String = "turning" if stops >= 0 and i >= stops + 100 else "stopping" if room < 0.6 else "setting off" if i < 60 else "walking"
 			whose.position += -whose.global_basis.z * pace * STEP
 			body.animate(pace, STEP)
 			if body.is_processing():
