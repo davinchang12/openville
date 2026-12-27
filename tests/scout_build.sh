@@ -3,7 +3,8 @@ set -e
 here=$PWD
 for arm in $ARMS; do
   name=${arm%%=*}; rest=${arm#*=}; ref=${rest%%:*}; change=${rest#*:}
-  git worktree add -q --detach "../$name" "$ref"
+  git worktree add -q --detach "../$name" "${ref%%+*}"
+  case "$ref" in *+*) git -C "../$name" -c user.name=scout -c user.email=scout@localhost merge -q --no-edit "${ref#*+}";; esac
   cp tests/pace.gd tests/pace.tscn "../$name/tests/"
   cd "../$name"
   if [ "$change" = spans ]; then python3 "$here/tests/scout_patch.py" "$here/tests/scout_spans.gd.txt"; fi

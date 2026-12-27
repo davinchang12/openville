@@ -5,7 +5,16 @@ on:
 permissions:
   contents: read
 jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/web-engine
+        with: {godot: 4.7.2-stable}
   seen:
+    needs: engine
     name: seen ${{ matrix.n }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -13,7 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         n: [1, 2, 3, 4]
-    env: {ARMS: "main=3332bb54:- again=3332bb54:- one=970509d563:- two=205f983b74:-"}
+    env: {ARMS: "haste=cf097f27:- again=cf097f27:- both=cf097f27+13eda2607c:-"}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false, fetch-depth: 0}
@@ -28,4 +37,4 @@ jobs:
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
       - name: Play
-        run: python tests/scout_seen.py pace 72 main=build/main again=build/again one=build/one two=build/two
+        run: python tests/scout_seen.py pace 72 haste=build/haste again=build/again both=build/both
