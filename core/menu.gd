@@ -220,10 +220,18 @@ func _through_the_dark(change: Callable) -> void:
 	var down := create_tween()
 	down.tween_property(_veil, "color:a", 1.0, 0.25)
 	await down.finished
+	if _world.city:
+		_world.city.set("unseen", true)
 	change.call()
 	await _until_it_is_there()
 	_busy = false
+	_seen_again()
 	create_tween().tween_property(_veil, "color:a", 0.0, 0.5)
+
+
+func _seen_again() -> void:
+	if _world.city and _dark == 0 and not _busy:
+		_world.city.set("unseen", false)
 
 
 ## Three pictures, and then until what is right in front of you stands there and the street is
@@ -245,9 +253,11 @@ func wake_up_elsewhere() -> void:
 	_veil.color.a = 1.0
 	if _world.city:
 		_world.city.set("unhurried", true)
+		_world.city.set("unseen", true)
 	_world.player.away = true
 	await _until_it_is_there()
 	_dark -= 1
+	_seen_again()
 	if _dark == 0:
 		_world.player.away = false
 	if _dark == 0 and not _busy:

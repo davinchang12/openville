@@ -61,6 +61,9 @@ const SHARE := 0.16
 const HURRY := 0.3
 const IN_MENU := 0.5
 const IN_THE_DARK := 1.0
+## And so long in each picture (µs) while the screen is dark and stays so until the street is there:
+## nobody sees that they are long ones, and all else there is in a picture is only in their way.
+const UNSEEN := 100000.0
 const FRONT := 45.0
 ## Where there is less than that left of a picture it is less, but never less than this much on
 ## average; and what is missing right in front of you is seen for as long as it is.
@@ -98,6 +101,8 @@ var fine := MeshBatcher.FINE_RANGE
 var shadows := true
 ## A menu is open, or the screen is dark: core/menu.gd says so.
 var unhurried := false
+## The screen is dark, and the game waits for what is near you: likewise.
+var unseen := false
 ## The camera is on its way over the city to where you will be (core/lead_flight.gd): nothing
 ## is made at once, for every picture of it is seen, and what is wanted there comes first.
 var gently := false
@@ -372,6 +377,8 @@ func _process(delta: float) -> void:
 ## How long to build in this picture (µs). Where a picture is long as it is there is nothing, for
 ## some time: a device that cannot keep up sees plain houses for longer, not a stumble.
 func _allowance() -> float:
+	if unseen:
+		return UNSEEN
 	if unhurried:
 		return Screen.between * 1e6 * (IN_THE_DARK if _held and not gently else IN_MENU)
 	if _nearest_missing < FRONT or gently:
