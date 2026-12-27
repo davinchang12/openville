@@ -21,7 +21,7 @@ const LOOK_EVERY := 0.3
 ## And only once you have come this far since all there is to lay was laid (m).
 const MOVED := 8.0
 ## What is built is so wide, from the middle, and its walls so high (m).
-const HALF_DECK := 4.85
+const HALF_DECK := RailLine.HALF_DECK
 const WALL := 0.95
 const PIER_EVERY := 3
 ## The last trains of a line change over to the other track between these from its end (m).

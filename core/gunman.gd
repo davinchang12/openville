@@ -350,11 +350,14 @@ func _in_the_open(delta: float) -> bool:
 		if _unseen > LOST_AFTER or last_seen == Vector3.INF:
 			return false
 		doing = &"press"
-		if _flat(last_seen).length() < 1.0:
+		# (There, with a post between them and it, they have not looked yet: whoever stood behind it
+		# stands behind it still.)
+		var there := _flat(last_seen).length() < 1.0
+		if there and _open(who.global_position + Vector3.UP * EYES, last_seen + Vector3.UP * 1.2):
 			_unseen = LOST_AFTER
 			return false
 		_raise(last_seen + Vector3.UP * 1.2, delta)
-		return (_view == Vector3.INF and _step(last_seen, WALK * 1.3, delta)) or _go_round(delta)
+		return (_view == Vector3.INF and not there and _step(last_seen, WALK * 1.3, delta)) or _go_round(delta)
 	doing = &"open"
 	_view = Vector3.INF
 	_no_way = false

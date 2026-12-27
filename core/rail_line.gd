@@ -33,6 +33,8 @@ const REACH := 40.0
 const OVER_ROAD := 6.6
 const VIADUCT_FROM := 5.0
 const UNDER_DECK := 1.4
+## From the middle of a bridge to the outside of the walls along its edges (m).
+const HALF_DECK := 4.85
 ## A platform: its edge from the middle of its track, how wide and how high it is, half of
 ## its length, and how long the ramps at its ends are (m).
 const EDGE := 1.52
@@ -326,6 +328,24 @@ func shape(x: float, z: float, h: float) -> float:
 ## How far a place is from the middle of the line (m, INF: nowhere near).
 func distance(x: float, z: float) -> float:
 	return _nearest_to(x, z, false).z
+
+
+## The walls of its bridges within a box, as [from, to] seen from above, a point of the line at a
+## time, where they stand no higher over the ground than `high`: whoever crosses there meets them.
+func walls_in(box: Rect2, high: float) -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for k in points.size() - 1:
+		if not on_deck(k):
+			continue
+		var a := Vector2(points[k].x, points[k].z)
+		var b := Vector2(points[k + 1].x, points[k + 1].z)
+		if not box.has_point(a) and not box.has_point(b):
+			continue
+		var side := (b - a).normalized().orthogonal() * HALF_DECK
+		for edge: Vector2 in [side, -side]:
+			if minf(points[k].y - _gen.height(a.x + edge.x, a.y + edge.y), points[k + 1].y - _gen.height(b.x + edge.x, b.y + edge.y)) < high:
+				out.append(PackedVector2Array([a + edge, b + edge]))
+	return out
 
 
 ## Metres along the line of the place on it nearest to `at`.

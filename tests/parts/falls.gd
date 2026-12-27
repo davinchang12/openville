@@ -423,8 +423,40 @@ func _on_a_car() -> void:
 		body.free()
 	_t.check(lay == 4 and inside < 0.12 and wrong.is_empty(), "on the roof of a car that stands there they lie on it (%d of 4), not in it (%.2f m), joints as they should be (%s)" % [lay, inside, wrong])
 	_t.check(after < 0.5 and low > 0.0, "and once it drives off they are on the road (%.2f to %.2f m over it)" % [low, after])
+	await _off_a_car_that_goes(car, stood)
 	camera.free()
 	await _clear()
+
+
+## Taken off the street while they fall on it, a car is nowhere, though it is not gone yet.
+func _off_a_car_that_goes(car: Node3D, stood: Vector3) -> void:
+	car.global_position = stood
+	await _t.frames(2)
+	var hull: AABB = car.hull
+	var body := _made()
+	body.global_position = stood + Vector3(0, hull.end.y + 0.05, hull.get_center().z)
+	body.fall(Vector3(0.6, 0.4, 0), &"blow")
+	body.set_process(false)
+	for i in 480:
+		if not body.is_limp() or body._limp._under == car:
+			break
+		body._process(STEP)
+	var met: bool = body.is_limp() and body._limp._under == car
+	var asked: int = _t._script_errors.out_of_the_world
+	car.get_parent().remove_child(car)
+	body.global_position.y = HERE.y
+	for i in 480:
+		if not body.is_limp():
+			break
+		body._process(STEP)
+	var high := 0.0
+	var at := _joints(body)
+	for i in Limp.TRUNK:
+		high = maxf(high, (at[i] as Vector3).y - HERE.y)
+	asked = _t._script_errors.out_of_the_world - asked
+	_t.check(met and high < 0.5 and asked == 0, "nor does one hold them that is off the street and not gone yet (on it: %s, %.2f m over the road, asked %d times where it is)" % [met, high, asked])
+	body.free()
+	car.free()
 
 
 ## (Whoever lies on a car is kept for as long as they lie there: it may drive off.)

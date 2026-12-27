@@ -252,8 +252,9 @@ static func _rect_distance(p: Vector2, r: Rect2) -> float:
 	return sqrt(dx * dx + dz * dz)
 
 
-## What is kept clear of plants besides the yards: [{at, ahead: Vector2, from, to, wide}],
-## so many metres along and to either side of a line (core/stunt_jumps.gd). Put in whole,
+## What is kept clear of plants besides the yards: [{at, ahead: Vector2, from, to, wide, long}],
+## so many metres along and to either side of a line that begins at the foot of a ramp `long`
+## metres long (core/stunt_jumps.gd). Put in whole,
 ## never added to: the tiles are worked out on other threads.
 var bare: Array[Dictionary] = []
 
