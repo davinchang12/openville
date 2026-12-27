@@ -329,7 +329,8 @@ func _others_evenly(sparing: bool) -> void:
 
 
 ## From sixty steps to thirty and back at the wheel, thirty pictures a second: nothing seen jumps.
-## (Where the machine itself held a picture up meanwhile that would be seen too: once more, then.)
+## (Where the machine itself held a picture up meanwhile that would be seen too, and so is a step that
+## the engine left out right before the change, as it does now and then at sixty: once more, then.)
 func _at_the_change(quarters: int) -> void:
 	Screen.steps = Screen.STEPS
 	Engine.max_fps = 60
@@ -346,6 +347,7 @@ func _at_the_change(quarters: int) -> void:
 	var place := 0.0
 	var at: Array[int] = []
 	var longest := INF  # s, between two of the pictures looked at
+	var uneven := INF  # how far off its speed the car went in the pictures before
 	for go in 5:
 		for i in 120:
 			await t.get_tree().process_frame
@@ -364,7 +366,10 @@ func _at_the_change(quarters: int) -> void:
 			await _for(1.0)
 			for i in range(at[-1] - 5, at[-1] + 22):
 				longest = maxf(longest, (eye.seen[i][5] - eye.seen[i - 1][5]) / 1e6)
-		if longest < 1.5 / 60.0:
+		uneven = 0.0
+		for i in range(at[0] - 5, at[0]):
+			uneven = maxf(uneven, absf(eye.off(1, i)))
+		if longest < 1.5 / 60.0 and uneven < 0.2:
 			break
 	Engine.time_scale = FASTER
 	Engine.physics_ticks_per_second = Screen.steps * FASTER
@@ -377,7 +382,7 @@ func _at_the_change(quarters: int) -> void:
 			worst[2] = maxf(worst[2], absf(eye.seen[i][4] - eye.seen[i - 1][4]))
 	eye.free()
 	t.check(Engine.physics_jitter_fix == 0.5, "and the engine evens out steps again")
-	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back, %.2f into a step, the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture (no two pictures further apart than %.0f ms)" % ([place] + worst + [longest * 1000.0]))
+	t.check(worst[0] < 0.25 and worst[1] < 0.25 and worst[2] < 0.5, "from sixty steps to thirty and back, %.2f into a step, the car is seen %.2f off its speed at most, the camera %.2f, and its speed changes by %.2f m/s a picture (no two pictures further apart than %.0f ms, %.2f off it before)" % ([place] + worst + [longest * 1000.0, uneven]))
 	await _leave(car)
 
 
