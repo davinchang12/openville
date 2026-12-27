@@ -1,0 +1,8 @@
+{
+	"id": "base.park",
+	"does": "park",
+	"weight": 6,
+	"within": 45,
+	"seconds": [14, 40],
+	"back": 0.4
+}

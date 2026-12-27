@@ -1,0 +1,10 @@
+{
+	"id": "base.careful",
+	"weight": 2.5,
+	"speed": 0.82,
+	"gap": 1.5,
+	"patience": 1.7,
+	"horn": 2.5,
+	"amber": 0.75,
+	"late": 0.5
+}

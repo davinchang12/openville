@@ -156,6 +156,12 @@ const ARRIVED := 8.0
 var _turn_due := false
 ## The car standing in its place, once it has left the traffic.
 var became: Node3D
+## What it is driving for just now (core/errand.gd): null, it goes about as any other.
+var errand: RefCounted
+## The body it had as a parked car (core/vehicle.gd `give_body`), set before `setup`: {} it gets one.
+var given := {}
+## Standing with its engine and its lamps off.
+var _off_now := false
 ## On a chase with nobody seeing you: once it has come to where you were last seen it
 ## looks round there, taking any lane, until that has led it SEARCH_FAR away and it comes
 ## back. (Heading for the spot all the time, it would turn round on it.)
@@ -266,8 +272,8 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	collision_mask = 0
 	# We place the car ourselves every frame; don't let physics sync overwrite it.
 	sync_to_physics = false
-	paint = Content.paint_for(def, str(pos))
-	var model := Content.build_model(def.get("model", {}), paint)
+	paint = given["paint"] if given.has("paint") else Content.paint_for(def, str(pos))
+	var model: Node3D = given["model"] if given.has("model") else Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
 	plate = plate if plate != "" else Plates.next()
@@ -275,10 +281,15 @@ func setup(p_traffic: Node, p_vehicle_id: String, p_def: Dictionary, lane: int, 
 	_flat_out = float(def.get("max_speed", _flat_out))
 	_pitch = float(def.get("engine_pitch", _pitch))
 	_on_two = def.has("two_wheels")
-	lights = VehicleLights.new()
-	lights.setup(model)
-	lights.lit = true
-	model.add_child(lights)
+	if given.has("lights"):
+		lights = given["lights"]
+	else:
+		lights = VehicleLights.new()
+		lights.setup(model)
+		lights.lit = true
+		model.add_child(lights)
+	_off_now = not lights.lit
+	given = {}
 	var bounds: AABB = model.get_meta("aabb")
 	_reach = VehicleStrike.reach(bounds)
 	_reach_radius = VehicleStrike.radius(_reach)
@@ -334,6 +345,37 @@ func _make_patrol() -> void:
 	_ran_reds_before = runs_reds
 	add_to_group("police")
 	_wanted = get_tree().get_first_node_in_group("wanted") if is_inside_tree() else null
+
+
+## Engine and lamps off, for one that is parked with somebody still in it, and on again.
+func switch_off(off: bool) -> void:
+	if off != _off_now:
+		_off_now = off
+		lights.lit = not off
+		_listen_in = 0.0
+
+
+## What there is to see of it, for the car that stands there from now on (core/parked.gd): the same
+## body with all that has happened to it, and nobody in it. This one is out of the world by then.
+func give_body() -> Dictionary:
+	crew.leave()
+	if not _model.seats.is_empty():
+		_model.sit(0, null, lanes._side)
+	lights.reversing = false
+	lights.hazards = false
+	lights.signal_dir = 0
+	lights.braking = false
+	_model.transform = Transform3D.IDENTITY
+	var out := {"model": _model, "lights": lights, "paint": paint, "plate": plate}
+	if wear:
+		out["wear"] = wear
+	remove_from_group(ON_WHEELS)
+	remove_from_group(traffic.CARS)
+	remove_from_group("interactable")
+	get_parent().remove_child(self)
+	remove_child(_model)
+	queue_free()
+	return out
 
 
 ## Its siren and its light bar.
@@ -489,6 +531,8 @@ func _leave_standing(world: Node) -> Node3D:
 	queue_free()
 	var taken: Node3D = world.spawn_taken_vehicle(vehicle_id, spot.origin, spot.basis.get_euler().y, paint, plate)
 	became = taken
+	if errand:
+		errand.became = taken
 	if taken and wear:
 		taken.state_from_dict(wear.to_dict())
 	if taken and _harm > 0.0:
@@ -1193,7 +1237,7 @@ func _be_heard(delta: float) -> void:
 		return
 	_listen_in = 0.25
 	var ear := get_viewport().get_camera_3d()
-	var near := ear == null or ear.get_global_position().distance_to(get_global_position()) < AUDIBLE + 12.0
+	var near := not _off_now and (ear == null or ear.get_global_position().distance_to(get_global_position()) < AUDIBLE + 12.0)
 	if near and not _engine.playing:
 		_engine.play(randf() * 0.5)
 	elif not near and _engine.playing:
@@ -1276,6 +1320,8 @@ func _keep_to_the_road() -> void:
 
 
 func _drive(delta: float) -> void:
+	if errand and errand.drive(delta):
+		return
 	if hunt:
 		_look_at_the_way(delta)
 		if _hunt_on(delta):
@@ -1331,6 +1377,8 @@ func _along(delta: float) -> void:
 		# Roll up to the stop line and wait there.
 		stop_at = to_target.length() - stops_short() + 1.0
 		target_speed = minf(target_speed, sqrt(2.0 * 3.0 * maxf(0.0, stop_at - 1.0)))
+	if errand:
+		target_speed = minf(target_speed, errand.allows())
 	target_speed = mind.drive(target_speed, red, delta)
 	if is_queued_for_deletion():
 		return  # (stuck for good, and nobody was looking)
@@ -1344,6 +1392,8 @@ func _along(delta: float) -> void:
 	var rate := BRAKING if target_speed < speed - 1.0 else 3.5
 	lights.braking = target_speed < speed - 0.5 or (speed < 0.3 and target_speed < 0.3)
 	lights.signal_dir = _upcoming_turn() if mind.passing == null else -int(lanes._side)
+	if errand and errand.signals() != 0:
+		lights.signal_dir = errand.signals()
 	lights.reversing = mind.backing()
 	speed = move_toward(speed, target_speed, rate * delta)
 	if stop_at != INF:
@@ -1472,7 +1522,7 @@ func _red_light_ahead(distance_to_end: float) -> bool:
 	if state == "green":
 		return false
 	var braking_distance := speed * speed / (2.0 * 8.0) + 1.0
-	if state == "yellow" and distance_to_stop_line < braking_distance:
+	if state == "yellow" and distance_to_stop_line < braking_distance * mind.amber:
 		return false  # Too close to stop: go through.
 	return distance_to_stop_line < maxf(braking_distance + 6.0, 12.0)
 

@@ -114,6 +114,21 @@ var holds := false
 ## whom it would still be beside there, if it can halt behind them (a bus and its stop).
 var halts_in := INF
 var may_halt_short := 0.0
+## What kind of driver it is (content/**/drivers, see `take_after`): shares of the usual pace, gap,
+## patience and time between two honks; how much of the braking distance they still go through an
+## amber light at; how long after the lights change they notice (s); and how often, for how long and
+## to what share of their pace they slow down to look for the way.
+var kind := ""
+var pace_share := 1.0
+var gap_share := 1.0
+var patience := 1.0
+var horn := 1.0
+var amber := 1.0
+var late := 0.0
+var looks := {}
+var _dozes := 0.0  # s until they notice that they may go
+var _looks_in := 0.0
+var _looks_for := 0.0
 var _room_for := 0.0  # seconds it still makes room for a siren
 var _siren_near := false
 var _car: Node3D
@@ -147,6 +162,19 @@ func _init(car: Node3D) -> void:
 	_own = hash(car.position)
 	_look_in = _own % 3 / 60.0
 	_listen_in = (_own % 10) * 0.03
+
+
+## Drives as this kind does (one of content/**/drivers).
+func take_after(one: Dictionary) -> void:
+	kind = String(one.get("id", ""))
+	pace_share = float(one.get("speed", 1.0))
+	gap_share = float(one.get("gap", 1.0))
+	patience = float(one.get("patience", 1.0))
+	horn = float(one.get("horn", 1.0))
+	amber = float(one.get("amber", 1.0))
+	late = float(one.get("late", 0.0))
+	looks = one.get("looks", {})
+	_looks_in = float(looks.get("every", 0.0)) * (0.3 + _own % 7 * 0.1)
 
 
 # --- Who is ahead -------------------------------------------------------------------------
@@ -332,12 +360,16 @@ func cruise(usual: float) -> float:
 	usual *= 1.0 - Materials.wet * 0.12 - Materials.gloom * 0.13  # (on a wet road, and where they see less)
 	if fright > 0.0:
 		return usual * 1.7
-	return usual * 1.45 if rage > 0.0 else usual
+	if rage > 0.0:
+		return usual * 1.45
+	return usual * pace_share * (float(looks["share"]) if _looks_for > 0.0 else 1.0)
 
 
 ## `wish`: as fast as the lane and the lights let it. Returns how fast to go with everyone
 ## else on the road. `red`: it is coming up to a red light, or waits at one.
 func drive(wish: float, red: bool, delta: float) -> float:
+	if at_red and not red:
+		_dozes = late
 	at_red = red
 	fright = maxf(0.0, fright - delta)
 	rage = maxf(0.0, rage - delta)
@@ -350,9 +382,14 @@ func drive(wish: float, red: bool, delta: float) -> float:
 		who = null
 		gap = INF
 	_listen(delta)
+	if not looks.is_empty():
+		_look_for_the_way(delta)
 	var out := wish
+	if _dozes > 0.0:
+		_dozes -= delta
+		out = 0.0 if fright <= 0.0 else out
 	if who and _car._impatient <= 0.0 and as_well() == null:
-		out = minf(out, _behind(gap, pace))
+		out = minf(out, _behind(gap - _room_for_who(), pace, gap_share))
 	elif who and not who.has_method("moving"):
 		out = minf(out, EASES_THROUGH)
 	out = _shoulder_aside(_go_round(out, wish, delta), delta)
@@ -387,10 +424,34 @@ func _to_the_kerb() -> float:
 	return 0.0 if far < 14.0 else INF
 
 
+## Whoever is about to back into a bay needs the road behind them.
+func _room_for_who() -> float:
+	return who.errand.room_behind() if who.is_in_group(ON_WHEELS) and who.errand else 0.0
+
+
+## Every so often they slow down: was it here?
+func _look_for_the_way(delta: float) -> void:
+	_looks_in -= delta
+	_looks_for -= delta
+	if _looks_in <= 0.0:
+		_looks_in = float(looks["every"])
+		_looks_for = float(looks["seconds"])
+
+
+## Honked at, by whoever waits behind them: they look up.
+func wake() -> void:
+	if _dozes > 0.0:
+		_dozes = minf(_dozes, 0.35)
+
+
+func dozing() -> bool:
+	return _dozes > 0.0
+
+
 ## The speed that keeps the right distance to someone `free` metres ahead going `their` way.
-static func _behind(free: float, their: float) -> float:
+static func _behind(free: float, their: float, share := 1.0) -> float:
 	var going := maxf(their, 0.0)
-	var left := free - STANDS_OFF - FOLLOWS * going
+	var left := free - STANDS_OFF * minf(share, 1.0) - FOLLOWS * share * going
 	if left <= 0.0:
 		return maxf(0.0, going + left * CLOSES)
 	var out := going + minf(left * CLOSES, sqrt(2.0 * COUNTS_ON * left))
@@ -429,8 +490,12 @@ func _wait(out: float, delta: float) -> void:
 			waited = 0.0
 		return
 	if _honk_in <= 0.0 and waited > 1.5 and first.is_in_group("vehicle"):
-		_honk_in = HONKS_EVERY + float(_own % 4)
+		_honk_in = HONKS_EVERY * horn + float(_own % 4)
 		_car.honk()
+	if waited > 1.2 * patience and first.is_in_group(ON_WHEELS) and first.mind.dozing():
+		_honk_in = HONKS_EVERY * horn
+		_car.honk()
+		first.mind.wake()
 	if first.is_in_group(ON_WHEELS) and first.mind.at_red:
 		waited = minf(waited, 1.0)
 		return
@@ -544,7 +609,7 @@ func _go_round(out: float, wish: float, delta: float) -> float:
 			_turn_back()
 	if passing == null:
 		if _room_for <= 0.0 and called_by == null:
-			aside = 0.0
+			aside = _car.errand.aside() if _car.errand else 0.0
 		_tries_in -= delta
 		if who and shoulders == null and _car._impatient <= 0.0 and _tries_in <= 0.0 and _fed_up(wish, delta):
 			if _start_round():
@@ -599,17 +664,19 @@ func _fed_up(wish: float, delta: float) -> bool:
 	if who.is_in_group(ON_WHEELS):
 		if who.mind.at_red or who.mind.who != null and who.mind.waited < WAITS_TRAFFIC:
 			return false  # (it waits its turn as we do)
+		if who.errand and who.errand.stands():
+			return waited > WAITS_CRAWLING
 		if theirs < 0.5:
-			return waited > WAITS_TRAFFIC or _in_a_hurry()
+			return waited > WAITS_TRAFFIC * patience or _in_a_hurry()
 	elif not who.is_in_group("vehicle"):
 		return waited > WAITS_TRAFFIC  # (someone on foot who stands there and stands there)
 	elif theirs < 0.5 and who.driver == null:
 		return true
 	elif theirs < 0.5:
-		return waited > WAITS or _in_a_hurry()
-	if theirs < wish * CRAWLS:
+		return waited > WAITS * patience or _in_a_hurry()
+	if theirs < wish * CRAWLS and not (who.is_in_group(ON_WHEELS) and who.errand):
 		_crawled += delta
-		if _crawled > WAITS_CRAWLING or _in_a_hurry():
+		if _crawled > WAITS_CRAWLING * patience or _in_a_hurry():
 			_crawled = 0.0
 			return true
 	return false

@@ -9,7 +9,9 @@ extends Node3D
 ## "city.districts.<id>.parked", or else "city.streets.parked": twelve numbers, one for each two
 ## hours from midnight, so many bays of a hundred): a street of houses is full by night, one of
 ## offices by day. Which of them, and by what, goes by the bay and not by the dice, so whoever
-## leaves in the morning is back in the evening. Nobody comes or goes while you can see them.
+## leaves in the morning is back in the evening. Whoever comes or goes while you can see it drives
+## there (core/trips.gd): a car of the traffic that stands in a bay is one of these from then on, and
+## one of these that somebody gets into is one of the traffic's.
 ##
 ## Nobody parks before a drive, a garage, a hydrant or a bus stop, and none of the bays is near
 ## a corner or a crossing. Who else wants to stand at the kerb there (somebody of a mission's)
@@ -59,6 +61,11 @@ var _cells := {}  # Vector2i of CELL metres -> the numbers of the bays in it
 ## The number of a bay that is in sight -> is there a car in it; and those whose car is gone.
 var _in_sight := {}
 var _gone := {}
+## Bays somebody has left or come to in sight -> is there a car in it now; what stood in it before,
+## to be back once you are gone; and bays kept for somebody on their way.
+var _told := {}
+var _was := {}
+var _kept := {}
 var _kinds := {}  # [id, paint] of all the bays
 var _drawn := {}  # [id, paint] -> MultiMesh
 var _shades := {}  # id -> what throws the shadows of those, where there are any
@@ -117,6 +124,9 @@ func forget_bays() -> void:
 	_in_sight.clear()
 	_gone.clear()
 	_near.clear()
+	_told.clear()
+	_was.clear()
+	_kept.clear()
 
 
 static func _cell(at: Vector3) -> Vector2i:
@@ -146,12 +156,15 @@ func _kept_clear() -> Array:
 
 ## Is there a car in it at this hour?
 func _is_taken(number: int) -> bool:
-	var at: Vector3 = (_bays[number]["at"] as Transform3D).origin
+	return _bays[number]["luck"] < Population.at_hour(_table((_bays[number]["at"] as Transform3D).origin), world.day_night.time_of_day)
+
+
+func _table(at: Vector3) -> Array:
 	var plan: RefCounted = world._plan()
 	var table: Array = world.city_cfg.get("streets", {}).get("parked", TAKEN)
 	if world.city_cfg.has("districts"):
 		table = world.city_cfg["districts"].get(plan.district(plan.nearest_block(Vector2(at.x, at.z))), {}).get("parked", table)
-	return _bays[number]["luck"] < Population.at_hour(table, world.day_night.time_of_day)
+	return table
 
 
 func _physics_process(delta: float) -> void:
@@ -207,13 +220,19 @@ func _who_is_there(from: Vector3) -> void:
 			for i: int in _cells.get(Vector2i(x, z), PackedInt32Array()):
 				if (_bays[i]["at"] as Transform3D).origin.distance_to(from) > seen:
 					continue
-				var taken: bool = before[i] if before.has(i) else _is_taken(i)
+				var taken: bool = before[i] if before.has(i) else _told[i] if _told.has(i) else _is_taken(i)
 				_in_sight[i] = taken
 				if taken:
 					_near.append(i)
 	for i: int in _gone.keys():
 		if (_bays[i]["at"] as Transform3D).origin.distance_to(from) > seen * 1.6:
 			_gone.erase(i)  # (somebody else has parked there since)
+	for i: int in _told.keys():
+		if not _kept.has(i) and not _real.has(i) and (_bays[i]["at"] as Transform3D).origin.distance_to(from) > seen * 1.6:
+			_told.erase(i)
+			if _was.has(i):
+				_bays[i] = _was[i]
+				_was.erase(i)
 
 
 # --- Vehicles ---------------------------------------------------------------------------------
@@ -230,6 +249,7 @@ func _stand(number: int, from: Vector3) -> void:
 			return
 		car = VehicleScript.new()
 		car.paint = bay["paint"]
+		car.plate = bay.get("plate", "")
 		car.setup(bay["id"], Content.vehicles[bay["id"]], bay["key"])
 		car.transform = bay["at"]
 		add_child(car)
@@ -245,6 +265,8 @@ func _spare(bay: Dictionary, from: Vector3) -> CharacterBody3D:
 		if _bays[number]["id"] == bay["id"] and _bays[number]["paint"] == bay["paint"] and _is_left(number, from) and _as_new(car):
 			_real.erase(number)
 			_is_now(car, bay["key"])
+			if bay.has("plate"):
+				car.plate = bay["plate"]
 			car.global_transform = bay["at"]
 			car.reset_physics_interpolation()
 			return car
@@ -320,6 +342,130 @@ func _given_way() -> void:
 func _forget(number: int) -> void:
 	_real.erase(number)
 	_gone[number] = true
+
+
+# --- Those that come and go -------------------------------------------------------------------
+
+## The bays with their middle within `wide` of the line between two places.
+func bays_by(from: Vector3, to: Vector3, wide: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	var low := _cell(Vector3(minf(a.x, b.x) - wide, 0.0, minf(a.y, b.y) - wide))
+	var high := _cell(Vector3(maxf(a.x, b.x) + wide, 0.0, maxf(a.y, b.y) + wide))
+	for x in range(low.x, high.x + 1):
+		for z in range(low.y, high.y + 1):
+			for i: int in _cells.get(Vector2i(x, z), PackedInt32Array()):
+				var at: Vector3 = (_bays[i]["at"] as Transform3D).origin
+				var here := Vector2(at.x, at.z)
+				if Geometry2D.get_closest_point_to_segment(here, a, b).distance_to(here) < wide:
+					out.append(i)
+	return out
+
+
+func bay_at(number: int) -> Transform3D:
+	return _bays[number]["at"]
+
+
+## The next bay on (`on` 1, the way a car stands in it) or behind (-1), or -1 where the row ends.
+func next_to(number: int, on: float) -> int:
+	var at: Transform3D = _bays[number]["at"]
+	for other: int in [number - 1, number + 1]:
+		if other < 0 or other >= _bays.size():
+			continue
+		var off: Vector3 = (_bays[other]["at"] as Transform3D).origin - at.origin
+		if off.length() < StreetMesh.BAY + 1.0 and off.dot(-at.basis.z) * on > 0.0:
+			return other
+	return -1
+
+
+## Does one of those people have parked stand in it, or will in a moment?
+func has_car(number: int) -> bool:
+	return _kept.has(number) or (_in_sight.get(number, false) and not _gone.has(number))
+
+
+## Is it in sight, empty and nobody's?
+func is_open(number: int) -> bool:
+	return _in_sight.has(number) and not has_car(number) and _is_free(_bays[number]["at"])
+
+
+## So many bays of a hundred are taken there at this hour.
+func share_at(at: Vector3) -> float:
+	var there := bays_by(at, at, CELL)
+	var taken := 0
+	for i in there:
+		taken += int(has_car(i))
+	return 100.0 * taken / maxf(1.0, there.size())
+
+
+func wanted_at(at: Vector3) -> float:
+	return Population.at_hour(_table(at), world.day_night.time_of_day)
+
+
+## Nobody else is to take it.
+func keep(number: int, on: bool) -> void:
+	if on:
+		_kept[number] = true
+	else:
+		_kept.erase(number)
+
+
+## The vehicles that stand within so many metres, as their owners left them: their bays.
+func standing(at: Vector3, metres: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for number: int in _real:
+		var car: Variant = _real[number]
+		if is_instance_valid(car) and car.is_inside_tree() and car.driver == null and car.global_position.distance_to(at) < metres and _as_new(car) and not _kept.has(number):
+			out.append(number)
+	return out
+
+
+func car_in(number: int) -> CharacterBody3D:
+	var car: Variant = _real.get(number)
+	return car if is_instance_valid(car) and car.is_inside_tree() else null
+
+
+## A car of the traffic that has come to stand in this bay is one of these now: `body` is what
+## there is to see of it (TrafficCar.give_body).
+func take_in(number: int, id: String, body: Dictionary, at: Transform3D, key: String) -> CharacterBody3D:
+	if _real.size() >= MOST and _at != Vector3.INF:
+		_let_go(_at)
+	if not _was.has(number):
+		_was[number] = _bays[number]
+	_bays[number] = {"at": at, "id": id, "paint": body["paint"], "plate": body["plate"], "key": key, "luck": _was[number]["luck"]}
+	var car: CharacterBody3D = VehicleScript.new()
+	car.given = body
+	car.paint = body["paint"]
+	car.plate = body["plate"]
+	car.setup(id, Content.vehicles[id], key)
+	car.transform = at
+	add_child(car)
+	car.home = at
+	_real[number] = car
+	_gone.erase(number)
+	_kept.erase(number)
+	_tell(number, true)
+	return car
+
+
+## Its owner is in it and about to drive off: it is no longer one of these. What there is to see of it.
+func let_out(number: int) -> Dictionary:
+	var car: CharacterBody3D = _real[number]
+	_real.erase(number)
+	_tell(number, false)
+	var out := {"id": car.vehicle_id, "at": car.global_transform}
+	out.merge(car.give_body())
+	return out
+
+
+func _tell(number: int, taken: bool) -> void:
+	_told[number] = taken
+	_in_sight[number] = taken
+	var there := _near.find(number)
+	if taken and there < 0:
+		_near.append(number)
+	elif not taken and there >= 0:
+		_near.remove_at(there)
 
 
 # --- Stand-ins --------------------------------------------------------------------------------

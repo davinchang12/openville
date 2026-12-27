@@ -1,0 +1,13 @@
+{
+	"id": "base.parcels",
+	"does": "haul",
+	"weight": 1.4,
+	"hours": [9, 21],
+	"vehicles": ["base.van"],
+	"from": "car",
+	"to": "shop",
+	"carry": "parcel",
+	"times": [1, 2],
+	"seconds": [1.2, 2.4],
+	"hazards": true
+}

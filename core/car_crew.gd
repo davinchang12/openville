@@ -25,6 +25,19 @@ func seat(at: int, who: Dictionary) -> void:
 		car._model.sit(at, who["look"], car.lanes._side)
 
 
+## Somebody who only rides along: the fare in the back of a taxi.
+func ride(at: int, who: Dictionary) -> void:
+	people[at] = who
+	if car._model.seated() > 0:
+		car._model.sit(at, who["look"], car.lanes._side)
+
+
+## Whoever rides there gets out (somebody else makes a person of them).
+func get_out(at: int) -> void:
+	people.erase(at)
+	car._model.sit(at, null, car.lanes._side)
+
+
 ## Drawn, or not, as the one who drives is.
 func show(seen: bool) -> void:
 	for at: int in people:

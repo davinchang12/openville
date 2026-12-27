@@ -298,7 +298,53 @@ func _put(vehicle_id: String, lane: int, pos: Vector3) -> Node3D:
 	var car: Node3D = TrafficCar.new()
 	car.setup(self, vehicle_id, Content.vehicles[vehicle_id], lane, 1, pos, _a_speed())
 	car.runs_reds = not car.police and rng.randf() > compliance
+	if not car.police:
+		car.mind.take_after(_kind_of_driver(pos))
 	add_child(car)
+	return car
+
+
+## Which kind of driver somebody who sets out there is, of those about at that place and hour
+## (content/**/drivers). By where that is and not by the dice, as their looks are.
+func _kind_of_driver(pos: Vector3) -> Dictionary:
+	var world := get_tree().get_first_node_in_group("world_root") if is_inside_tree() else null
+	var clock: Node = world.get("day_night") if world else null
+	var district := plan.district_at(pos) if plan.streamed else ""
+	var could: Array[Dictionary] = []
+	var all := 0.0
+	for one: Dictionary in Content.kinds("drivers").values():
+		if one.has("districts") and not district in one["districts"] or one.has("hours") and (clock == null or not within(one["hours"], clock.time_of_day)):
+			continue
+		could.append(one)
+		all += float(one.get("weight", 1.0))
+	var luck := absi(int(rand_from_seed(hash(str(pos) + "/driver"))[0])) % 1000 / 1000.0 * all
+	for one in could:
+		luck -= float(one.get("weight", 1.0))
+		if luck < 0.0:
+			return one
+	return {}
+
+
+## Is it that late? ([from, to], past midnight where that is less.)
+static func within(hours: Array, hour: float) -> bool:
+	var from := float(hours[0])
+	var to := float(hours[1])
+	return hour >= from and hour < to if from < to else hour >= from or hour < to
+
+
+## Somebody has got into a car that stood in a bay beside `lane` (core/parked.gd `let_out`) and is
+## about to drive it: one of the traffic from here on, in its place to the millimetre.
+func out_of_a_bay(was: Dictionary, lane: int, p_driver: Dictionary, cruise: float) -> Node3D:
+	var at: Transform3D = was["at"]
+	var car: Node3D = TrafficCar.new()
+	car.given = was
+	car.plate = was["plate"]
+	car.setup(self, was["id"], Content.vehicles[was["id"]], lane, lanes.next_point(lane, at.origin), at.origin, cruise)
+	car.driver = p_driver
+	car.speed = 0.0
+	car.mind.take_after(_kind_of_driver(at.origin))
+	add_child(car)
+	car.global_transform = Transform3D(Basis(Vector3.UP, at.basis.get_euler().y), at.origin)
 	return car
 
 

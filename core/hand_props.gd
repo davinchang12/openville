@@ -11,9 +11,9 @@ const Shapes := preload("res://core/shapes.gd")
 const Motion := preload("res://core/body_motion.gd")
 
 const KINDS := ["rod", "cup", "bag", "loot", "case", "guitar", "hose", "tool", "towel", "glass", "plate", "book", "popcorn", "bar", "comb",
-		"umbrella", "umbrella_red", "umbrella_teal", "umbrella_yellow", "newspaper"]
+		"umbrella", "umbrella_red", "umbrella_teal", "umbrella_yellow", "newspaper", "crate", "parcel", "sack"]
 ## Held out in front with both hands.
-const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn"]
+const BOTH_HANDS := ["rod", "cup", "guitar", "hose", "popcorn", "crate", "parcel"]
 ## Laid out on the ground they are about to lie down on, and taken up when they are on their
 ## feet again (s after they begin to get up).
 const LAID := ["towel"]
@@ -24,7 +24,7 @@ const BONE := {"guitar": "spine", "umbrella": "spine", "umbrella_red": "spine", 
 const UMBRELLAS := {"umbrella": "2b2f38", "umbrella_red": "b8322f", "umbrella_teal": "1f7f86", "umbrella_yellow": "e0a92e"}
 ## How far a hand is closed round one, and how far in from the middle of the hand its middle
 ## is, for what is thicker than a handle (m).
-const CLOSES := {"rod": 0.85, "cup": 0.5, "bag": 0.95, "loot": 0.8, "case": 0.95, "guitar": 0.35, "hose": 0.55, "tool": 0.95, "glass": 0.5, "plate": 0.3, "book": 0.3, "popcorn": 0.3, "bar": 0.95, "comb": 0.8, "umbrella": 0.95, "umbrella_red": 0.95, "umbrella_teal": 0.95, "umbrella_yellow": 0.95}
+const CLOSES := {"rod": 0.85, "cup": 0.5, "bag": 0.95, "loot": 0.8, "case": 0.95, "guitar": 0.35, "hose": 0.55, "tool": 0.95, "glass": 0.5, "plate": 0.3, "book": 0.3, "popcorn": 0.3, "bar": 0.95, "comb": 0.8, "umbrella": 0.95, "umbrella_red": 0.95, "umbrella_teal": 0.95, "umbrella_yellow": 0.95, "crate": 0.3, "parcel": 0.3, "sack": 0.95}
 const THICK := {"cup": 0.056, "glass": 0.054, "hose": 0.045, "popcorn": 0.03, "plate": 0.0, "book": 0.0}
 const VISIBLE_UP_TO := 60.0
 const HAND := "Prop"
@@ -169,6 +169,19 @@ static func mesh_of(what: String) -> Mesh:
 					put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.36, 0.004, 0.03 if k > 0 else 0.055), Vector3(0, 0.776, 0.04 - k * 0.08), Vector3(-6, 0, 0)), "8d8a84")
 			"comb":
 				put.call(StreetKit.unit("box"), StreetKit.sized(Vector3(0.012, 0.16, 0.03), Vector3(0, -0.08, 0)), "2b2b30")
+			"crate", "parcel":
+				# (Between the two hands, in front of the belly.)
+				var size := Vector3(0.44, 0.30, 0.32) if what == "crate" else Vector3(0.36, 0.24, 0.28)
+				var held := Basis(Vector3.RIGHT, PI * 0.5)
+				var in_front := Vector3(-0.19, 0.0, -0.03)
+				put.call(StreetKit.unit("box"), Transform3D(held * Basis.from_scale(size), in_front), "a9743f" if what == "crate" else "c69a63")
+				if what == "crate":
+					for k in 2:
+						put.call(StreetKit.unit("box"), Transform3D(held * Basis.from_scale(Vector3(0.46, 0.055, 0.34)), in_front + held * Vector3(0, -0.09 + k * 0.18, 0)), "7d5229")
+				else:
+					put.call(StreetKit.unit("box"), Transform3D(held * Basis.from_scale(Vector3(0.05, 0.245, 0.285)), in_front), "e6d3ad")
+			"sack":
+				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, -0.02, 0), Vector3(0, -0.09, 0), Vector3(0, -0.20, 0), Vector3(0, -0.42, 0), Vector3(0, -0.56, 0)]), PackedFloat32Array([0.045, 0.025, 0.13, 0.19, 0.10]), 10, true), Transform3D.IDENTITY, "2e3238")
 			"tool":
 				put.call(CityShapes.tube(PackedVector3Array([Vector3(0, 0.08, 0), Vector3(0, -0.34, 0), Vector3(0.05, -0.41, 0)]), PackedFloat32Array([0.013]), 5, true), Transform3D.IDENTITY, "8c939b")
 		_meshes[what] = batch.build().mesh

@@ -1,0 +1,10 @@
+{
+	"id": "base.on_the_phone",
+	"weight": 1.6,
+	"hours": [7, 23],
+	"speed": 0.93,
+	"gap": 1.35,
+	"patience": 1.5,
+	"horn": 2.0,
+	"late": 2.6
+}
