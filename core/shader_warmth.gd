@@ -146,6 +146,8 @@ static func _once(materials: Array[Material]) -> Dictionary:
 static func _looks(world: Node, known: Dictionary, later: Dictionary) -> Dictionary:
 	var found := {}
 	for one: GeometryInstance3D in world.find_children("*", "GeometryInstance3D", true, false):
+		if one.get_viewport() != world.get_viewport():
+			continue  # (core/sun_shade.gd draws its own as soon as it is there)
 		if one is Label3D:
 			var words := WHAT_COUNTS_OF_WORDS.map(func(what: String) -> Variant: return one.get(what))
 			found[words] = [words, false]

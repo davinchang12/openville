@@ -11,6 +11,7 @@ const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const CityShapes := preload("res://core/city_shapes.gd")
 const Facade := preload("res://core/facade.gd")
 const Shophouse := preload("res://core/shophouse.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const ShopWindow := preload("res://core/shop_window.gd")
 const Tower := preload("res://core/tower.gd")
 const Cottage := preload("res://core/cottage.gd")
@@ -878,6 +879,8 @@ func tree(pos: Vector3, lean := Vector3.ZERO) -> void:
 	solid(Vector3(0.4, 3.0, 0.4), Vector3(0, 1.5, 0))
 	if with_looks:
 		grow(lean)
+		if SunShade.wanted:
+			SunShade.add_tree(pos, _is_palm(own_dice("tree"), lean))
 	pop()
 
 
@@ -886,11 +889,15 @@ func grow(lean := Vector3.ZERO) -> void:
 	var own := own_dice("tree")
 	if lean != Vector3.ZERO:
 		put(CityShapes.keep(["tree pit"], _tree_pit), at(Vector3.ZERO, rad_to_deg(atan2(lean.x, lean.z))), Color.WHITE)
-	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
-	if String(pick_own(own, kinds, ["shade"])) == "palm":
+	if _is_palm(own, lean):
 		_palm(own, lean)
 	else:
 		_shade_tree(own)
+
+
+func _is_palm(own: RandomNumberGenerator, lean: Vector3) -> bool:
+	var kinds := "street_trees" if lean != Vector3.ZERO or not style.has("park_trees") else "park_trees"
+	return String(pick_own(own, kinds, ["shade"])) == "palm"
 
 
 ## A square of earth in the pavement with an edge of stone round it.
@@ -939,7 +946,9 @@ func _shade_tree(own: RandomNumberGenerator) -> void:
 	var top := Transform3D(Basis(Vector3.UP, own.randf() * TAU) * Basis.from_scale(Vector3(wide, wide * 1.15, wide)), Vector3(0, tall + wide * 0.4, 0))
 	put(crown(kind), top, LEAF_LIGHT, "foliage")
 	var plain := top * Transform3D(Basis.from_scale(Vector3(0.95, 0.72, 0.95)), Vector3.ZERO)
-	put(unit("bush"), plain, LEAF_LIGHT, "paint", SHADE)
+	for k in 4:  # (a lump by itself would throw the shade of its few sides)
+		var aside := Vector3.RIGHT.rotated(Vector3.UP, k * PI * 0.5 + kind) * 0.2
+		put(unit("bush"), plain * Transform3D(Basis.from_scale(Vector3(0.68 - k * 0.05, 0.95, 0.68 - k * 0.05)), aside), LEAF_LIGHT, "paint", SHADE)
 	put(CityShapes.keep(["crown from afar", kind], func() -> Array: return sways(CityShapes.crown(kind, LEAF_DARK, LEAF_LIGHT, 4.5, true))), top, LEAF_LIGHT, "foliage", FAR)
 
 

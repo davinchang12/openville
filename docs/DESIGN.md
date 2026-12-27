@@ -43,7 +43,7 @@ Chosen after comparing six styles on the same street (see `docs/art-styles/compa
 - Warm, atmospheric lighting: golden hour, long soft shadows, aerial haze in the distance.
 - Quality tiers keep it playable everywhere:
   - **High** (laptops/desktops): Forward+ renderer, soft shadows, SSAO, SSIL, glow, fog.
-  - **Low** (phones, browser): Compatibility renderer, same scene with simpler lighting and fewer effects.
+  - **Low** (phones, browser): Compatibility renderer, same scene with simpler lighting and fewer effects; by day houses and trees throw their shade by way of maps of the ground (sun_shade.gd).
 - Contributor rules follow from this: models need realistic proportions and a material `kind` per part, and they still respect the polygon budget.
 
 ## The world
@@ -161,6 +161,7 @@ core/
   roadside_things.gd  how those look: a lay-by with a bench, a stall, a trail post, a field gate, bales, a culvert at the foot of a bank, a kilometre stone; the ground worn bare there is drawn over the land, of the same gravel as the road's edge (track.gdshader)
   quality.gd       how much is drawn: a table of steps from an old phone to a good laptop, the step a device starts on, and going down or up by how long its frames take
   ground_shade.gd  the soft dark patch where things meet the ground, on the steps with no shadow map
+  sun_shade.gd     the shade the sun throws by day on those steps: two maps from above that say up to what height it reaches, drawn a tile at a time as the sun goes on by sun_shade.gdshader; sunlight.gdshaderinc reads one of them, once, where the lamps' map is read by night, and takes the sun down by it
   water.gd         the sea (rivers and swamps are carved below sea level and share it)
   swell.gd         how high the sea stands at a place and a moment: the same sum for the hulls here and for the surface in swell.gdshaderinc
   boat.gd          a hull on the swell: lifted and tipped, planing, sliding in a turn, aground, holed and sinking; the engine and the dash are vehicle.gd's

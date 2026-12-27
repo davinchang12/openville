@@ -39,6 +39,7 @@ const STEPS: Array[Dictionary] = [
 const TIERS := {"low": 2, "high": 4}
 
 const GroundShade := preload("res://core/ground_shade.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const Settings := preload("res://core/settings.gd")
 const Screen := preload("res://core/screen.gd")
 const SETTLED_PATH := "user://quality.cfg"
@@ -230,6 +231,10 @@ func begin(world: Node, sun: DirectionalLight3D, environment: Environment) -> vo
 	shade.name = "GroundShade"
 	add_child(shade)
 	shade.setup(world)
+	if SunShade.wanted:
+		var by_day := SunShade.new()
+		add_child(by_day)
+		by_day.setup(world)
 	get_tree().node_added.connect(_on_node_added)
 	get_tree().root.size_changed.connect(_fit_pixels)
 	for thing in world.find_children("*", "GeometryInstance3D", true, false):

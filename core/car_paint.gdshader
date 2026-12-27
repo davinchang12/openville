@@ -11,6 +11,7 @@ shader_type spatial;
 global uniform float city_night;
 #include "res://core/wet.gdshaderinc"
 #include "res://core/after_dark.gdshaderinc"
+#include "res://core/sunlight.gdshaderinc"
 
 uniform sampler2D finishes : filter_nearest, repeat_disable;  // r: clear coat (1), glass with a light on behind it (0.62), glass (0.5), a lamp (0.25) or a cabin with its lights on (0.07), g: roughness, b: metallic, a: bars (0.35), a net (0.65) or a number plate (1) is drawn on it
 uniform sampler2D glows : filter_nearest, repeat_disable;  // what a lamp shines with, sRGB
@@ -77,13 +78,17 @@ void fragment() {
 			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(struck.x, 0.0, struck.y, 0.0)).xyz);
 		}
 	}
+	float sun = 1.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sun = sun_at(world.xz, world.y, world.y - shade_now.y, FRAGCOORD.xy);
+#endif
 	vec3 way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	float edge = glance(NORMAL, VIEW);
 	vec3 shine = glow * (0.3 + alight * max(city_night, air_now.w * 0.7) * 4.0);  // (on in the rain and in fog too)
 	if (glass) {
 		// Dark, as a cabin is from outside, and the sky on it.
 		color = color * 0.16;
-		shine += mirrored(way, 0.0) * (0.16 + 0.84 * edge);
+		shine += mirrored_in(way, 0.0, sun) * (0.16 + 0.84 * edge);
 		if (finish.r > 0.56) {
 			shine += vec3(0.5, 0.42, 0.28) * city_night * alight;
 		}
@@ -92,7 +97,7 @@ void fragment() {
 		float flute = (place.x + place.z) / 0.06;
 		float bowl = mix(abs(fract(flute) - 0.5) * 2.0, 0.5, clamp(fwidth(flute) * 2.0 - 0.3, 0.0, 1.0));
 		color *= 0.75 + 0.3 * bowl;
-		shine = shine * (0.75 + 0.4 * bowl) + mirrored(way, 0.0) * (0.07 + 0.8 * edge);
+		shine = shine * (0.75 + 0.4 * bowl) + mirrored_in(way, 0.0, sun) * (0.07 + 0.8 * edge);
 	} else {
 		// Dust off the road, up to the sills; washed off in the wet, and all of it a little deeper.
 		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), max(smoothstep(0.12, 0.62, place.y), city_wet * 0.8)) * (1.0 - 0.14 * city_wet);
@@ -115,7 +120,7 @@ void fragment() {
 	float lamps = mix(0.35, 1.0, lamps_of_yard);
 #else
 	if (coat) {
-		shine += mirrored(way, 0.15) * (0.05 + 0.75 * edge);
+		shine += mirrored_in(way, 0.15, sun) * (0.05 + 0.75 * edge);
 	}
 	float lamps = 1.0;
 #endif
@@ -130,4 +135,7 @@ void fragment() {
 	ROUGHNESS = max(mix(finish.g, finish.g * 0.6, city_wet), 0.09);
 	SPECULAR = 0.5;
 	EMISSION = to_screen(shine);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	sunny = vec2(sun, SPECULAR);
+#endif
 }
