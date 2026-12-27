@@ -93,7 +93,8 @@ func see_past(camera: Camera3D) -> void:
 
 
 func _holds(body: Node3D, at: Vector3) -> bool:
-	return body.hull.grow(SKIN).has_point(body.global_transform.affine_inverse() * at)
+	# (One that has just left the street is not gone yet, and nowhere.)
+	return body.is_inside_tree() and body.hull.grow(SKIN).has_point(body.global_transform.affine_inverse() * at)
 
 
 func _draw_again(body: Variant) -> void:

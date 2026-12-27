@@ -251,6 +251,22 @@ func _goes_by(t: Node, main: Node, rig: Node3D, player: Node3D) -> void:
 		by.queue_free()
 		await t.frames(120)
 	t.check(absf(_off(rig) - 5.0) < 0.3, "and after them it stands where it stood (%.2f m)" % _off(rig))
+	# Taken off the street while the camera is in it, it is not asked any more where it is.
+	var gone := _parked(main, "base.van", player.global_position, 0.0)
+	gone.set_physics_process(false)
+	gone.global_position = rig._camera.global_position - Vector3.UP
+	var hidden := func() -> int: return gone.find_children("*", "GeometryInstance3D", true, false).filter(func(part: GeometryInstance3D) -> bool: return part.layers & rig._camera.cull_mask == 0).size()
+	var before: int = hidden.call()
+	rig._room._near = {gone: false}
+	rig._room.see_past(rig._camera)
+	var unseen := not _drawn(gone, rig._camera)
+	var asked: int = t._script_errors.out_of_the_world
+	gone.get_parent().remove_child(gone)
+	rig._room.see_past(rig._camera)
+	rig._room.see_past(rig._camera)
+	asked = t._script_errors.out_of_the_world - asked
+	t.check(unseen and asked == 0 and hidden.call() == before, "a van that is taken away with the camera in it is let go of (not drawn before: %s, asked %d times where it is, %d parts hidden, %d before)" % [unseen, asked, hidden.call(), before])
+	gone.free()
 
 
 ## One of them with its nose so far behind a place, heading for it.
