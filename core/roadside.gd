@@ -43,9 +43,10 @@ const LEAST_RAIL := 3  # points in a row
 ## A field for a fence is at least so many points long, and its far side so far off the road (m).
 const LEAST_FIELD := 5
 const FIELD_OFF := 12.0
-## Races that go round a village over its fields cross the roads into it: those are kept free so
-## far to either side of the way from place to place (m; they go round what is in it).
-const RACE_ROOM := 40.0
+## Races that go round a village over its fields cross the roads into it: nothing stands in all
+## the room they have beside their line, nor this near to it (m; the fences are further off the
+## road than what is asked about).
+const OFF_RACES := 6.0
 ## And about a bus stop, with its sign and its shelter.
 const STOP_ROOM := 12.0
 const POST_EVERY := 3
@@ -87,7 +88,7 @@ const BOARD := Color("1f6b3a")
 var _gen: RefCounted
 var _city := ""
 var _pieces: Array[Dictionary] = []  # {edge, from, middle}
-var _raced: Array[PackedVector2Array] = []  # the places of each such race, and back to the first
+var _raced := {}  # square -> the strips (WorldGen.Keep) in it or near it that such races go over
 var _boards: Array[Vector2i] = []  # of each road: the points where they stand
 var _stops: Array[Vector2] = []
 var _rules := {}  # the region's "world.roadsides"
@@ -143,24 +144,21 @@ func setup(gen: RefCounted, region: Dictionary) -> void:
 		var points: PackedVector3Array = edges[edge]["points"]
 		for from in range(0, points.size() - 1, POINTS):
 			_pieces.append({"edge": edge, "from": from, "middle": points[mini(from + POINTS / 2, points.size() - 1)]})
-	for race: Dictionary in Content.kinds("races").values():
-		for leg: Dictionary in race["legs"]:
-			if leg["way"] == "country":
-				_keep_free_for(leg["through"])
-	for edge in edges.size():
-		_boards.append(Vector2i(_board_at(edge, 1), _board_at(edge, -1)))
 
 
-## A race whose places are named by the village they lie round ("round", core/town_places.gd).
-func _keep_free_for(through: Array) -> void:
-	var way := PackedVector2Array()
-	for where: Dictionary in through:
-		for town: Dictionary in _gen.roads.settlements:
-			if where.get("round", "") == town["name"]:
-				way.append((town["center"] as Vector2) + Vector2.RIGHT.rotated(deg_to_rad(float(where.get("angle", 0.0)))) * (float(town["radius"]) + float(where["out"])))
-	if way.size() > 1:
-		way.append(way[0])
-		_raced.append(way)
+## Nothing is put up on these strips: before the first piece is.
+func keep_off(strips: Array) -> void:
+	for strip: RefCounted in strips:
+		var reach: float = strip.far + OFF_RACES
+		var from := _square(strip.at - Vector2.ONE * reach)
+		var to := _square(strip.at + Vector2.ONE * reach)
+		for x in range(from.x, to.x + 1):
+			for z in range(from.y, to.y + 1):
+				_raced.get_or_add(Vector2i(x, z), []).append(strip)
+
+
+static func _square(at: Vector2) -> Vector2i:
+	return Vector2i((at / 64.0).floor())
 
 
 ## The point of a road where the board for whoever leaves the town at its beginning (way 1) or
@@ -200,6 +198,9 @@ func _process(delta: float) -> void:
 
 ## Takes down what is far behind and begins with the nearest that is missing.
 func _look_round(eye: Vector3) -> void:
+	if _boards.is_empty():
+		for edge in _gen.roads.edges.size():
+			_boards.append(Vector2i(_board_at(edge, 1), _board_at(edge, -1)))
 	for number: int in _up.keys():
 		if (_pieces[number]["middle"] as Vector3).distance_to(eye) > DOWN_FROM:
 			_up[number].queue_free()
@@ -310,11 +311,8 @@ func is_free(at: Vector3) -> bool:
 			return false
 	if _stops.any(func(stop: Vector2) -> bool: return stop.distance_to(spot) < STOP_ROOM):
 		return false
-	for way in _raced:
-		if spot.distance_squared_to(way[0]) < 1.0e6:
-			for k in way.size() - 1:
-				if Geometry2D.get_closest_point_to_segment(spot, way[k], way[k + 1]).distance_squared_to(spot) < RACE_ROOM * RACE_ROOM:
-					return false
+	if _raced.get(_square(spot), []).any(func(strip: RefCounted) -> bool: return strip.off(spot) < OFF_RACES):
+		return false
 	if _gen.rails and _gen.rails.squares.has(Vector2i(floori(at.x / 64.0), floori(at.z / 64.0))) and _gen.rails.distance(at.x, at.z) < 11.0:
 		return false
 	return not _gen.keeps.any(func(keep: RefCounted) -> bool: return spot.distance_squared_to(keep.at) < 900.0 and keep.off(spot) < 1.5)

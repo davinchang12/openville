@@ -325,6 +325,17 @@ func distance(x: float, z: float) -> float:
 	return _nearest_to(x, z, false).z
 
 
+## Is one of its bridges, with a wall along either edge, this near to a place (m, up to REACH)?
+func bridge_within(x: float, z: float, metres: float) -> bool:
+	var span := _bucket(x, z)
+	var here := Vector2(x, z)
+	for i in range(span.x, span.y):
+		var k := _flat_ids[i]
+		if on_deck(k) and Geometry2D.get_closest_point_to_segment(here, Vector2(points[k].x, points[k].z), Vector2(points[k + 1].x, points[k + 1].z)).distance_to(here) < metres:
+			return true
+	return false
+
+
 ## Metres along the line of the place on it nearest to `at`.
 func s_near(at: Vector3) -> float:
 	var best := 0

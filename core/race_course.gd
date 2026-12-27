@@ -32,6 +32,10 @@ const DRY := 1.2
 ## Nobody goes flat out where there is no road.
 const OVER_LAND := 0.65
 const DEEP := 2.2
+## A stunt ramp and the walls of a railway bridge are as solid as a house. No square of open
+## country is crossed whose middle is this near to one (m): then they stand clear of all the room
+## beside the line, however it cuts the corners.
+const OFF_SOLID := 22.0
 ## How far to the left and to the right of the line there is room for someone passing (m).
 ## In a street the line keeps to its own side, and the other side is there too, unless
 ## something is planted down the middle (`_street`); a road is as good as a street.
@@ -432,6 +436,12 @@ func _across(gen: RefCounted, stops: PackedVector3Array, afloat: bool) -> Packed
 func _built_on(gen: RefCounted, p: Vector2) -> bool:
 	if gen.in_city(p.x, p.y):
 		return true
+	if gen.rails and gen.rails.bridge_within(p.x, p.y, OFF_SOLID):
+		return true
+	for ramp: Dictionary in gen.bare:
+		var foot: Vector2 = ramp["at"]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, foot, foot + (ramp["ahead"] as Vector2) * float(ramp["long"]))) < OFF_SOLID:
+			return true
 	if gen.roads == null:
 		return false
 	for one: Dictionary in gen.roads.settlements:
