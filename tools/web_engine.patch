@@ -1,173 +1,23 @@
-What the browser version's engine does otherwise than Godot 4.7.2 (tools/build_template.sh): how the
-programs of the graphics card are made (drivers/gles3).
-- Godot makes four programs for every shader as soon as it is first drawn with, for the case that one
-  of them is needed: here none was, ever, and they were three fifths of all there were. Now each is made
-  when something is drawn with it.
-- Nobody asks after each half of a program whether it worked out, which makes the page wait. That is
-  asked once, of the whole.
-- While openville.later (web/shell.html, set by core/shader_warmth.gd) nobody waits at all: what is
-  drawn with a program that is not there yet is left out of the picture, and the browser goes on making
-  as many at a time as it can (KHR_parallel_shader_compile). openville.asked: how many it is at.
-For another version of Godot: where this does not fit any more the build stops and says so.
+What the engine of the browser version does otherwise than Godot 4.7.2: tools/build_template.sh puts
+this on Godot's source, and stops where it does not fit.
 
---- a/drivers/gles3/shader_gles3.h
-+++ b/drivers/gles3/shader_gles3.h
-@@ -94,6 +94,7 @@
- 			LocalVector<GLint> uniform_location;
- 			LocalVector<GLint> texture_uniform_locations;
- 			bool build_queued = false;
-+			bool asked = false; // Openville: the browser is at it, nobody has asked yet what came of it.
- 			bool ok = false;
- 			Specialization() {
- 				id = 0;
-@@ -107,6 +108,10 @@
- 
- 	void _get_uniform_locations(Version::Specialization &spec, Version *p_version);
- 	void _compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization);
-+#ifdef WEB_ENABLED
-+	bool _comes_later(const Version::Specialization &spec) const;
-+	void _finish_specialization(Version::Specialization &spec, Version *p_version);
-+#endif
- 
- 	void _clear_version(Version *p_version);
- 	void _initialize_version(Version *p_version);
-@@ -209,7 +214,16 @@
- 		} else if (spec->build_queued) {
- 			// Still queued, wait
- 			spec = version->variants[p_variant].getptr(specialization_default_mask);
-+		}
-+
-+#ifdef WEB_ENABLED
-+		if (spec && spec->asked) {
-+			if (_comes_later(*spec)) {
-+				return false;
-+			}
-+			_finish_specialization(*spec, version);
- 		}
-+#endif
- 
- 		if (!spec || !spec->ok) {
- 			WARN_PRINT_ONCE("shader failed to compile, unable to bind shader.");
+The graphics card needs a program for everything drawn in a new way, and the page waits while one is
+made. Godot makes four for every material's shader when it is first drawn with (as it is and many at once, in
+colour and for a shadow, each with everything a material can have switched on), whether something is
+drawn with them or not. Here nothing was: they were three programs in five, and made each new look a
+stumble of four or five programs instead of one. Now all are made as the others always were: when
+something is drawn with them, before it is drawn.
+
+To do without: delete this file and the two lines with "patch" in tools/build_template.sh. Nothing
+else depends on it. The game is the same, with more programs to wait for.
+
 --- a/drivers/gles3/shader_gles3.cpp
 +++ b/drivers/gles3/shader_gles3.cpp
-@@ -39,6 +39,8 @@
- 
- #ifndef WEB_ENABLED
- #include "core/io/file_access.h"
-+#else
-+#include <emscripten.h>
- #endif
- 
- static String _mkid(const String &p_id) {
-@@ -302,7 +304,54 @@
- 	}
- 
- 	glUseProgram(0);
-+}
-+
-+#ifdef WEB_ENABLED
-+// Openville: how many programs the browser is still at, for the page (web/shell.html).
-+static void _count_asked(int p_more) {
-+	static int asked = 0;
-+	asked += p_more;
-+	EM_ASM({ if (window.openville) { window.openville.asked = $0; } }, asked);
-+}
-+
-+// While the page says so (openville.later) nobody waits for the shaders of the scene: what wants one
-+// that is not there yet is left out of the picture.
-+bool ShaderGLES3::_comes_later(const Version::Specialization &spec) const {
-+	static const bool can_tell = GLES3::Config::get_singleton()->extensions.has("GL_KHR_parallel_shader_compile");
-+	if (!can_tell || name != "SceneShaderGLES3" || !EM_ASM_INT({ return window.openville && window.openville.later ? 1 : 0; })) {
-+		return false;
-+	}
-+	GLint done = 0;
-+	glGetProgramiv(spec.id, 0x91B1 /* GL_COMPLETION_STATUS_KHR */, &done);
-+	return done == 0;
-+}
-+
-+void ShaderGLES3::_finish_specialization(Version::Specialization &spec, Version *p_version) {
-+	spec.asked = false;
-+	_count_asked(-1);
-+
-+	GLint status = GL_FALSE;
-+	glGetProgramiv(spec.id, GL_LINK_STATUS, &status);
-+	if (status == GL_FALSE) {
-+		char log[4096] = {};
-+		glGetShaderInfoLog(spec.vert_id, sizeof(log) - 1, nullptr, log);
-+		ERR_PRINT(name + ": vertex shader: " + String::utf8(log));
-+		glGetShaderInfoLog(spec.frag_id, sizeof(log) - 1, nullptr, log);
-+		ERR_PRINT(name + ": fragment shader: " + String::utf8(log));
-+		glGetProgramInfoLog(spec.id, sizeof(log) - 1, nullptr, log);
-+		ERR_PRINT(name + ": linking: " + String::utf8(log));
-+		glDeleteShader(spec.frag_id);
-+		glDeleteShader(spec.vert_id);
-+		glDeleteProgram(spec.id);
-+		spec.id = 0;
-+		ERR_FAIL();
-+	}
-+
-+	_get_uniform_locations(spec, p_version);
-+
-+	spec.ok = true;
- }
-+#endif
- 
- void ShaderGLES3::_compile_specialization(Version::Specialization &spec, uint32_t p_variant, Version *p_version, uint64_t p_specialization) {
- 	spec.id = glCreateProgram();
-@@ -322,7 +371,11 @@
- 		glShaderSource(spec.vert_id, 1, &cstr, &cstr_len);
- 		glCompileShader(spec.vert_id);
- 
-+#ifdef WEB_ENABLED
-+		status = GL_TRUE; // Openville: every question makes the page wait. One is enough: _finish_specialization.
-+#else
- 		glGetShaderiv(spec.vert_id, GL_COMPILE_STATUS, &status);
-+#endif
- 		if (status == GL_FALSE) {
- 			GLsizei iloglen;
- 			glGetShaderiv(spec.vert_id, GL_INFO_LOG_LENGTH, &iloglen);
-@@ -370,7 +423,11 @@
- 		glShaderSource(spec.frag_id, 1, &cstr, &cstr_len);
- 		glCompileShader(spec.frag_id);
- 
-+#ifdef WEB_ENABLED
-+		status = GL_TRUE;
-+#else
- 		glGetShaderiv(spec.frag_id, GL_COMPILE_STATUS, &status);
-+#endif
- 		if (status == GL_FALSE) {
- 			GLsizei iloglen;
- 			glGetShaderiv(spec.frag_id, GL_INFO_LOG_LENGTH, &iloglen);
-@@ -426,6 +483,12 @@
- 
- 	glLinkProgram(spec.id);
- 
-+#ifdef WEB_ENABLED
-+	spec.asked = true;
-+	_count_asked(1);
-+	return;
-+#endif
-+
- 	glGetProgramiv(spec.id, GL_LINK_STATUS, &status);
- 	if (status == GL_FALSE) {
- 		GLsizei iloglen;
-@@ -690,6 +753,11 @@
- 	for (int i = 0; i < variant_count; i++) {
- 		for (KeyValue<uint64_t, Version::Specialization> &kv : p_version->variants[i]) {
- 			if (kv.value.id != 0) {
-+#ifdef WEB_ENABLED
-+				if (kv.value.asked) {
-+					_count_asked(-1);
-+				}
-+#endif
- 				glDeleteShader(kv.value.vert_id);
- 				glDeleteShader(kv.value.frag_id);
- 				glDeleteProgram(kv.value.id);
-@@ -709,9 +777,11 @@
+@@ -709,9 +709,11 @@
  	p_version->variants.reserve(variant_count);
  	for (int i = 0; i < variant_count; i++) {
  		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
-+#ifndef WEB_ENABLED // Openville: four programs for every shader, of which the game draws with none. Each is made when it is drawn with.
++#ifndef WEB_ENABLED // Openville: _version_bind_shader makes each one when something is drawn with it.
  		Version::Specialization spec;
  		_compile_specialization(spec, i, p_version, specialization_default_mask);
  		p_version->variants[i].insert(specialization_default_mask, spec);

@@ -2,7 +2,7 @@
 """How smoothly the browser build runs: plays the route of tests/pace.gd in Chromium and
 says, for each stretch, how long the frames took and what in them took it.
 
-    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--each] [--at-once] [--share=0.5] [--check [--than=build/main [--first=pace]]]
+    python tests/web_pace.py build/pace out [--hollow] [--slow=4] [--quality=browser] [--size=480x270] [--screen=90] [--profile] [--each] [--at-once] [--new-looks] [--share=0.5] [--check [--than=build/main [--first=pace]]]
 
 The build is one with tests/pace.tscn as its main scene (.github/workflows/perf.yml).
 
@@ -15,7 +15,8 @@ Without it the pictures are real and the times are not. --slow slows the page's 
 as Chrome's own tools do for a phone. --screen has it think the screen shows that many
 pictures a second (Chrome's own here shows 60). --profile has Chrome say which functions the time
 goes to, which itself takes time. --each times every script of the game, and says who it was in the longest pictures. --at-once is somebody who presses
-Play as soon as there is something to press: the first minute from there. --share plays only that much of each stretch. --check fails
+Play as soon as there is something to press: the first minute from there. --new-looks has it draw what it never drew before, and fails when that is not
+there in the first picture (not with --hollow). --share plays only that much of each stretch. --check fails
 when the game takes more than LIMITS; with --than, only if it is also dearer than that other
 build, the two played by turns (TURNS), --first being the folder with the first go of this one.
 Every time is in milliseconds.
@@ -91,6 +92,8 @@ COMPARED = ["#### Held against main, by turns on this machine: {order}", "",
             "Whether what is over a limit is this build's doing is told by the mean of these goes: over {slower} times main is too slow. "
             "Over {again} times, both are played again, up to three goes each. (Evened out: as if every picture had the usual number of steps of the game in it.)", "",
             "| what is over a limit | this, as it came | this, evened out | main, evened out | times main | |", "|---|---|---|---|---|---|"]
+# (The last ones are the graphics card's side: a program that did not work out, or was used wrongly.)
+ERRORS = ["SCRIPT ERROR", "PAGE ERROR", "Parse Error", "SHADER ERROR", "shader compilation failed", "Program linking failed", "unable to bind shader", "GL_INVALID", "WebGL: INVALID"]
 PARTS = ["steps", "physics", "scripts", "rest", "draw"]
 # Every turn of the page's own loop: when, and how long it kept the thread.
 WATCH = """(() => {
@@ -215,7 +218,7 @@ def share(values: list, part: float) -> float:
     return sorted(values)[min(int(len(values) * part), len(values) - 1)] if values else 0.0
 
 
-def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float, each: bool, at_once: bool) -> dict:
+def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str, size: tuple, hollow: bool, profiled: bool, screen: float, part: float, each: bool, at_once: bool, new_looks: bool = False) -> dict:
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Isolated, directory=build))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     said, stretches, start = [], [], {}
@@ -240,7 +243,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         page.set_default_timeout(300_000)
         page.on("console", heard)
         page.on("pageerror", lambda error: done.is_set() or said.append(f"PAGE ERROR {error}"))
-        page.add_init_script(f"window.share = {part:g}; window.each = {int(each)}; window.atOnce = {int(at_once)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
+        page.add_init_script(f"window.share = {part:g}; window.each = {int(each)}; window.atOnce = {int(at_once)}; window.newLooks = {int(new_looks)};" + (SCREEN if screen else "") + WATCH.replace("SCREEN", f"{screen:g}") + (HOLLOW if hollow else ""))
         tools = page.context.new_cdp_session(page)
         tools.send("Performance.enable")
         if slow > 1:
@@ -263,7 +266,7 @@ def measure(build: str, out: pathlib.Path, name: str, slow: float, quality: str,
         turns, marks, programs, sounds, start["seen"] = page.evaluate("[turns, marks, window.programs || [], sounds, openville.started]")
         browser.close()
     server.shutdown()
-    errors = [line for line in said if "SCRIPT ERROR" in line or "PAGE ERROR" in line or "Parse Error" in line]
+    errors = [line for line in said if any(sign in line for sign in ERRORS)]
     return {"stretches": stretches, "turns": turns, "marks": marks, "start": start, "programs": programs, "sounds": sounds, "functions": functions, "busy": busy, "errors": errors, "said": said, "done": done.is_set()}
 
 
@@ -524,6 +527,16 @@ def main() -> int:
         table = [f"### {title}", ""] + (told(got) if got["start"].get("moves") else []) + report(got) + got["functions"] + [line for line in got["said"] if line.startswith("EACH ")]
         (out / f"{name}.md").write_text("\n".join(table) + "\n")
         return got, table
+
+    if "new-looks" in options:
+        got = measure(sys.argv[1], out, "new_looks", slow, quality, (480, 270), False, False, 0, 1, False, False, True)
+        looks = [line for line in got["said"] if line.startswith("NEW_LOOK ")]
+        print("\n".join(looks))
+        wrong = got["errors"] + [line for line in looks if not line.startswith("NEW_LOOK PASS")]
+        if wrong or not looks or not got["done"]:
+            print("\n".join(["What is drawn in a way that is new is not there, or not right:"] + wrong + got["said"][-40:]))
+            return 1
+        return 0
 
     if "than" in options:
         builds = {"this": sys.argv[1], "main": options["than"]}

@@ -39,6 +39,6 @@ emsdk/emsdk install "$EMSDK" > /dev/null
 emsdk/emsdk activate "$EMSDK" > /dev/null
 source emsdk/emsdk_env.sh > /dev/null 2>&1
 cd "godot-$GODOT"
-patch -p1 --fuzz=0 < "$patch"
+patch -p1 --fuzz=0 < "$patch"  # (where it does not fit, this ends here)
 ../scons/bin/scons -j"$(nproc)" progress=no warnings=no "${options[@]}"
 cp bin/godot.web.template_release.wasm32.nothreads.zip "$out"
