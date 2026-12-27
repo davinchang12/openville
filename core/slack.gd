@@ -339,7 +339,7 @@ func _come_to_rest(p: PackedVector3Array, lies: bool) -> void:
 			_quiet = 0.0
 			return
 		rests = true
-		if is_instance_valid(_under):
+		if is_instance_valid(_under) and _under.is_inside_tree():
 			on_car = _under
 			_car_at = on_car.global_position
 
@@ -410,7 +410,7 @@ func _feel_below(i: int, at: Vector3) -> void:
 		_up[i] = below["normal"]
 		_level[i] = _up[i].dot(below["position"])
 	for car: Variant in _cars:
-		if is_instance_valid(car):
+		if is_instance_valid(car) and car.is_inside_tree():
 			_feel_car(i, car)
 
 
