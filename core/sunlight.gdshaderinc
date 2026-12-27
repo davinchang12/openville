@@ -62,31 +62,34 @@ float sun_on(vec3 world, vec3 faces, float over, vec2 spot) {
 // x: how much of the sun comes here, y: SPECULAR. (fragment() says so.)
 varying vec2 sunny;
 
-// The engine's own sums (scene.glsl, light_compute), with the sun taken down by the shade.
+// The engine's own sums (scene.glsl, light_compute), with the sun taken down by the shade. (Where none
+// of it comes they would all be worked out for nothing: that is every wall turned from it, and the shade.)
 void light() {
-	float lit = dot(NORMAL, LIGHT);
-	float up = max(lit, 0.0);
-	vec3 comes = LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? sunny.x : 1.0);
+	if (!LIGHT_IS_DIRECTIONAL || sunny.x > 0.0) {
+		float lit = dot(NORMAL, LIGHT);
+		float up = max(lit, 0.0);
+		vec3 comes = LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? sunny.x : 1.0);
 #ifdef SUN_WRAPS
-	float falls = max(0.0, (lit + ROUGHNESS) / ((1.0 + ROUGHNESS) * (1.0 + ROUGHNESS))) / PI;
+		float falls = max(0.0, (lit + ROUGHNESS) / ((1.0 + ROUGHNESS) * (1.0 + ROUGHNESS))) / PI;
 #else
-	float falls = up / PI;
+		float falls = up / PI;
 #endif
 #ifdef SUN_SHINES_THROUGH
-	DIFFUSE_LIGHT += comes * (falls + (1.0 / PI - falls) * BACKLIGHT);
+		DIFFUSE_LIGHT += comes * (falls + (1.0 / PI - falls) * BACKLIGHT);
 #else
-	DIFFUSE_LIGHT += comes * falls;
+		DIFFUSE_LIGHT += comes * falls;
 #endif
-	if (up > 0.0) {
-		vec3 between = normalize(VIEW + LIGHT);
-		float a = ROUGHNESS * ROUGHNESS;
-		float h = clamp(dot(NORMAL, between), 0.0, 1.0);
-		float v = max(dot(NORMAL, VIEW), 0.0001);
-		float k = a / (1.0 - h * h + h * h * a * a);
-		float off = 1.0 - clamp(dot(LIGHT, between), 0.0, 1.0);
-		vec3 f0 = mix(vec3(0.16 * sunny.y * sunny.y), ALBEDO, METALLIC);
-		vec3 edge = f0 + (clamp(50.0 * f0.g, 0.0, 1.0) - f0) * off * off * off * off * off;
-		SPECULAR_LIGHT += comes * edge * (up * k * k / PI * 0.5 / mix(2.0 * up * v, up + v, a) * SPECULAR_AMOUNT);
+		if (up > 0.0) {
+			vec3 between = normalize(VIEW + LIGHT);
+			float a = ROUGHNESS * ROUGHNESS;
+			float h = clamp(dot(NORMAL, between), 0.0, 1.0);
+			float v = max(dot(NORMAL, VIEW), 0.0001);
+			float k = a / (1.0 - h * h + h * h * a * a);
+			float off = 1.0 - clamp(dot(LIGHT, between), 0.0, 1.0);
+			vec3 f0 = mix(vec3(0.16 * sunny.y * sunny.y), ALBEDO, METALLIC);
+			vec3 edge = f0 + (clamp(50.0 * f0.g, 0.0, 1.0) - f0) * off * off * off * off * off;
+			SPECULAR_LIGHT += comes * edge * (up * k * k / PI * 0.5 / mix(2.0 * up * v, up + v, a) * SPECULAR_AMOUNT);
+		}
 	}
 }
 #endif
