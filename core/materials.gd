@@ -53,9 +53,10 @@ const TEXTURE_SIZE := 256
 ## m of ground a street lamp lights, and with what.
 const LAMP_REACH := 9.5
 const LAMP_LIGHT := Color(1.0, 0.66, 0.36)
-## A lamp as a wet street mirrors it, and how wide (m).
+## A lamp as one sees it, how strong it is beside a sign, and how big (half, m).
 const LAMP_SHINES := Color(1.0, 0.78, 0.5)
-const SHINES_WIDE := 2.6
+const LAMP_STRONG := 2.0
+const LAMP_SIZE := Vector2(0.21, 0.05)
 ## The map of what is lit at night: m to a texel.
 const LIT_TEXEL := 2.0
 ## Yards out of town have lamps of their own. People and vehicles are lit by them, not by the
@@ -86,7 +87,15 @@ var _drives := 1.0
 var _lit: Array[ShaderMaterial] = []
 var _lamp_spots: Array[Vector2] = []
 var _glows: Array[Array] = []  # [where, what color, how far] of what else lights the ground
-var _shines: Array[Array] = []  # the same of what a wet street mirrors: signs, shop windows
+## Every lamp, sign and lit shop window of a street, for core/night_lights.gd: [where its middle is,
+## its color and how strong it is, how wide and high (half, m), the way it faces (ZERO: all round), how
+## high it is over the road, how much pavement there is before it (m), whose it is: a shop's (1), which
+## has its shutters down in a great storm, and off whose awning or slab (SHOP) the rain runs, or a
+## traffic light's, along z or x (ALONG_Z, ALONG_X)].
+const SHOP := {"slab": 1.25, "awning": 1.4}
+const ALONG_Z := 10.0
+const ALONG_X := 11.0
+var shines: Array[Array] = []
 var _lit_map: Image
 var _lit_drawn := 0
 ## [its lamps, where they light the ground, the map of that and of what is round it, how much of
@@ -183,6 +192,18 @@ func shade_material() -> Material:
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_cache["shade"] = m
 	return _cache["shade"]
+
+
+## The same for what throws it in place of something finer: a little inside that, or its corners would
+## lie as dark patches on the thing itself.
+func shade_within() -> Material:
+	if not _cache.has("shade_within"):
+		var m := StandardMaterial3D.new()
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.grow = true
+		m.grow_amount = -0.05
+		_cache["shade_within"] = m
+	return _cache["shade_within"]
 
 
 ## The color a material was asked for (white if it goes by vertex).
@@ -295,6 +316,23 @@ func room_material() -> ShaderMaterial:
 	return _shaded("room", [], {})
 
 
+## The haze round lamps, their images in a wet street, and what a car's throw on it
+## (core/night_lights.gd).
+func night_lights_material(cars: bool) -> ShaderMaterial:
+	var key := "night_lights_of_cars" if cars else "night_lights"
+	if not _cache.has(key):
+		_cache[key] = _shaded("night_lights", ["CARS"] if cars else [], {"grain": _grain()})
+	return _cache[key]
+
+
+## Which color the traffic lights show, along z and along x, for their images in the street.
+func show_signals(along_z: Color, along_x: Color) -> void:
+	var both := PackedVector3Array()
+	for one: Color in [along_z.srgb_to_linear(), along_x.srgb_to_linear()]:
+		both.append(Vector3(one.r, one.g, one.b))
+	night_lights_material(false).set_shader_parameter("signals", both)
+
+
 ## A body dressed piece by piece, with prints and tattoos (core/humanoid.gd `dress`).
 func dressed_material() -> ShaderMaterial:
 	return _shaded("person", ["DRESSED"], {})
@@ -321,8 +359,6 @@ func _dress_streets() -> void:
 	m.set_shader_parameter("waiting", float(_paints.get("waiting", 0.0)))
 	m.set_shader_parameter("in_by", Lanes.PAST_PARKED if _paints.has("parked") else 0.0)
 	m.set_shader_parameter("drives", _drives)
-	if _lit_map:
-		m.set_shader_parameter("shines", _textures["shines"])
 
 
 func _road(values: Dictionary, defines: Array = []) -> ShaderMaterial:
@@ -371,12 +407,11 @@ func set_streets(city: Rect2, drives := 1.0, paints := {}) -> void:
 	_paints = paints
 	_lamp_spots.clear()
 	_glows.clear()
-	_shines.clear()
+	shines = []
 	_lit_drawn = 0
 	_yards.clear()
 	_lit_map = Image.create(across.x, across.y, false, Image.FORMAT_RGB8)
 	_textures["lamps"] = ImageTexture.create_from_image(_lit_map)
-	_textures["shines"] = ImageTexture.create_from_image(_lit_map)
 	_light_whoever(_textures["lamps"], _city, false)
 	for m in _lit:
 		light_by_lamps(m)
@@ -384,9 +419,10 @@ func set_streets(city: Rect2, drives := 1.0, paints := {}) -> void:
 		_dress_streets()
 
 
-## A street lamp stands here.
-func add_lamp(at: Vector3) -> void:
+## A street lamp is here, so high over the road.
+func add_lamp(at: Vector3, high: float) -> void:
 	_lamp_spots.append(Vector2(at.x, at.z))
+	add_shine(at, Color(LAMP_SHINES, LAMP_STRONG), LAMP_SIZE, Vector3.ZERO, high)
 
 
 ## A shopfront or a sign lights the ground here at night.
@@ -394,9 +430,10 @@ func add_glow(at: Vector3, color: Color, reach: float) -> void:
 	_glows.append([Vector2(at.x, at.z), color, reach])
 
 
-## A sign or a lit window stands here, that a wet street mirrors at night.
-func add_shine(at: Vector3, color: Color, reach: float) -> void:
-	_shines.append([Vector2(at.x, at.z), color, reach])
+## A sign or a lit window is here, that has a haze round it and that a wet street mirrors (see
+## `shines`).
+func add_shine(at: Vector3, color: Color, size: Vector2, faces: Vector3, high: float, walk := 0.0, whose := 0.0) -> void:
+	shines.append([at, color, size, faces, high, walk, whose])
 
 
 ## Is there a street lamp that near (m, along the ground)?
@@ -411,16 +448,12 @@ func lamp_near(at: Vector3, reach: float) -> bool:
 ## Draws the map of what is lit at night: the same picture for every surface, so a wall, the
 ## road and whoever stands on it are in the same pool of light.
 func _draw_lamps() -> void:
-	_lit_drawn = _lamp_spots.size() + _glows.size() + _shines.size()
+	_lit_drawn = _lamp_spots.size() + _glows.size()
 	var lamps: Array[Array] = _glows.duplicate()
 	for spot in _lamp_spots:
 		lamps.append([spot, LAMP_LIGHT, LAMP_REACH])
 	_lit_map = _map_of(lamps, _city.position, _lit_map.get_size())
 	(_textures["lamps"] as ImageTexture).update(_lit_map)
-	lamps = _shines.duplicate()
-	for spot in _lamp_spots:
-		lamps.append([spot, LAMP_SHINES, SHINES_WIDE])
-	(_textures["shines"] as ImageTexture).update(_map_of(lamps, _city.position, _lit_map.get_size()))
 
 
 ## `under`: another map with what is lit already, whose texel `at` is the first of this one.
@@ -531,8 +564,19 @@ func set_night(amount: float) -> void:
 	RenderingServer.global_shader_parameter_set("city_night", night)
 	for m in _lamps:
 		_light(m)
-	if night > 0.02 and _lit_map and _lit_drawn != _lamp_spots.size() + _glows.size() + _shines.size():
+	if night > 0.02 and _lit_map and _lit_drawn != _lamp_spots.size() + _glows.size():
 		_draw_lamps()
+
+
+## How late it is for those who go to bed: 0 all evening, 1 in the small hours.
+var late := 0.0
+
+
+func set_late(amount: float) -> void:
+	if absf(amount - late) < 0.004 and amount != 0.0:
+		return
+	late = amount
+	RenderingServer.global_shader_parameter_set("city_late", late)
 
 
 func _light(m: StandardMaterial3D) -> void:

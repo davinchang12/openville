@@ -25,6 +25,7 @@ uniform vec3 plate_ink = vec3(0.02);
 uniform vec3 plate_field = vec3(0.9);
 uniform vec3 plate_band = vec3(0.5);
 varying flat vec4 number;
+varying flat float alight;  // 0: nobody is at the wheel, and the lamps are off (Plates.DARK)
 
 /** How much of a line of the pattern is here, once it is too fine for the picture the share of it there is. */
 float line_of(float along, float share) {
@@ -54,6 +55,8 @@ void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	place = VERTEX;
 	number = INSTANCE_CUSTOM;
+	alight = number.w > 63.5 ? 0.0 : 1.0;
+	number.w = mod(number.w, 64.0);
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
 
@@ -66,15 +69,23 @@ void fragment() {
 	bool lamp = finish.r > 0.12 && finish.r < 0.37;
 	vec3 color = max(COLOR.rgb, vec3(0.0));  // (at the rim of a face it is guessed from beyond it)
 	NORMAL = sound(NORMAL, VIEW);
+	if (air_now.x > 0.05 && fwidth(place.x) + fwidth(place.z) < 0.03) {
+		// Rain strikes the roof and the bonnet: small rings run over what they mirror.
+		float top = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
+		if (top > 0.5) {
+			vec2 struck = rings_at(place.xz * 2.2) * 0.3;
+			NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(struck.x, 0.0, struck.y, 0.0)).xyz);
+		}
+	}
 	vec3 way = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 	float edge = glance(NORMAL, VIEW);
-	vec3 shine = glow * (0.3 + max(city_night, air_now.w * 0.7) * 4.0);  // (on in the rain and in fog too)
+	vec3 shine = glow * (0.3 + alight * max(city_night, air_now.w * 0.7) * 4.0);  // (on in the rain and in fog too)
 	if (glass) {
 		// Dark, as a cabin is from outside, and the sky on it.
 		color = color * 0.16;
 		shine += mirrored(way, 0.0) * (0.16 + 0.84 * edge);
 		if (finish.r > 0.56) {
-			shine += vec3(0.5, 0.42, 0.28) * city_night;
+			shine += vec3(0.5, 0.42, 0.28) * city_night * alight;
 		}
 	} else if (lamp) {
 		// Upright flutes in a clear lens.
@@ -83,8 +94,8 @@ void fragment() {
 		color *= 0.75 + 0.3 * bowl;
 		shine = shine * (0.75 + 0.4 * bowl) + mirrored(way, 0.0) * (0.07 + 0.8 * edge);
 	} else {
-		// Dust off the road, up to the sills.
-		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), smoothstep(0.12, 0.62, place.y));
+		// Dust off the road, up to the sills; washed off in the wet, and all of it a little deeper.
+		color *= mix(vec3(0.8, 0.77, 0.72), vec3(1.0), max(smoothstep(0.12, 0.62, place.y), city_wet * 0.8)) * (1.0 - 0.14 * city_wet);
 		if (finish.a > 0.9) {
 			color *= plate(place.xz, UV.y, fwidth(place.x));
 		} else if (finish.a > 0.5) {
@@ -95,7 +106,7 @@ void fragment() {
 			color *= mix(0.12, 1.5, line_of(place.y / 0.036, 0.42));
 		}
 		if (finish.r > 0.03 && finish.r < 0.12) {
-			shine += color * vec3(0.72, 0.65, 0.52) * city_night;
+			shine += color * vec3(0.72, 0.65, 0.52) * city_night * alight;
 		}
 	}
 #ifdef HIGH

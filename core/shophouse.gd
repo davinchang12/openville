@@ -123,6 +123,14 @@ func build(p_kit: RefCounted, p_width: float, p_floors: int, shop_name: String, 
 		kit.in_turn(_sign.bind(shop_name))
 
 
+## The look a shophouse has that stands there: the first that its own dice say (see `build`).
+static func look_at_place(style: Dictionary, at: Vector3) -> Dictionary:
+	var dice_of_its_own := RandomNumberGenerator.new()
+	dice_of_its_own.seed = hash(["shophouse", Vector3i((at * 10.0).round())])
+	var options: Array = style.get("facades", ["ruko"])
+	return LOOKS[options[dice_of_its_own.randi() % options.size()]]
+
+
 func choose(options: Array) -> Variant:
 	return options[own.randi() % options.size()]
 

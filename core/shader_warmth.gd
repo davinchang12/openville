@@ -53,10 +53,13 @@ func setup(world: Node) -> void:
 	_specks.mesh = _speck
 	_specks.instance_count = 1
 	_specks.set_instance_transform(0, Transform3D())
-	var looks := _looks(world)
-	for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
-		for look: Array in looks:
-			_todo.append(look + [way])
+	_kept = _later(world)
+	var streets := _once(_of_a_city())
+	var looks := _looks(world, streets)
+	for some: Array in [streets.values(), looks.values()]:
+		for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
+			for look: Array in some:
+				_todo.append(look + [way])
 	_show_flat(world)
 	for way in [BY_BEAM, BY_BOTH]:
 		var beam := SpotLight3D.new()
@@ -128,9 +131,18 @@ static func _place(way: int) -> Vector3:
 	return Vector3((way - 1.5) * APART, 0, 0)
 
 
-## Every look something in the world has, once: [a material that has it (for words, what
-## counts of them), many at once].
-static func _looks(world: Node) -> Array[Array]:
+## What some materials look like, each look once: what tells it from others -> [a material that has
+## it, many at once].
+static func _once(materials: Array[Material], many := false) -> Dictionary:
+	var out := {}
+	for material in materials:
+		out[[_look(material), many]] = [material, many]
+	return out
+
+
+## Every look something in the world has, once, but for `known`: likewise (for words, what counts
+## of them instead of a material).
+static func _looks(world: Node, known: Dictionary) -> Dictionary:
 	var found := {}
 	for one: GeometryInstance3D in world.find_children("*", "GeometryInstance3D", true, false):
 		if one is Label3D:
@@ -153,19 +165,17 @@ static func _looks(world: Node) -> Array[Array]:
 		for material in used:
 			if material:
 				found[[_look(material), not one is MeshInstance3D]] = [material, not one is MeshInstance3D]
-	_kept = _later(world)
-	for material in _kept:
-		for many in [false, true]:
-			found[[_look(material), many]] = [material, many]
-	for material in _of_a_city():
-		found[[_look(material), false]] = [material, false]
-	var out: Array[Array] = []
-	out.assign(found.values())
-	return out
+	for many: bool in [false, true]:
+		found.merge(_once(_kept, many))
+	for look: Array in known:
+		found.erase(look)
+	return found
 
 
 ## What the blocks of a city are drawn with (core/city_block.gd, core/city_far.gd): hardly
-## any of them stands yet when the title opens.
+## any of them stands yet when the title opens. These come first, for whoever is quick to leave the
+## title goes out into a street: with the houses afar near the end of the list, one time in two they
+## stopped the game at the first lamp and searchlight that reached one of them.
 static func _of_a_city() -> Array[Material]:
 	var out: Array[Material] = [Materials.built_material(), Materials.far_material(), Materials.street_material(), Materials.shade_material()]
 	for kind: String in Materials.SURFACES.keys() + Materials.GLOWING + ["lacquer", "metal", "asphalt"]:
