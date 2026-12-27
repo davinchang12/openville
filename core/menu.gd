@@ -40,6 +40,9 @@ const WAITS := 6.0
 const LONGEST_DARK := 4000
 ## How long it takes to get dark (s).
 const GETS_DARK := 0.25
+## A device that makes fewer pictures a second than that builds in long ones while it is dark because you
+## were put down elsewhere. (Any other has the street in half a second as it is, with none of them late.)
+const IN_LONG_ONES_BELOW := 40.0
 
 var _world: Node
 var _shade: Control
@@ -278,7 +281,8 @@ func wake_up_elsewhere() -> void:
 	_veil.color.a = 1.0
 	if _world.city:
 		_world.city.set("unhurried", true)
-		_world.city.set("unseen", true)
+		if Screen.between > 1.0 / IN_LONG_ONES_BELOW:
+			_world.city.set("unseen", true)
 	_world.player.away = true
 	await _until_it_is_there()
 	_dark -= 1
