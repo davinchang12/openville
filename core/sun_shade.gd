@@ -59,6 +59,9 @@ const LOOK := 0.5
 ## What wants drawing is asked for no more often than this (s), and so many of it at once.
 const ASK := 0.05
 const AT_ONCE := 5
+## Narrower than this (m) and what is solid throws none: a pole is less than the maps can tell, and would
+## stand in nobody's shade but its own.
+const NARROW := 1.0
 
 ## Whether anybody needs it: whoever sets the world up says so, before there is a city.
 static var wanted := false
@@ -155,6 +158,8 @@ static func begin(p_wanted: bool) -> void:
 ## over the ground (m). dark: 0 for a house of the city, whose shade is known at every height; for
 ## anything else how much of the sun it takes from the ground and whoever is on it.
 static func add_box(foot: Transform3D, size: Vector3, low := 0.0, dark := 0.0) -> void:
+	if dark <= 0.0 and maxf(size.x, size.z) < NARROW:
+		return
 	var high := low + size.y if dark > 0.0 else foot.origin.y + size.y
 	_put(_thin if dark > 0.0 else _solid, foot.origin, high,
 			_packed(BOX, foot.origin, foot.basis.x.normalized() * size.x * 0.5, foot.basis.z.normalized() * size.z * 0.5, low, high, dark))
@@ -175,10 +180,13 @@ static func add_tree(at: Vector3, palm: bool) -> void:
 
 ## One of a building's big boxes (core/city_buildings.gd, masses).
 static func add_mass(lot_at: Transform3D, m: Dictionary) -> void:
-	if int(m["look"]) == Buildings.SHINES or m.has("shape"):
-		return
 	var foot := lot_at * Transform3D(Basis(), m["at"])
 	var size: Vector3 = m["size"]
+	if m.has("tall") and m["solid"]:  # (the lowest of a stack of containers, for all of it: core/yards.gd)
+		add_box(foot, Vector3(size.x, m["tall"], size.z))
+		return
+	if int(m["look"]) == Buildings.SHINES or m.has("shape"):
+		return
 	if not m["solid"] and foot.origin.y > 3.0:
 		add_box(foot, size, foot.origin.y, 0.9)
 		return

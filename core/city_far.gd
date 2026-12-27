@@ -147,7 +147,7 @@ func _over_the_door(lot: Dictionary, style: Dictionary) -> void:
 	match String(lot["kind"]):
 		"shop", "hall":
 			if Shophouse.look_at_place(style, at.origin)["canopy"] in ["slab", "awning"]:
-				SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 2.5, -0.55)), Vector3(wide, 0.7, 1.4), 2.5, 0.92)
+				SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 2.5, -0.7)), Vector3(wide, 0.7, 1.7), 2.5, 0.92)  # (a hand further out than it is: what lies at the wall's foot is narrower than a texel)
 		"hotel":
 			SunShade.add_box(at * Transform3D(Basis(), Vector3(0, 3.66, -1.2)), Vector3(wide - 0.3, 0.34, 3.0), 3.66, 0.92)
 		"club":

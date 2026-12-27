@@ -66,6 +66,11 @@ func _on_a_wall(t: Node) -> void:
 			"a house throws none on its own sunny wall, but fully behind the other")
 	SunShade.add_box(Transform3D(Basis(), Vector3(0, 0, 40)), Vector3(20, 60, 20))
 	t.check(SunShade.reaches(Vector2(0, 8), to_sun) > EYES, "the house over the way does (%.0f m up)" % SunShade.reaches(Vector2(0, 8), to_sun))
+	SunShade.add_box(Transform3D(Basis(), Vector3(200, 0, 0)), Vector3(0.3, 9, 0.3))
+	t.check(SunShade.reaches(Vector2(200, 0), to_sun) < 0.0 and SunShade.reaches(Vector2(200, -0.3), to_sun) < 0.0, "a pole does not stand in its own shade")
+	SunShade.add_mass(Transform3D(Basis(), Vector3(300, 0, 0)), {"at": Vector3.ZERO, "size": Vector3(6.0, 2.5, 2.5), "look": 0, "solid": true, "shape": [], "tall": 10.4})
+	var behind := SunShade.reaches(Vector2(300, -4), to_sun)
+	t.check(behind > 7.0 and behind < 8.0, "a stack of containers throws the shade of all of it (%.1f m up)" % behind)
 
 
 ## Every street of the city, a step out from its houses.
