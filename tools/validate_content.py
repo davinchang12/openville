@@ -668,6 +668,7 @@ def check_plan(path: Path, city: dict, palette: set, vehicles: dict) -> None:
             for color in district.get("dress", {}).get(key, []):
                 if color not in palette:
                     err(path, f"{where}.dress.{key}: '{color}' is not in content/palette.json")
+        check_worn(path, f"{where}.dress.style", district.get("dress", {}).get("style"))
         if not is_number(district.get("prices", 1)) or not 0.5 <= district.get("prices", 1) <= 3:
             err(path, f"{where}.prices must be how dear its rooms are, 0.5 to 3")
         for vid in district.get("vehicles", []):
@@ -973,6 +974,14 @@ def check_clothes(path: Path, d: dict, palette: set) -> None:
         err(path, f"print must be one of {sorted(PRINTS)}")
 
 
+def check_worn(path: Path, where: str, name) -> None:
+    """What people have on somewhere, if a file says it: one of WEARS in core/wardrobe.gd."""
+    source = (Path(__file__).resolve().parent.parent / "core" / "wardrobe.gd").read_text()
+    known = set(re.findall(r'^\t"(\w+)": \{$', source.split("const WEARS := {")[1].split("\n}")[0], re.M))
+    if name is not None and name not in known:
+        err(path, f"{where} has unknown '{name}' (known: {sorted(known)})")
+
+
 def check_room(path: Path, d: dict, palette: set, clothes: dict) -> None:
     kinds = set(re.findall(r"^static func ([a-z]\w*)\(", (Path(__file__).resolve().parent.parent / "core" / "furniture.gd").read_text(), re.M))
 
@@ -982,6 +991,7 @@ def check_room(path: Path, d: dict, palette: set, clothes: dict) -> None:
                 if not (re.fullmatch(r"#[0-9a-fA-F]{6}", value) or value in palette):
                     err(path, f"{where}.{key} '{value}' is neither \"#rrggbb\" nor in content/palette.json")
 
+    check_worn(path, "wardrobe", d.get("wardrobe"))
     for key in ("walls", "floor"):
         colors_of(key, d.get(key, {}))
     if "hours" in d and not is_numbers(d["hours"], 2):
@@ -1158,6 +1168,7 @@ def main() -> int:
         check_building_looks(path, buildings)
         check_street_paint(path, region.get("city", {}))
         check_plates(path, region.get("plates", {}))
+        check_worn(path, "npc_wardrobe", region.get("npc_wardrobe"))
         colors = list(buildings.get("wall_colors", [])) + list(buildings.get("trim_colors", [])) + region.get("npc_colors", []) + region.get("npc_skins", [])
         colors += [c for c in buildings.get("awning_colors", []) if c != "stripe"]
         for pair in buildings.get("sign_colors", []):
