@@ -64,6 +64,7 @@ var _armour: ProgressBar
 ## Speedometer, beside the minimap, while driving: "42 mph" (region "speed_unit": "mph" or "km/h").
 var _speed: Label
 var _speed_in := 0.0
+var _settles_in := 0  # goes until it looks where they go
 ## Wanted stars, top-right under the money; they blink while no officer can see you.
 var _stars: Control
 var _stars_at := Vector2.ZERO
@@ -590,7 +591,9 @@ func _process(delta: float) -> void:
 	_subtitle.modulate.a = clampf(_subtitle_time * 2.0, 0.0, 1.0)
 	_notice_time -= delta
 	_notice.modulate.a = clampf(_notice_time, 0.0, 1.0)
-	if Engine.get_process_frames() % SETTLES_EVERY == 0:
+	_settles_in -= 1
+	if _settles_in <= 0:
+		_settles_in = SETTLES_EVERY
 		if _board and _board.box() != _board_was:
 			_board_was = _board.box()
 			_place()
