@@ -1,0 +1,7 @@
+extends RefCounted
+## (Scout only.) What pieces of work take, by name, in the picture there is now (µs), callers with what they call.
+static var now := {}
+
+
+static func add(what: String, from: int) -> void:
+	now[what] = int(now.get(what, 0)) + Time.get_ticks_usec() - from
