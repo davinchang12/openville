@@ -95,11 +95,11 @@ func _spare(eye: Vector3, boat: Node3D) -> Wake:
 	return furthest
 
 
-## What there will be to draw (core/shader_warmth.gd).
-func looks() -> Array[Material]:
+## What there will be to draw, and whether many at once (core/shader_warmth.gd).
+func looks() -> Dictionary:
 	var foam := ShaderMaterial.new()
 	foam.shader = preload("res://core/wake.gdshader")
-	return [foam, _drops_look()]
+	return {foam: false, _drops_look(): true}
 
 
 func _make() -> Wake:
