@@ -17,6 +17,7 @@ func run(look: Node) -> void:
 	if _main.city == null or not _main.city.has_method("settle"):
 		return
 	look._sky_now("clear", 0.0)
+	_other_ways()
 	await _down_a_street()
 	await _elsewhere()
 	await _out_of_town()
@@ -24,9 +25,26 @@ func run(look: Node) -> void:
 	_main.day_night.set_time(16.0)
 
 
+## What the shade costs is held against: --cast, the engine's own shadow map as small as it goes and only
+## for what is near; --none, no map at all but the shaders as they are.
+func _other_ways() -> void:
+	var asked := OS.get_cmdline_user_args()
+	if asked.has("--cast"):
+		var sun: DirectionalLight3D = _main.day_night.sun
+		sun.shadow_enabled = true
+		sun.directional_shadow_max_distance = 60.0
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		RenderingServer.directional_shadow_atlas_set_size(1024, true)
+	var by_day := _main.find_child("SunShade", true, false)
+	if asked.has("--none") and by_day:
+		by_day.free()
+		SunShade.begin(false)
+		RenderingServer.global_shader_parameter_set("shade_now", Vector4.ZERO)
+
+
 func _shot(called: String, from: Vector3, to: Vector3, fov: float, timed := false) -> void:
 	await _look._shot("sun_" + called, from, to, fov)
-	if timed and OS.get_cmdline_user_args().has("--time"):
+	if timed and (_look._only == "" or ("sun_" + called).begins_with(_look._only)) and OS.get_cmdline_user_args().has("--time"):
 		await _time(called)
 
 
@@ -41,16 +59,16 @@ func _down_a_street() -> void:
 		var p := a + dir * along + Vector2(-dir.y, dir.x) * across
 		return Vector3(p.x, up, p.y)
 	await _look._go(at.call(14.0, 9.0, 0.2))
-	for hour: float in [8.0, 10.0, 12.0, 14.0, 16.0, 17.0, 18.0]:
+	for hour: float in [8.0, 10.0, 12.0, 14.0, 16.0, 17.0, 18.0, 22.0]:
 		_main.day_night.set_time(hour)
-		await _shot("street_%02d" % int(hour), at.call(1.0, 1.2, 1.7), at.call(30.0, 0.4, 3.6), 65, hour in [12.0, 17.0])
-		if SunShade.wanted:
+		await _shot("street_%02d" % int(hour), at.call(1.0, 1.2, 1.7), at.call(30.0, 0.4, 3.6), 65, hour in [12.0, 17.0, 22.0])
+		if SunShade.wanted and hour < 20.0:
 			_hold_against("%02d" % int(hour))
 	_main.day_night.set_time(12.0)
 	_look._sky_now("overcast", 0.0)
 	await _shot("street_overcast", at.call(1.0, 1.2, 1.7), at.call(30.0, 0.4, 3.6), 65)
 	_look._sky_now("clear", 0.0)
-	_main.day_night.set_time(14.0)
+	_main.day_night.set_time(10.5)
 	await _shot("awning", at.call(20.0, 5.6, 1.6), at.call(30.0, 8.6, 1.5), 65)
 	if SunShade.wanted:
 		await _half_in_it(at)
@@ -74,7 +92,7 @@ func _half_in_it(at: Callable) -> void:
 				await _look._wait(40)
 				here = _main.player.global_position
 				var side := to_sun.cross(Vector3.UP).normalized()
-				await _shot("half", here + side * 3.6 + Vector3.UP * 1.5, here + Vector3.UP * 0.9, 50)
+				await _shot("half", here + side * 2.4 + Vector3(to_sun.x, 0, to_sun.z).normalized() * 2.8 + Vector3.UP * 1.5, here + Vector3.UP * 0.9, 50)
 				_main.player.visible = false
 				return
 	_look._not_drawn("sun_half", "nobody stands at an edge of the shade")

@@ -9,6 +9,7 @@ const EYES := 1.6
 
 func run(t: Node) -> void:
 	var high := Materials.high_quality
+	t.small_bayport(false)
 	Materials.high_quality = false  # (as in a browser)
 	var world: Node = await t.world()
 	Materials.high_quality = high

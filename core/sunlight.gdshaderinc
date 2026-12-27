@@ -20,7 +20,7 @@ const float SHADE_FAR_WIDE = 1600.0;
 
 float shade_in(vec3 map, float high, float over) {
 	float reaches = (map.b < 0.97 ? map.b * 16.0 : map.g * 260.0) - 4.0;
-	float solid = 1.0 - smoothstep(-0.5, 0.5, reaches - high);
+	float solid = 1.0 - smoothstep(-0.18, 0.18, reaches - high);
 	return solid * mix(1.0, map.r, smoothstep(5.0, 3.4, over));
 }
 

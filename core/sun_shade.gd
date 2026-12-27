@@ -149,15 +149,15 @@ static func add_box(foot: Transform3D, size: Vector3, low := 0.0, dark := 0.0) -
 
 ## A tree: how wide its crown is (half, m), from where to where up it goes, and what it is like.
 static func crown(at: Vector3, wide: float, low: float, high: float, palm := false) -> PackedFloat32Array:
-	return _packed(PALM if palm else CROWN, at, Vector3(wide, 0, 0), Vector3(0, 0, wide), low, high, 0.85 if palm else 0.8)
+	return _packed(PALM if palm else CROWN, at, Vector3(wide, 0, 0), Vector3(0, 0, wide), low, high, 0.95 if palm else 0.92)
 
 
 static func add_tree(at: Vector3, palm: bool) -> void:
 	if palm:
-		_put(_thin, at, 7.6, crown(at, 2.5, 6.6, 7.6, true))
+		_put(_thin, at, 7.6, crown(at, 3.4, 6.4, 7.6, true))
 		add_box(Transform3D(Basis(), at), Vector3(0.45, 7.2, 0.45), 0.0, 0.6)
 	else:
-		_put(_thin, at, 7.2, crown(at, 2.5, 2.9, 7.2))
+		_put(_thin, at, 7.2, crown(at, 2.8, 2.9, 7.2))
 
 
 ## One of a building's big boxes (core/city_buildings.gd, masses).

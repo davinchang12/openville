@@ -113,12 +113,12 @@ void fragment() {
 		float out_from = length(on);
 		if (what.w == PALM) {
 			float frond = cos(atan(on.y, on.x) * 9.0 + stands.w * 6.28) * 0.5 + 0.5;
-			dark = smoothstep(1.02, 0.86, out_from) * mix(1.0, smoothstep(0.1, 0.65, frond), smoothstep(0.12, 0.6, out_from));
+			dark = smoothstep(1.02, 0.86, out_from) * mix(1.0, smoothstep(0.05, 0.45, frond), smoothstep(0.2, 0.75, out_from));
 		} else {
 			float ragged = lump(at * 0.8 + stands.w * 91.0);
 			dark = smoothstep(1.08, 0.82, out_from + (ragged - 0.5) * 0.35);
 			// (Spots of sun, where leaves leave room for it.)
-			dark *= 1.0 - 0.85 * smoothstep(0.56, 0.74, lump(at * 1.15 + stands.w * 57.0)) * step(texel, 1.0);
+			dark *= 1.0 - 0.75 * smoothstep(0.6, 0.78, lump(at * 1.15 + stands.w * 57.0)) * step(texel, 1.0);
 		}
 	}
 	ALBEDO = as_it_is(vec3(1.0 - dark * what.z, 1.0, 1.0));
@@ -130,7 +130,7 @@ void fragment() {
 		reaches = what.y - off * sun.z;
 		// (Softer the further off what throws it is. Wider than the thing by a hand, or the sun would
 		// come in between two houses that stand wall to wall.)
-		float soft = max(0.2 + off * 0.012, texel * 0.5);
+		float soft = max(0.1 + off * 0.01, texel * 0.4);
 		float in_it = 0.3 - beside;
 		reaches = min(reaches, 0.5 + (in_it > 0.0 ? in_it * 40.0 : in_it / soft * 0.5));
 		// Nor does it begin before the wall the sun is on.
