@@ -32,6 +32,16 @@ const DRY := 1.2
 ## Nobody goes flat out where there is no road.
 const OVER_LAND := 0.65
 const DEEP := 2.2
+## A stunt ramp is as solid as a house. No square of open country is crossed whose middle is
+## this near to one (m): then it stands clear of all the room beside the line, however that cuts
+## the corners.
+const OFF_RAMPS := 22.0
+## So far (m) the line bends out round the end of a railway bridge's wall, unless that is so high
+## over the ground that one goes under it. (Not whole squares: the line has to be crossed
+## somewhere, and is a bridge for much of the way.) Bent out and drawn smooth in turn, so often.
+const OFF_WALLS := 8.6
+const HIGH_WALL := 3.5
+const BENT_OUT := 24
 ## How far to the left and to the right of the line there is room for someone passing (m).
 ## In a street the line keeps to its own side, and the other side is there too, unless
 ## something is planted down the middle (`_street`); a road is as good as a street.
@@ -101,6 +111,8 @@ func lay(world: Node, def: Dictionary) -> bool:
 		if way in ["country", "water"]:
 			part = _no_dead_ends(part)
 		part = _smooth(part, int(SMOOTH.get(way, 0)))
+		if way == "country" and world.world_gen.rails:
+			part = _round_walls(world.world_gen, part)
 		if not _rooms.is_empty():
 			# (The corners are cut since: the shares of the way are what stays.)
 			var share := _long(part) / float(_rooms[-1][0])
@@ -432,6 +444,10 @@ func _across(gen: RefCounted, stops: PackedVector3Array, afloat: bool) -> Packed
 func _built_on(gen: RefCounted, p: Vector2) -> bool:
 	if gen.in_city(p.x, p.y):
 		return true
+	for ramp: Dictionary in gen.bare:
+		var foot: Vector2 = ramp["at"]
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, foot, foot + (ramp["ahead"] as Vector2) * float(ramp["long"]))) < OFF_RAMPS:
+			return true
 	if gen.roads == null:
 		return false
 	for one: Dictionary in gen.roads.settlements:
@@ -500,6 +516,39 @@ func _smooth(points: PackedVector3Array, times: int) -> PackedVector3Array:
 			points[k] = was[k] * 0.5 + (was[posmod(k - 1, last)] + was[k + 1]) * 0.25
 		if closed:
 			points[last] = points[0]
+	return points
+
+
+func _round_walls(gen: RefCounted, points: PackedVector3Array) -> PackedVector3Array:
+	var box := Rect2(points[0].x, points[0].z, 0.0, 0.0)
+	for p in points:
+		box = box.expand(Vector2(p.x, p.z))
+	# Which of the points come near one at all, and near which: the others are not asked again.
+	var by := {}
+	for wall: PackedVector2Array in gen.rails.walls_in(box.grow(OFF_WALLS + STEP), HIGH_WALL):
+		for k in range(1, points.size() - 1):
+			var here := Vector2(points[k].x, points[k].z)
+			if here.distance_to(wall[0]) < OFF_WALLS * 3.0 or here.distance_to(wall[1]) < OFF_WALLS * 3.0:
+				by.get_or_add(k, []).append(wall)
+	for time in BENT_OUT:
+		var moved := false
+		for k: int in by:
+			var here := Vector2(points[k].x, points[k].z)
+			var nearest := Vector2.INF
+			for wall: PackedVector2Array in by[k]:
+				var on := Geometry2D.get_closest_point_to_segment(here, wall[0], wall[1])
+				if on.distance_squared_to(here) < nearest.distance_squared_to(here):
+					nearest = on
+			if nearest.distance_to(here) < OFF_WALLS:
+				here = nearest + (here - nearest).normalized() * OFF_WALLS
+				points[k] = Vector3(here.x, points[k].y, here.y)
+				moved = true
+		if not moved:
+			break
+		if time < BENT_OUT - 1:
+			points = _smooth(points, 1)
+	for k: int in by:
+		points[k].y = gen.height(points[k].x, points[k].z)
 	return points
 
 

@@ -75,9 +75,9 @@ const ALL := {
 	"leads": "res://core/leads.gd",
 	"street_talk": "res://core/street_talk.gd",
 	"lead_ride": "res://core/lead_ride.gd",
+	"stunt_jumps": "res://core/stunt_jumps.gd",  # (the races go round its ramps)
 	"races": "res://core/races.gd",
 	"pastimes": "res://core/pastimes.gd",
-	"stunt_jumps": "res://core/stunt_jumps.gd",
 	"finds": "res://core/finds.gd",
 	"completion": "res://core/completion.gd",
 	"flight_school": "res://core/flight_school.gd",

@@ -1,0 +1,28 @@
+What the engine of the browser version does otherwise than Godot 4.7.2: tools/build_template.sh puts
+this on Godot's source, and stops where it does not fit.
+
+The graphics card needs a program for everything drawn in a new way, and the page waits while one is
+made. Godot makes four for every material's shader when it is first drawn with (as it is and many at
+once, in colour and for a shadow, each with all a material can have switched on), whether something is
+drawn with them or not. Of the 192 it made for a drive through the city one was used, by the engine
+itself at its start. The others were three programs in five of all there were, and made a new look a
+stumble of five programs instead of one. Now all are made as the rest always were: when something is
+drawn with them, before it is drawn. (tests/web_pace.py --new-looks: nothing is missing for it.)
+
+To do without: delete this file and the two lines with "patch" in tools/build_template.sh. Nothing
+else depends on it. The game is the same, with more programs to wait for.
+
+--- a/drivers/gles3/shader_gles3.cpp
++++ b/drivers/gles3/shader_gles3.cpp
+@@ -709,9 +709,11 @@
+ 	p_version->variants.reserve(variant_count);
+ 	for (int i = 0; i < variant_count; i++) {
+ 		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
++#ifndef WEB_ENABLED // Openville: _version_bind_shader makes each one when something is drawn with it.
+ 		Version::Specialization spec;
+ 		_compile_specialization(spec, i, p_version, specialization_default_mask);
+ 		p_version->variants[i].insert(specialization_default_mask, spec);
++#endif
+ 	}
+ 	if (use_cache) {
+ 		_save_to_cache(p_version);

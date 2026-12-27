@@ -42,6 +42,7 @@ func run(p_t: Node) -> void:
 	await _stopped_on_its_way_out()
 	await _road_shut()
 	await _boxed_in()
+	await _boxed_in_at_a_light()
 	await _junction()
 	await _queue()
 	await _on_foot_in_the_lane()
@@ -606,6 +607,61 @@ func _boxed_in() -> void:
 	t.check(steps > 1200 and steps < 4800, "boxed in between cars left standing, a driver waits, and then shoulders the one ahead over and drives on (after %.0f s, %s)" % [steps / 60.0, [_along(car), car.speed, car.mind.gap, car.mind.waited, car.mind.backing()] if is_instance_valid(car) else "gone"])
 	t.check(ahead.global_position.distance_to(spot) > 0.5 and ahead.health == 100.0 and ahead._model.body.dents.is_empty() and absf(ahead.global_position.y - spot.y) < 0.4,
 			"which is moved over and none the worse for it (%.1f m, health %.0f, %.2f m up)" % [ahead.global_position.distance_to(spot), ahead.health, ahead.global_position.y - spot.y])
+	for one: Variant in [car, ahead, beside, behind]:
+		if is_instance_valid(one):
+			one.free()
+	await t.frames(2)
+
+
+## The same before a light: how long the empty car has stood there counts at red too, though it is
+## not moved until the way beyond it is free.
+func _boxed_in_at_a_light() -> void:
+	const PATIENCE := 32.0
+	var line: PackedVector3Array = main.traffic.lanes.lines[_lane()]
+	var way := (line[-1] - line[0]).normalized()
+	var here: float = line[0].distance_to(line[-1])
+	var clock: float = main.traffic.signal_time
+	var lit := {}  # (what the light is for that lane -> a time when it is; the traffic's clock stands here)
+	for k in 26:
+		main.traffic.signal_time = k + 0.5
+		lit.get_or_add(main.traffic.signal_for("x" if absf(way.x) > absf(way.z) else "z"), k + 0.5)
+	# Somebody at the wheel ahead only waits for the light: behind them one waits as well.
+	main.traffic.signal_time = lit["red"]
+	var waits: Array[Node3D] = [_driver("base.hatchback", here - 12.0), _driver("base.hatchback", here - 20.0)]
+	for car: Node3D in waits:
+		car.runs_reds = false
+	var out := 0.0
+	var shoved := false
+	for k in int(PATIENCE * 60.0) + 600:
+		await t.get_tree().physics_frame
+		out = maxf(out, absf(waits[1]._aside))
+		shoved = shoved or waits[1].mind.shoulders != null or waits[1].mind.passing != null
+	var gap: float = _along(waits[0]) - _along(waits[1]) - waits[0].hull.size.z
+	t.check(waits[0].mind.at_red and not shoved and out < 0.3 and gap > 1.0 and gap < 5.0, "behind somebody who waits at a red light a driver keeps their place, however long it takes (%.1f m behind, %.2f m aside at the most, %s)" % [gap, out, "pushing past" if shoved else "waiting"])
+	for car: Node3D in waits:
+		car.free()
+	await t.frames(2)
+	var ahead := _parked("base.hatchback", here - 10.0)
+	var beside := _parked("base.van", here - 10.0, "test:beside")
+	beside.global_position -= beside.global_basis.x * 6.0 * main._driving_side()
+	beside.rotation.y += PI * 0.5
+	var behind := _parked("base.van", here - 23.5, "test:behind")
+	await t.frames(20)
+	var spot := ahead.global_position
+	main.traffic.signal_time = lit["red"]
+	var car := _driver("base.hatchback", here - 16.5)
+	car.runs_reds = false
+	for k in int(PATIENCE * 60.0):
+		await t.get_tree().physics_frame
+	var stood: bool = is_instance_valid(car) and car.mind.at_red and ahead.global_position.distance_to(spot) < 0.05
+	main.traffic.signal_time = lit["green"]
+	var steps := 0
+	while is_instance_valid(car) and steps < 4800 and car._under == _lane():
+		await t.get_tree().physics_frame
+		steps += 1
+	t.check(stood and steps < 60 * 25, "behind an empty car at a red light a driver waits, and need not find out all over again at the green one that it does not drive (waited %s, through after %.0f s of green, %s)" % [stood, steps / 60.0,
+			[_along(car), car.speed, car.mind.gap, car.mind._held_up] if is_instance_valid(car) else "gone"])
+	main.traffic.signal_time = clock
 	for one: Variant in [car, ahead, beside, behind]:
 		if is_instance_valid(one):
 			one.free()

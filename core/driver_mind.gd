@@ -450,15 +450,16 @@ func _turn_back() -> void:
 
 
 ## Counts how long an empty car has held it up, waiting, backing off and trying again, and
-## in the end drives on against it at a walk (TrafficCar._shoulder moves it over).
+## in the end drives on against it at a walk (TrafficCar._shoulder moves it over). At a red light
+## as well, for that car will not drive at the green either: but only then is it moved.
 func _shoulder_aside(out: float, delta: float) -> float:
 	if shoulders == null:
 		if _held_at.distance_to(_car.global_position) > HELD_UP_WITHIN:
 			_held_at = _car.global_position
 			_held_up = 0.0
-		elif who and _left_empty(who) and _car.speed < 1.0 and not at_red and _car._stunned <= 0.0 and not holds:
+		elif who and _left_empty(who) and _car.speed < 1.0 and _car._stunned <= 0.0 and not holds:
 			_held_up += delta * (3.0 if _car._presses_on() else 1.0)
-		if _held_up < SHOULDERS_AFTER or who == null or not _left_empty(who):
+		if _held_up < SHOULDERS_AFTER or at_red or who == null or not _left_empty(who):
 			return out
 		if _car.turning_round():
 			_car.rejoin()  # (on ahead, then)
@@ -473,7 +474,7 @@ func _shoulder_aside(out: float, delta: float) -> float:
 		_backing = false
 		look()
 		return out
-	_shouldered_for += delta
+	_shouldered_for += 0.0 if at_red else delta
 	var done := _shouldered_for > SHOULDERS_FOR or not is_instance_valid(shoulders) or not shoulders.is_inside_tree() or not _left_empty(shoulders)
 	if not done and _shouldered_for > 1.0:
 		_face_ahead()

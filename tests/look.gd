@@ -17,11 +17,11 @@ const Screen := preload("res://core/screen.gd")
 ## how long it takes on "low" and on "high" (s, about: STAGE_TOOK in the log), by which they are
 ## shared out to so many machines: --share=2/7. Or those you name: --stage=rails,menus.
 const STAGES := {
-	"studio": [25, 56], "plain": [23, 1], "island": [29, 46], "chase": [69, 111], "buttons": [25, 31], "faces": [51, 119], "people": [45, 110],
-	"poses": [12, 32], "strides": [15, 40], "falls": [45, 160], "falls_wild": [40, 140], "going_down": [70, 200], "moves": [102, 256], "vehicles": [19, 25], "cars": [75, 80], "places": [46, 68], "screens": [52, 141], "air": [37, 50],
-	"weapons_and_arms": [166, 363], "leads": [82, 195], "games": [97, 124], "races": [24, 37], "races_air": [60, 150], "sea": [83, 272], "wild": [48, 53], "country": [50, 70], "districts": [64, 54],
-	"rooms": [67, 153], "shops": [36, 79], "rails": [104, 212], "steps": [62, 1], "skies": [28, 66], "work": [82, 153], "menus": [65, 61], "weather": [60, 170], "street_life": [133, 221], "events": [90, 200], "kerbs": [40, 60], "rain": [45, 150], "skyline": [60, 260],
-	"jakarta": [25, 19],  # (the last one: it puts another city there, for good)
+	"studio": [19, 94], "plain": [41, 1], "island": [20, 94], "chase": [82, 148], "buttons": [22, 95], "faces": [45, 129], "people": [30, 52],
+	"poses": [4, 12], "strides": [11, 44], "falls": [10, 29], "falls_wild": [18, 26], "going_down": [48, 307], "moves": [158, 212], "vehicles": [35, 33], "cars": [92, 120], "places": [26, 118], "screens": [41, 122], "air": [46, 54],
+	"weapons_and_arms": [128, 390], "leads": [91, 278], "games": [98, 190], "races": [22, 44], "races_air": [60, 96], "sea": [50, 170], "wild": [52, 60], "country": [32, 53], "districts": [40, 54],
+	"rooms": [107, 188], "shops": [16, 42], "rails": [98, 188], "steps": [58, 1], "skies": [28, 54], "work": [114, 152], "menus": [87, 70], "weather": [120, 148], "street_life": [70, 286], "events": [140, 215], "kerbs": [74, 104], "rain": [109, 104], "skyline": [60, 260],
+	"jakarta": [24, 25],  # (the last one: it puts another city there, for good)
 }
 ## Frames that only lead up to a picture are this much smaller, on the high tier.
 const WARMING_UP := 0.25
