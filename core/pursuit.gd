@@ -40,6 +40,8 @@ const CLEAR_OF_PEOPLE := 5.0
 const FEELS := 0.12
 const BENDS := [0.0, 0.2, -0.2, 0.45, -0.45, 0.8, -0.8, 1.2, -1.2]
 const HALF := 1.1
+## Whether anything is in front of it, it looks so often (s): that goes through all who are about.
+const LOOKS_AHEAD := 0.08
 const NOSE := 2.6
 
 ## Who has which place round you now.
@@ -54,6 +56,8 @@ var _in_the_way := 0.0
 var _feel := 0.0
 var _bend := 0.0
 var _free := INF
+var _look_ahead := 0.0
+var _blocked := false
 
 
 ## One step of it, for whoever is after you: the police (core/wanted.gd) or others
@@ -153,7 +157,11 @@ func _go(delta: float, you: Node3D) -> void:
 	if absf(wrong) > 1.2:
 		want = minf(want, 5.0)
 	want = minf(want, sqrt(2.0 * car.BRAKING * maxf(_free - NOSE, 0.0)) + 1.0)
-	if _something_ahead(you):
+	_look_ahead -= delta
+	if _look_ahead <= 0.0:
+		_look_ahead = LOOKS_AHEAD
+		_blocked = _something_ahead(you)
+	if _blocked:
 		want = minf(want, maxf(0.0, car.speed - 14.0 * delta))
 		_in_the_way += delta
 	else:
@@ -207,7 +215,7 @@ func _round_trunks(toward: Vector3, delta: float) -> Vector3:
 func _something_ahead(you: Node3D) -> bool:
 	var forward := _flat(-car.global_basis.z).normalized()
 	var from := car.global_position
-	var look: float = 3.5 + car.speed * 0.55
+	var look: float = 3.5 + car.speed * (0.55 + LOOKS_AHEAD)
 	var far := from + forward * look
 	var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * 0.8, far + Vector3.UP * 0.8, 1)
 	if not car.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():

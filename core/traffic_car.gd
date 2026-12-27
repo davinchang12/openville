@@ -241,11 +241,17 @@ const CLOSE := 22.0
 const MEET := 60.0  # m/s
 const FAR_FOR := 0.3  # s
 ## One that is not looks only so often (s) whether it can go on, once it stands; otherwise it
-## drives at least so much at a time (s), every second picture or so, and less often still
+## drives at least so much at a time (s), every third picture or so, and less often still
 ## behind the camera. In the pictures between, one that is seen rolls on as it was going.
 const LOOKS_UP := 0.15
-const TOGETHER := 0.06
-const UNSEEN := 0.1
+const TOGETHER := 0.09
+const UNSEEN := 0.12
+## After a long picture all of them have waited for long enough, and all at once they made the next
+## one long too: so many drive in one picture, and whoever has waited so long (s) in any.
+const IN_A_PICTURE := 5
+const LONG_ENOUGH := 0.2
+static var _drove_in := -1
+static var _drove := 0
 var _rolling := Vector3.ZERO  # m/s, over what it drove last
 var _rolled := Vector3.ZERO  # how far it is on from where it drove to
 var _far_for := 0.0  # s it cannot be CLOSE before
@@ -1120,7 +1126,7 @@ func _catch_up(delta: float) -> void:
 		_go_on(_owed)
 		return
 	var unseen := Screen.misses(self)
-	if _owed >= _patience(unseen):
+	if _owed >= _patience(unseen) and _its_go():
 		_go_on(_owed)
 	elif not unseen and _rolling != Vector3.ZERO:
 		_rolled += _rolling * since
@@ -1134,6 +1140,17 @@ func _patience(unseen: bool) -> float:
 	if speed == 0.0:
 		return LOOKS_UP
 	return UNSEEN if unseen else TOGETHER
+
+
+func _its_go() -> bool:
+	var now := Engine.get_process_frames()
+	if now != _drove_in:
+		_drove_in = now
+		_drove = 0
+	if _owed < LONG_ENOUGH and _drove >= IN_A_PICTURE and _slide == Vector3.ZERO and not _chasing():
+		return false
+	_drove += 1
+	return true
 
 
 ## Near you, or with a place round you to keep. (Not asked again before the two of you, coming

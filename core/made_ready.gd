@@ -4,8 +4,8 @@ extends Node
 ##
 ## - The shape of what people take in hand or on their back and what is hidden about the
 ##   place, and of every kind of vehicle there is here (core/recipe.gd): a little in every
-##   frame until all are done, more of it while a menu is open. What is needed before its
-##   turn is finished on the spot, as ever.
+##   picture that has room for it until all are done, more of it while a menu is open. What is
+##   needed before its turn is finished on the spot, as ever.
 ## - The skin of every kind of animal (core/animal_mesh.gd): likewise, those of the street
 ##   first. None comes out before there is one.
 ## - The parked cars as they are seen from afar, in all their paints (core/parked.gd): under a menu.
@@ -14,7 +14,8 @@ extends Node
 ## - What grows in the country and the parks (core/plants.gd): one kind a frame, under a menu or
 ##   when nobody else makes anything.
 ## - What grows and swims in the sea (core/sea_life.gd): one shape a frame, under a menu.
-## - Every sound: read, and in a browser handed to the page, which plays them.
+## - Every sound: read, and in a browser handed to the page, which plays them: in play one when
+##   nobody else makes anything.
 ## - Its look (core/shader_warmth.gd), where the graphics card is given its programs one by
 ##   one as they are first drawn with (the Compatibility renderer): only while a menu is
 ##   open, since nothing can be done about how long one takes.
@@ -41,11 +42,13 @@ const GO_ON := ["sounds/fire.wav", "sounds/rush.wav", "sounds/stall_horn.wav", "
 		"sounds/hull_rush.wav", "sounds/ballast.wav", "sounds/engine_electric.wav", "sounds/rain.wav", "sounds/wind.wav"]
 ## The share of a picture's time that goes to it: in play, and under a menu.
 const IN_PLAY := 0.09
+const IN_PLAY_LEAST := 0.03  # (core/screen.gd: share)
 const IN_MENU := 0.5
 const ANIMALS_IN_PLAY := 0.03
 
 var _world: Node
 var _models: Array[Dictionary] = []
+var _waited := 0  # pictures without room for any of it
 var _left := 0.0  # µs for them; less than nothing: one step went on for longer than there was time
 var _plants: Array[Plants.Grower] = []
 var _bodies := false  # all there
@@ -59,6 +62,7 @@ var _cold := RenderingServer.get_current_rendering_method() == "gl_compatibility
 func setup(world: Node) -> void:
 	_world = world
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_priority = 4  # (after all that has to be there now: core/screen.gd)
 	var letters := LettersReady.new()
 	add_child(letters)
 	letters.setup.call_deferred(world)  # (when all who say something stand)
@@ -128,7 +132,10 @@ func _process(_delta: float) -> void:
 		_warm_up()
 	if _warmth:
 		_warmth.visible = in_menu
-	var share := Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY)
+	var share := Screen.between * 1e6 * IN_MENU
+	if not in_menu:
+		share = Screen.share(IN_PLAY, IN_PLAY_LEAST, _waited)
+		_waited = 0 if share > 0.0 else _waited + 1
 	var began := Time.get_ticks_usec()
 	var until := began + int(share)
 	_left = minf(_left + share, share)
@@ -136,8 +143,10 @@ func _process(_delta: float) -> void:
 		if Content.make_ready(_models[0], until):
 			_models.pop_front()
 	_left -= Time.get_ticks_usec() - began
-	var left := float(until - Time.get_ticks_usec()) if in_menu else Screen.between * 1e6 * ANIMALS_IN_PLAY
-	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0))
+	var left := float(until - Time.get_ticks_usec()) if in_menu else minf(share, Screen.between * 1e6 * ANIMALS_IN_PLAY)
+	var skins := AnimalBody.Shape.make_next(maxf(left, 0.0)) if in_menu or share > 0.0 else false
+	if not in_menu:
+		Screen.spend(Time.get_ticks_usec() - began)
 	if in_menu:
 		_world.systems["sea_life"].make_next()
 		if _models.is_empty():
@@ -148,7 +157,7 @@ func _process(_delta: float) -> void:
 			Humanoid.Motion.gait.callv(_paces.pop_back())
 		elif not _bodies:
 			_bodies = Humanoid.Body.make_next(until)
-	if not _sounds.is_empty():
+	if not _sounds.is_empty() and (in_menu or Screen.my_turn()):
 		_have(_sounds.pop_front())
 	if not _plants.is_empty() and (in_menu or Screen.my_turn()):
 		Plants.mesh(_plants.pop_back().id, true)

@@ -12,6 +12,7 @@ const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
 const Body := preload("res://core/body_mesh.gd")
 const Loft := preload("res://core/loft.gd")
+const Screen := preload("res://core/screen.gd")
 
 
 func run(t: Node) -> void:
@@ -208,9 +209,31 @@ func _its_own_points(t: Node) -> void:
 	painted.free()
 
 
+## In a picture that is too long as it is nothing is made ready, but for one in a while.
+func _not_in_a_full_picture(t: Node, ready: Node) -> void:
+	var was := [Screen.by_the_clock, Screen._after, Screen._others, Screen._made_in]
+	ready._models.push_front(Content.vehicles["base.sedan"]["model"])
+	ready._sounds.push_front([ready.GO_ON[0], true])
+	var due := Vector2i(ready._models.size(), ready._sounds.size())
+	Screen.by_the_clock = true
+	Screen._after = 1e6
+	Screen._others = 1e6
+	Screen._made_in = Engine.get_process_frames()  # (somebody has had this one's turn)
+	ready._waited = 0
+	for n in Screen.WAITS:
+		ready._process(0.03)
+	var left := Vector2i(ready._models.size(), ready._sounds.size())
+	Screen.by_the_clock = was[0]
+	Screen._after = was[1]
+	Screen._others = was[2]
+	Screen._made_in = was[3]
+	t.check(left == due, "nothing is made ready in a picture that is too long already (%s shapes and sounds to do, %s after it)" % [due, left])
+
+
 func _in_the_world(t: Node) -> void:
 	var main: Node = await t.world()
 	var ready: Node = main.systems["made_ready"]
+	_not_in_a_full_picture(t, ready)
 	var frames := 0
 	while not (ready._models.is_empty() and ready._plants.is_empty()) and frames < 3000:
 		await t.frames(1)
