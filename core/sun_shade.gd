@@ -390,7 +390,8 @@ func _look(delta: float, eye: Vector3) -> void:
 			_gathering = null
 	elif not _new_trees.is_empty():
 		_gathering = null
-		var reach := _new_trees.pop_back().grow(STICKS_OUT + TREES / steepness(_to_sun))
+		var where: Rect2 = _new_trees.pop_back()
+		var reach := where.grow(STICKS_OUT + TREES / steepness(_to_sun))
 		for tile: Vector2i in _maps[0].drawn:
 			if reach.intersects(Rect2(Vector2(tile) * _maps[0].side, Vector2.ONE * _maps[0].side)):
 				_maps[0].old[tile] = true
