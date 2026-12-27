@@ -2,7 +2,7 @@
 """python tests/scout_seen.py <out> <minutes> name=build ...: builds played as a phone by turns, as many rounds as fit.
 Turns of the page over 50 ms by stretch: seen; seen without the time shader programs took to be made in them (plain); behind
 the dark. Each arm against the first. Every long one that is seen is listed with the programs made in it."""
-import json, math, pathlib, statistics, sys, time
+import json, math, os, pathlib, statistics, sys, time
 import web_pace
 out = pathlib.Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
 until, longest, rounds = time.time() + float(sys.argv[2]) * 60, 0, []
@@ -12,10 +12,11 @@ KEYS = ("seen", "plain", "dark", "over100", "made", "over33", "work", "p95", "p9
 while time.time() + longest * 1.05 < until:
     began, one, k = time.time(), {}, len(rounds) % len(arms)
     for name, build in arms[k:] + arms[:k]:
-        got = web_pace.measure(build, out, f"{name}{len(rounds)}", 4, "phone", (422, 195), True, False, 0, 1.0, False, False)
+        got = web_pace.measure(build, out, f"{name}{len(rounds)}", float(os.environ.get("SLOW", 4)), "phone", (422, 195), True, False, 0, 1.0, False, False)
         if got["errors"] or not got["done"]:
             print(name, "went wrong", got["errors"][:3], "\n".join(got["said"][-25:])); sys.exit(1)
         said, every, parts = {}, [], []
+        print("  STEPS", name, " ".join(f"{s['stretch']}:{s['steps_a_second']:.0f}{s['changes'] or ''}" for s in got["stretches"] if "steps_a_second" in s))
         for s in got["stretches"]:
             what, frames = s["stretch"], s["frames"]
             if what in ("title", "entering"): continue

@@ -5,25 +5,21 @@ on:
 permissions:
   contents: read
 jobs:
-  engine:
+  seen:
+    name: seen ${{ matrix.n }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: ./.github/actions/web-engine
-        with: {godot: 4.7.2-stable}
-  profile:
-    needs: engine
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env: {ARMS: "names=0433aceb:-"}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3]
+    env: {ARMS: "main=5f34cff215:- again=5f34cff215:- turns=1c4e411b56:-"}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: ./.github/actions/web-engine
         with: {godot: 4.7.2-stable}
-      - name: The build
+      - name: The builds
         run: sh tests/scout_build.sh
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
@@ -31,8 +27,7 @@ jobs:
         run: |
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
-      - name: Play
-        run: python tests/scout_profile.py pace 4 build/names
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: stacks, path: pace/stacks.json.gz, retention-days: 7, if-no-files-found: ignore}
+      - name: As a weak phone
+        run: SLOW=4 python tests/scout_seen.py pace 75 main=build/main again=build/again turns=build/turns
+      - name: As a quick one
+        run: SLOW=1.5 python tests/scout_seen.py quick 25 main=build/main again=build/again turns=build/turns

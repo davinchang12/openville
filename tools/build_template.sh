@@ -40,8 +40,5 @@ emsdk/emsdk activate "$EMSDK" > /dev/null
 source emsdk/emsdk_env.sh > /dev/null 2>&1
 cd "godot-$GODOT"
 patch -p1 --fuzz=0 < "$patch"  # (where it does not fit, this ends here)
-# (Scout only: the names of functions stay in, and nothing else is changed: -s would have the linker take them out.)
-test "$(grep -c 'LINKFLAGS=\["-s"\]' SConstruct)" = 1
-sed -i 's/LINKFLAGS=\["-s"\]/LINKFLAGS=["--profiling-funcs"]/' SConstruct
 ../scons/bin/scons -j"$(nproc)" progress=no warnings=no "${options[@]}"
 cp bin/godot.web.template_release.wasm32.nothreads.zip "$out"
