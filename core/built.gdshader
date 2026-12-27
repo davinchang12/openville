@@ -136,7 +136,7 @@ void fragment() {
 	float takes_light = 1.0;  // of the street lamps
 	float sun = 1.0;
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	sun = sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), own < 0.0 ? 9.0 : world.y - stands, FRAGCOORD.xy);  // (a trunk is not in its own shade)
+	sun = sun_on(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, own < 0.0 ? 9.0 : world.y - stands, FRAGCOORD.xy);  // (a trunk is not in its own shade)
 #endif
 	if (made < 0.5) {
 		vec3 side = abs(n);

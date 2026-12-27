@@ -100,6 +100,6 @@ void fragment() {
 	SPECULAR = mix(0.35, 0.8, glass);
 	EMISSION = to_screen(shine);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	sunny = vec2(sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), world.y, FRAGCOORD.xy), SPECULAR);
+	sunny = vec2(sun_on(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, world.y, FRAGCOORD.xy), SPECULAR);
 #endif
 }

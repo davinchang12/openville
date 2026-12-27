@@ -148,7 +148,7 @@ void fragment() {
 #ifdef LEAVES
 	sun = sun_at(world.xz, world.y, world.y, FRAGCOORD.xy);
 #else
-	sun = sun_on(world, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz), world.y, FRAGCOORD.xy);
+	sun = sun_on(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, world.y, FRAGCOORD.xy);
 #endif
 #endif
 #ifndef LEAVES
