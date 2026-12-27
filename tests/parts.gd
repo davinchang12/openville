@@ -22,7 +22,7 @@ func _run() -> void:
 			var share := arg.trim_prefix("--share=").split("/")
 			wanted = _share(int(share[0]) - 1, int(share[1]))
 	var ran := 0
-	for file in DirAccess.get_files_at("res://tests/parts"):
+	for file in ResourceLoader.list_directory("res://tests/parts"):
 		var part := file.get_basename()
 		if file.get_extension() != "gd" or not (wanted.is_empty() or wanted.has(part)):
 			continue
@@ -40,7 +40,7 @@ func _run() -> void:
 
 ## The longest first, each to whichever share has least so far.
 func _share(which: int, of: int) -> PackedStringArray:
-	var all := Array(DirAccess.get_files_at("res://tests/parts")).filter(func(f: String) -> bool: return f.get_extension() == "gd").map(func(f: String) -> String: return f.get_basename())
+	var all := Array(ResourceLoader.list_directory("res://tests/parts")).filter(func(f: String) -> bool: return f.get_extension() == "gd").map(func(f: String) -> String: return f.get_basename())
 	all.sort_custom(func(a: String, b: String) -> bool:
 		return a < b if LONG.get(a, OTHERS) == LONG.get(b, OTHERS) else LONG.get(a, OTHERS) > LONG.get(b, OTHERS))
 	var mine := PackedStringArray()

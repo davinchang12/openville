@@ -27,7 +27,7 @@ jobs:
           fail-on-cache-miss: true
       - name: It can be read at all
         run: mv tests/bad .. ; GODOT=~/godot-cache/godot sh tools/check_scripts.sh; mv ../bad tests/
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: engine
         with:
           path: ~/linux
@@ -38,6 +38,11 @@ jobs:
           mkdir -p ~/linux
           bash scout/build_linux.sh ~/linux/godot ${{ matrix.engine }} > engine.txt 2>&1 || { grep -m20 -A8 "error" engine.txt; tail -30 engine.txt; exit 1; }
           tail -5 engine.txt; rm engine.txt
+      - uses: actions/cache/save@v4
+        if: steps.engine.outputs.cache-hit != 'true'
+        with:
+          path: ~/linux
+          key: linux-${{ matrix.engine }}-${{ hashFiles('scout/build_linux.sh', 'tools/web_engine.patch') }}
       - name: Export with the tests in it
         run: |
           (grep -o 'res://core/[a-z_]*\.gd' core/systems.gd; sed -n '/^const APPS/,/^}/p' core/phone.gd | grep -o 'res://core/[a-z_/]*\.gd') | awk '!seen[$0]++' > group_paths.txt
@@ -53,6 +58,14 @@ jobs:
           for time in 1 2 3; do for how in one together all; do
             /usr/bin/time -f "RSS %M kB" ~/linux/godot --headless --main-pack ~/game.pck res://tests/group.tscn -- --how=$how 2>&1 | grep -E "GROUP|RSS|SCRIPT ERROR" | head -20
           done; done
+      - name: What of the engine it is
+        if: ${{ !cancelled() }}
+        run: |
+          cd ~/empty
+          sudo apt-get install -qq -y linux-tools-common linux-tools-$(uname -r) > /dev/null 2>&1 || true
+          sudo sysctl -q kernel.perf_event_paranoid=-1 kernel.kptr_restrict=0 || true
+          perf record -F 2000 -o ~/perf.data ~/linux/godot --headless --main-pack ~/game.pck res://tests/group.tscn -- --how=one 2>&1 | tail -3
+          perf report -i ~/perf.data --stdio --no-children --percent-limit 0.4 2>/dev/null | grep -v "^#" | grep -v "^$" | cut -c1-170 | head -90
       - name: Whatever is wrong in a script is said
         run: |
           cd ~/empty
@@ -65,7 +78,7 @@ jobs:
         run: |
           cd ~/empty
           timeout 300 ~/linux/godot --headless --main-pack ~/game.pck res://tests/all_scripts.tscn > scripts.txt 2>&1 || true
-          grep "^BAD" scripts.txt; grep "^ALL SCRIPTS" scripts.txt
+          grep "^BAD" scripts.txt || true; grep "^ALL SCRIPTS" scripts.txt
           ! grep -E "SCRIPT ERROR|Parse Error|Compile Error" scripts.txt
       - name: The long run
         if: ${{ !cancelled() }}

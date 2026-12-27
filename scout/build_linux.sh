@@ -14,5 +14,6 @@ curl -sSfL -o godot.tar.xz "https://github.com/godotengine/godot/releases/downlo
 echo "$GODOT_SHA256  godot.tar.xz" | sha256sum -c -
 tar xf godot.tar.xz; cd "godot-$GODOT"
 [ "$2" != patched ] || patch -p1 --fuzz=0 < "$patch"
+sed -i 's/env.AppendUnique(LINKFLAGS=\["-s"\])/pass/' SConstruct
 ../scons/bin/scons -j"$(nproc)" progress=no warnings=no "${options[@]}"
 ls -la bin; cp bin/godot.linuxbsd.template_release.x86_64 "$out"
