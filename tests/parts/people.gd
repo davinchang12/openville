@@ -505,23 +505,23 @@ func _clips() -> void:
 	body.free()
 
 
-class Sky:
+class FakeWeather:
 	var well := true
 
 	func fair() -> bool:
 		return well
 
 
-class Place extends Node3D:
+class FakeWorld extends Node3D:
 	var player := {"velocity": Vector3.ZERO}
-	var weather := Sky.new()
+	var weather := FakeWeather.new()
 	var day_night := {"time_of_day": 12.0, "sun": null}
 
 
 ## Those who wait do something now and then, not all the time; all start at a shot, one after the other,
 ## and look where it came from; whoever is stared at looks back, and asks what it is about in the end.
 func _attention() -> void:
-	var place := Place.new()
+	var place := FakeWorld.new()
 	_t.add_child(place)
 	var sun := DirectionalLight3D.new()
 	place.add_child(sun)

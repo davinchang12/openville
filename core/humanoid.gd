@@ -227,9 +227,18 @@ const MOODS := {
 	"pleased": Vector4(1.0, 0.15, -0.3, 0.0),
 	"angry": Vector4(-0.6, -1.0, -0.2, 0.0),
 	"afraid": Vector4(-0.45, 1.0, 1.0, 0.4),
+	"in_pain": Vector4(-0.85, -0.55, -1.5, 0.18),
+	"tired": Vector4(-0.3, 0.2, -1.0, 0.0),
+	"sad": Vector4(-0.75, 0.9, -0.5, 0.0),
+	"surprised": Vector4(0.05, 0.75, 1.1, 0.3),
+	"doubtful": Vector4(-0.4, 0.5, -0.25, 0.0),
+	"asking": Vector4(0.1, 0.65, 0.5, 0.0),
+	"firm": Vector4(-0.25, -0.65, -0.1, 0.0),
 }
+## How fast one goes over into another, seen close by (of a whole one a second).
+const FEELS_IN := 5.0
 ## What someone feels who holds themselves like this. (Poses that are not here say nothing.)
-const FELT := {"hands_up": "afraid", "thrown": "afraid", "cheer": "pleased", "dance": "pleased", "box": "angry", "choke": "angry",
+const FELT := {"hands_up": "afraid", "thrown": "afraid", "cheer": "pleased", "dance": "pleased", "box": "angry", "choke": "angry", "holds_arm": "in_pain", "slumped": "tired", "slumped_up": "tired", "cuffed": "sad", "against": "sad",
 	"aim_one": "angry", "aim_two": "angry", "aim_throw": "angry"}
 ## Their eyes are shut.
 const OUT := ["down", "prone", "sunbathe"]
@@ -377,6 +386,12 @@ var _stroke := 0.0
 var _own_calm := Vector4.ZERO
 var _shown := Vector4(9.0, 0.0, 0.0, 0.0)
 var _eyes := Vector4(9.0, 0.0, 0.0, 0.0)
+var _to_show := Vector4.ZERO
+## What they feel for a moment, and for how much longer (s).
+var _passing := ""
+var _passes_in := 0.0
+## What their hands do first when they speak ("": anything).
+var _says_first := ""
 var _speaks_for := 0.0  # s more
 var _closed := [0.0, 0.0]
 var _runs := false
@@ -692,10 +707,20 @@ func show_mood(mood: String) -> void:
 	feeling = mood
 
 
-## Speaks for so long (s), to `whom` if there is somebody: the mouth moves, and the two look
-## at each other.
-func speak(seconds: float, whom: Node3D = null) -> void:
+## The same for so long (s), where nothing else is said of it.
+func feel(mood: String, seconds: float) -> void:
+	_passing = mood
+	_passes_in = seconds
+	_show_face()
+	set_process(true)
+
+
+## Speaks for so long (s), to `whom` if there is somebody: the mouth moves, the hands go with it, and the
+## two look at each other. `text`: what they say, for how it ends.
+func speak(seconds: float, whom: Node3D = null, text := "") -> void:
 	_speaks_for = seconds
+	_says_first = "asks" if text.ends_with("?") else "chops" if text.ends_with("!") else ""
+	_clip_in = minf(_clip_in, 0.3)
 	_show_face()
 	set_process(true)
 	if whom:
@@ -755,6 +780,8 @@ func gesture(name_: String) -> bool:
 			return false
 	_clip = clip
 	_clip_at = 0.0
+	if clip.feels != "":
+		feel(clip.feels, clip.seconds + 0.4)
 	close_hands()
 	return true
 
@@ -773,7 +800,9 @@ func _go_on_talking(delta: float) -> void:
 		if pose == "talk" and talk == null:
 			_find_company()
 		_clip_in = lerpf(BETWEEN.x, BETWEEN.y, _beat)
-		if gesture(Motion.SAYING[_one_of(Motion.SAYING.size())]):
+		var says: String = Motion.SAYING[_one_of(Motion.SAYING.size())] if _says_first == "" else _says_first
+		_says_first = ""
+		if gesture(says):
 			_clip_in += _clip.seconds
 
 
@@ -830,11 +859,15 @@ func watches() -> Node3D:
 func _show_face() -> void:
 	if _paint == null:
 		return
-	var mood: String = feeling if feeling != "" else FELT.get(pose, "calm")
+	var mood: String = feeling if feeling != "" else _passing if _passing != "" else FELT.get(pose, "calm")
 	var now: Vector4 = MOODS[mood] + (_own_calm if mood == "calm" else Vector4.ZERO)
+	_to_show = now
 	if now != _shown:
-		_shown = now
-		_paint.set_shader_parameter(&"mood", now)
+		if _close and _shown.x < 9.0 and is_inside_tree():
+			set_process(true)  # (it comes over the face)
+		else:
+			_shown = now
+			_paint.set_shader_parameter(&"mood", now)
 	var talks := 1.0 if speaking() else 0.6 if phoning or pose == "phone" or (pose == "talk" and talk == null and _watched == null) else 0.0
 	var way := (_turned / TURNS).clampf(-1.0, 1.0) if _watched else Vector2.ZERO
 	var eyes := Vector4(snappedf(way.x, 0.25), snappedf(way.y, 0.25), talks, 1.0 if pose in OUT else 0.0)
@@ -1242,10 +1275,18 @@ func _process(delta: float) -> void:
 		_speaks_for -= delta
 		if not speaking():
 			_show_face()
+	if _passing != "":
+		_passes_in -= delta
+		if _passes_in <= 0.0:
+			_passing = ""
+			_show_face()
+	if _shown != _to_show:
+		_shown = _shown.move_toward(_to_show, FEELS_IN * delta * maxf(1.0, _shown.distance_to(_to_show)))
+		_paint.set_shader_parameter(&"mood", _shown)
 	if _watched or _turned != Vector2.ZERO:
 		_turn_head(delta)
 		_show_face()
-	if (_blend >= 1.0 or _eases) and _risen >= 1.0 and _jolt <= 0.0 and _punch <= 0.0 and not speaking() and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or on_their_feet()):
+	if (_blend >= 1.0 or _eases) and _risen >= 1.0 and _jolt <= 0.0 and _punch <= 0.0 and not speaking() and _passing == "" and _shown == _to_show and _watched == null and _turned == Vector2.ZERO and (_behind == 0.0 or on_their_feet()):
 		set_process(false)
 
 

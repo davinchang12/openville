@@ -90,6 +90,7 @@ const float STEEP = 0.8;
 varying vec3 world;
 varying vec3 rest; // where it is on a body standing still
 varying flat vec2 creases; // which way round this one's clothes fold, and how much higher (m): nobody's are another's
+varying flat vec2 speech; // on a word that counts the brows go up; and the mouth is now wide, now round
 varying flat vec4 alive; // how far the eyes are shut and the mouth is open, just now, and where they look
 
 float hashed(float x) {
@@ -108,6 +109,8 @@ void vertex() {
 		float blink = 1.0 - smoothstep(0.3, 1.0, abs(fract(TIME * (0.2 + 0.09 * own) + own * 7.0) - 0.5) / 0.022);
 		float turn = eyes.z > 0.8 ? 1.0 : smoothstep(-0.1, 0.1, sin(TIME * 0.9 + own * 40.0));
 		float word = (0.5 + 0.5 * sin(TIME * 19.0 + own * 9.0)) * (0.35 + 0.65 * abs(sin(TIME * 5.3 + own * 5.0)));
+		float says = step(0.1, eyes.z) * turn;
+		speech = says * vec2(smoothstep(0.45, 0.95, sin(TIME * 2.1 + own * 23.0) * (0.75 + 0.25 * sin(TIME * 0.7 + own * 3.0))), sin(TIME * 7.7 + own * 3.0));
 		// Left to themselves eyes never rest: every second or so they go to something else.
 		float beat = TIME * (0.55 + 0.3 * own) + own * 11.0;
 		float jump = smoothstep(0.0, 0.07, fract(beat));
@@ -123,6 +126,7 @@ void vertex() {
 		VERTEX += NORMAL * (0.0042 * features.x * jaw + (0.0018 * features.z + 0.0012 * max(mood.x, 0.0) - 0.0026 * features.w) * cheek + 0.0028 * features.y * nose);
 	} else {
 		alive = vec4(0.0);
+		speech = vec2(0.0);
 		float middle = smoothstep(0.170, 0.135, abs(rest.x));
 		if (what == HAIR || what == SCALP) {
 			// What hangs is never quite still.
@@ -202,7 +206,7 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 
 	// The mouth: a line, a lip over it with a dip in the middle, a fuller one under it, and
 	// what is seen between them when it opens.
-	float width = 0.0225 * (1.0 + 0.13 * max(mood.x, 0.0) - 0.16 * open);
+	float width = 0.0225 * (1.0 + 0.13 * max(mood.x, 0.0) - 0.16 * open + 0.09 * speech.y);
 	float u = front.x / width;
 	float thick = max(0.0, 1.0 - u * u);
 	float parted = 0.0095 * open * thick;
@@ -235,7 +239,7 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 	float y = e.y - 0.0009 * across;
 	float arch = max(0.0, 1.0 - across * across);
 	float under = -0.0044 * arch;
-	float lid = mix(0.0061 * (1.0 + 0.36 * mood.z) * pow(arch, 0.7), under, shut);
+	float lid = mix(0.0061 * (1.0 + 0.36 * mood.z + 0.10 * speech.x + 0.16 * min(alive.w, 0.0)) * pow(arch, 0.7), under, shut);
 	float fine = pixel / size;
 	float seen = inside(max(y - lid, under - y), fine) * step(abs(across), 1.0) * (1.0 - step(0.97, shut));
 	if (seen > 0.0) {
@@ -258,7 +262,7 @@ vec3 with_face(vec3 color, vec3 p, float pixel) {
 	// A brow, thickest near the nose, of hairs that lie outwards and up. (It is what is left of a face
 	// from across a street: no thinner than can be seen.)
 	float b = (front.x - 0.0320) / 0.0195;
-	float over = 1.6640 + 0.0026 * (1.0 - b * b) - 0.0010 * b + 0.0042 * mood.y * (0.35 - 0.65 * b) + 0.0018 * max(mood.z, 0.0);
+	float over = 1.6640 + 0.0026 * (1.0 - b * b) - 0.0010 * b + 0.0042 * mood.y * (0.35 - 0.65 * b) + 0.0018 * max(mood.z, 0.0) + 0.0016 * speech.x;
 	float heavy = mix(0.0037, 0.0021, woman) * (1.0 + 0.22 * features.x) * (1.0 - 0.60 * smoothstep(-0.2, 1.0, b)) * smoothstep(-1.25, -0.75, b);
 	float hairs = 0.0016 * (uneven((front.x * 1.6 + front.y) * 900.0) - 0.5) * clamp(1.6 - pixel / 0.0009, 0.0, 1.0);
 	float brow = inside(abs(p.y - over + hairs) - heavy - 0.15 * pixel, max(pixel, 0.0016)) * smoothstep(1.06, 0.88, abs(b));

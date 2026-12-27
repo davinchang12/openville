@@ -145,10 +145,11 @@ const GESTURE := 40
 ## hands it needs: with something else to do for one of them it is left out ("roll":
 ## its forearm turned about its own length, palm up, in degrees; "elbow": where they point); an arm
 ## nobody speaks of stays as it is. "chest", "head", in degrees [up, to the left, over to the left], are
-## on top of what they are anyway. "hands": how far those hands are closed.
+## on top of what they are anyway. "hands": how far those hands are closed; "feels": what the face shows
+## with it (Humanoid.MOODS).
 const CLIPS := {
 	# (Of whoever has the word.)
-	"offers": {"seconds": 2.1, "hands": 0.06, "moments": [
+	"offers": {"feels": "asking", "seconds": 2.1, "hands": 0.06, "moments": [
 		[0.24, {"right": Vector3(0.200, 1.110, -0.330), "left": Vector3(0.205, 1.085, -0.320), "roll": 70, "chest": [-2, 0, 0], "head": [2, 0, 3]}],
 		[0.46, {"right": Vector3(0.230, 1.150, -0.345), "left": Vector3(0.225, 1.120, -0.335), "roll": 78, "chest": [-3, 2, 0], "head": [4, 3, 5]}],
 		[0.72, {"right": Vector3(0.215, 1.085, -0.335), "left": Vector3(0.215, 1.060, -0.325), "roll": 70, "chest": [-1, 0, 0], "head": [-3, 0, 2]}]]},
@@ -165,31 +166,31 @@ const CLIPS := {
 		[0.50, {"left": Vector3(0.030, 1.150, -0.300), "right": Vector3(0.050, 1.240, -0.300), "roll": 40, "head": [1, 0, 2]}],
 		[0.62, {"left": Vector3(0.030, 1.150, -0.300), "right": Vector3(0.000, 1.185, -0.315), "roll": 40, "head": [-8, 0, 0]}],
 		[0.80, {"left": Vector3(0.060, 1.130, -0.300), "right": Vector3(0.070, 1.190, -0.310), "roll": 40, "head": [2, 0, 0]}]]},
-	"shrugs": {"seconds": 1.7, "hands": 0.05, "moments": [
+	"shrugs": {"feels": "doubtful", "seconds": 1.7, "hands": 0.05, "moments": [
 		[0.30, {"right": Vector3(0.330, 1.140, -0.215), "left": Vector3(0.330, 1.140, -0.215), "roll": 88, "elbow": Vector3(0.9, -0.8, 0.6), "chest": [3, 0, 0], "head": [-2, 0, 9]}],
 		[0.62, {"right": Vector3(0.345, 1.160, -0.215), "left": Vector3(0.345, 1.160, -0.215), "roll": 88, "elbow": Vector3(0.9, -0.8, 0.6), "chest": [3, 0, 0], "head": [3, 4, 10]}]]},
-	"to_self": {"seconds": 1.8, "hands": 0.12, "moments": [
+	"to_self": {"feels": "pleased", "seconds": 1.8, "hands": 0.12, "moments": [
 		[0.28, {"right": Vector3(0.010, 1.270, -0.175), "elbow": Vector3(1.0, -0.7, 0.0), "chest": [1, 0, 0], "head": [3, 0, -4]}],
 		[0.70, {"right": Vector3(0.000, 1.255, -0.175), "elbow": Vector3(1.0, -0.7, 0.0), "chest": [-2, 0, 0], "head": [-4, 0, -3]}]]},
 	"sweeps": {"seconds": 1.9, "hands": 0.1, "moments": [
 		[0.24, {"right": Vector3(-0.020, 1.180, -0.330), "roll": 15, "chest": [0, 6, 0], "head": [0, 4, 0]}],
 		[0.58, {"right": Vector3(0.400, 1.200, -0.290), "roll": 45, "chest": [0, -8, 0], "head": [2, -14, 0]}],
 		[0.76, {"right": Vector3(0.390, 1.150, -0.280), "roll": 45, "chest": [0, -6, 0], "head": [0, -4, 0]}]]},
-	"chops": {"seconds": 1.5, "hands": 0.05, "moments": [
+	"chops": {"feels": "firm", "seconds": 1.5, "hands": 0.05, "moments": [
 		[0.22, {"right": Vector3(0.090, 1.290, -0.330), "chest": [2, 2, 0], "head": [4, 0, 0]}],
 		[0.40, {"right": Vector3(0.105, 1.090, -0.390), "chest": [-5, 0, 0], "head": [-6, 0, 0]}],
 		[0.58, {"right": Vector3(0.100, 1.240, -0.350), "chest": [0, 0, 0], "head": [2, 0, 0]}],
 		[0.74, {"right": Vector3(0.115, 1.080, -0.390), "chest": [-5, -2, 0], "head": [-6, 0, 0]}]]},
-	"asks": {"seconds": 1.8, "hands": 0.08, "moments": [
+	"asks": {"feels": "asking", "seconds": 1.8, "hands": 0.08, "moments": [
 		[0.30, {"right": Vector3(0.230, 1.190, -0.350), "roll": 80, "chest": [-4, 0, 0], "head": [6, 0, -7]}],
 		[0.70, {"right": Vector3(0.250, 1.215, -0.350), "roll": 85, "chest": [-5, 0, 0], "head": [8, 0, -10]}]]},
 	# (Of those who listen.)
 	"nods": {"seconds": 1.3, "moments": [[0.18, {"head": [-9, 0, 0]}], [0.36, {"head": [2, 0, 0]}], [0.54, {"head": [-8, 0, 0]}], [0.72, {"head": [1, 0, 0]}], [0.86, {"head": [-4, 0, 0]}]]},
 	"nods_slowly": {"seconds": 1.7, "moments": [[0.35, {"head": [-10, 0, 2], "chest": [-2, 0, 0]}], [0.70, {"head": [3, 0, 2]}]]},
-	"tilts": {"seconds": 2.6, "moments": [[0.22, {"head": [0, 0, 10], "chest": [-2, 0, 0]}], [0.75, {"head": [-2, 3, 11], "chest": [-3, 0, 0]}]]},
-	"shakes": {"seconds": 1.4, "moments": [[0.16, {"head": [-2, 11, 0]}], [0.36, {"head": [-2, -12, 0]}], [0.56, {"head": [-2, 10, 0]}], [0.78, {"head": [-1, -6, 0]}]]},
-	"laughs": {"seconds": 1.6, "moments": [[0.20, {"head": [9, 0, 3], "chest": [4, 0, 0]}], [0.34, {"head": [5, 0, 3], "chest": [-2, 0, 0]}], [0.48, {"head": [9, 0, 2], "chest": [3, 0, 0]}], [0.62, {"head": [4, 0, 0], "chest": [-3, 0, 0]}], [0.80, {"head": [2, 0, 0], "chest": [0, 0, 0]}]]},
-	"chin": {"seconds": 3.4, "hands": 0.7, "moments": [
+	"tilts": {"feels": "asking", "seconds": 2.6, "moments": [[0.22, {"head": [0, 0, 10], "chest": [-2, 0, 0]}], [0.75, {"head": [-2, 3, 11], "chest": [-3, 0, 0]}]]},
+	"shakes": {"feels": "doubtful", "seconds": 1.4, "moments": [[0.16, {"head": [-2, 11, 0]}], [0.36, {"head": [-2, -12, 0]}], [0.56, {"head": [-2, 10, 0]}], [0.78, {"head": [-1, -6, 0]}]]},
+	"laughs": {"feels": "pleased", "seconds": 1.6, "moments": [[0.20, {"head": [9, 0, 3], "chest": [4, 0, 0]}], [0.34, {"head": [5, 0, 3], "chest": [-2, 0, 0]}], [0.48, {"head": [9, 0, 2], "chest": [3, 0, 0]}], [0.62, {"head": [4, 0, 0], "chest": [-3, 0, 0]}], [0.80, {"head": [2, 0, 0], "chest": [0, 0, 0]}]]},
+	"chin": {"feels": "doubtful", "seconds": 3.4, "hands": 0.7, "moments": [
 		[0.20, {"right": Vector3(0.040, 1.465, -0.190), "elbow": Vector3(0.25, -1.0, -0.1), "head": [-3, 0, 4]}],
 		[0.80, {"right": Vector3(0.040, 1.465, -0.190), "elbow": Vector3(0.25, -1.0, -0.1), "head": [-5, 3, 5]}]]},
 	# (Of whoever waits.)
@@ -215,10 +216,10 @@ const CLIPS := {
 		[0.64, {"left": Vector3(-0.150, 1.270, -0.180), "right": Vector3(-0.140, 1.180, -0.200), "elbow": Vector3(1.0, -0.8, 0.2), "chest": [-6, 2, 0], "head": [-6, 0, 0]}],
 		[0.82, {"left": Vector3(-0.150, 1.210, -0.180), "right": Vector3(-0.140, 1.240, -0.200), "elbow": Vector3(1.0, -0.8, 0.2), "chest": [-3, 0, 0], "head": [0, 0, 0]}]]},
 	# (Of anybody, at what happens.)
-	"startles": {"seconds": 1.1, "hands": 0.25, "moments": [
+	"startles": {"feels": "surprised", "seconds": 1.1, "hands": 0.25, "moments": [
 		[0.10, {"right": Vector3(0.190, 1.240, -0.270), "left": Vector3(0.190, 1.220, -0.270), "chest": [8, 0, 0], "head": [-9, 0, 0]}],
 		[0.45, {"right": Vector3(0.190, 1.180, -0.270), "left": Vector3(0.190, 1.160, -0.270), "chest": [4, 0, 0], "head": [-2, 0, 0]}]]},
-	"waves": {"seconds": 1.9, "hands": 0.05, "moments": [
+	"waves": {"feels": "pleased", "seconds": 1.9, "hands": 0.05, "moments": [
 		[0.24, {"right": Vector3(0.270, 1.600, -0.240), "elbow": Vector3(1.0, -0.8, 0.1), "head": [3, 0, 3]}],
 		[0.38, {"right": Vector3(0.350, 1.590, -0.230), "elbow": Vector3(1.0, -0.8, 0.1), "head": [3, 0, 3]}],
 		[0.52, {"right": Vector3(0.250, 1.605, -0.240), "elbow": Vector3(1.0, -0.8, 0.1), "head": [2, 0, 3]}],
@@ -263,6 +264,7 @@ class Clip:
 	var arms := [false, false]
 	var seconds := 1.0
 	var hands := 0.2
+	var feels := ""
 
 
 static var _clips: Dictionary = {}
@@ -654,6 +656,7 @@ static func clip(name_: String) -> Clip:
 	var out := Clip.new()
 	out.seconds = how["seconds"]
 	out.hands = how.get("hands", 0.2)
+	out.feels = how.get("feels", "")
 	var moments: Array = how["moments"]
 	for i in 2:
 		out.arms[i] = moments[0][1].has("left" if i == 0 else "right")

@@ -77,7 +77,7 @@ func say(speaker: String, text: String, who: Node3D = null) -> void:
 	var you: Node3D = get_tree().get_first_node_in_group("player") if who else null
 	if you:
 		var seconds := 1.0 + text.length() * 0.05
-		(who if who.has_method("speak") else who._body).speak(seconds, you)
+		(who if who.has_method("speak") else who._body).speak(seconds, you, text)
 		you.body().watch(who, seconds + 1.0)
 
 
