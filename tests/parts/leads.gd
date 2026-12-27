@@ -356,6 +356,24 @@ func _with_her() -> Node3D:
 	return company.friend
 
 
+## So far north of a place, or a little to the side of that, where nothing solid is: where she stops
+## differs from run to run, and now and then the lamp post up the street was just there. In it
+## nobody can see him, nor hit him.
+func _where_one_fits(from: Vector3, far: float) -> Vector3:
+	var ball := SphereShape3D.new()
+	ball.radius = 0.4
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = ball
+	ask.collision_mask = 1 | 4 | 8
+	for turn: float in [0.0, 0.1, -0.1, 0.2, -0.2]:
+		var at := from + Vector3(0, 0, -far).rotated(Vector3.UP, turn)
+		ask.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP)
+		if main.get_world_3d().direct_space_state.intersect_shape(ask, 1).is_empty():
+			return at
+	t.check(false, "there is room for somebody %.0f m up the street" % far)
+	return from + Vector3(0, 0, -far)
+
+
 func _side_by_side() -> void:
 	var her := await _with_her()
 	var company: Node = main.systems["company"]
@@ -377,7 +395,7 @@ func _side_by_side() -> void:
 	foe.foe = true
 	foe.add_to_group("fair_game")
 	main.npc_root.add_child(foe)
-	foe.place(Transform3D(Basis.IDENTITY, player.global_position + Vector3(0, 0, -9)))
+	foe.place(Transform3D(Basis.IDENTITY, _where_one_fits(player.global_position, 9.0)))
 	foe.fight(player)
 	foe.set_process(false)
 	await t.frames(5)
