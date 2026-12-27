@@ -30,6 +30,7 @@ func run(t: Node) -> void:
 	_races = _main.systems["races"]
 	GameState.money = 100000
 	_courses()
+	await _nothing_in_the_way()
 	await _everyone_gets_home()
 	await _a_robot_races()
 	_let_go()
@@ -83,6 +84,47 @@ func _courses() -> void:
 		# (In the air they are twice as fast.)
 		_t.check(course.total() > 300.0 and course.total() < (6000.0 if course.legs[0]["way"] == "air" else 4200.0) and far < 160.0, "%s is a race and begins near its ring" % id)
 	_t.check(ways.size() == 8, "there is one for a car, a motorbike, a bicycle, a boat, a plane, a helicopter, and for your own feet and arms (%s)" % ", ".join(ways.keys()))
+
+
+## Over the country the whole width there is beside the line is there to be driven: nothing solid
+## stands in it. (A ramp for stunts did, the rail and the poles of a road that is crossed, and the
+## wall of a railway bridge: whoever passed somebody there drove into it at full speed.)
+func _nothing_in_the_way() -> void:
+	const EACH := 40.0
+	var ball := SphereShape3D.new()
+	ball.radius = 1.0
+	var ask := PhysicsShapeQueryParameters3D.new()
+	ask.shape = ball
+	ask.collision_mask = 1 | 8
+	_t.quickly()
+	for race: Dictionary in _races.all():
+		var course: RefCounted = _races.course_of(race["id"])
+		var found := {}
+		var put := -INF
+		var looked := 0
+		for k in course.line.size():
+			var metres: float = k * course.step
+			var leg: Dictionary = course.leg_at(metres)
+			if leg["way"] != "country":
+				continue
+			if metres > put + EACH:
+				put = metres
+				_put(course.at(metres))
+				_main.roadside.settle(course.at(metres))
+				await _t.frames(6)
+			var room: Vector2 = leg["room"]
+			for aside in range(int(room.x), int(room.y) + 1):
+				var spot: Vector3 = course.beside(metres, aside)
+				# (From knee to shoulder: over whatever the ground does in a step.)
+				ask.transform = Transform3D(Basis.IDENTITY, Vector3(spot.x, _main.world_gen.height(spot.x, spot.z) + 1.4, spot.z))
+				looked += 1
+				for hit: Dictionary in _main.get_world_3d().direct_space_state.intersect_shape(ask, 4):
+					var what: Node = hit["collider"]
+					if not what.has_method("knock") and not _main.terrain.is_ancestor_of(what):
+						found[String(what.get_path()).trim_prefix("/root/Main/")] = "%d m, %d aside" % [metres, aside]
+		if looked > 0:
+			_t.check(found.is_empty(), "nothing solid stands in the way of %s, on either side of the line (%d places looked at) %s" % [race["id"], looked, found])
+	_t.quickly(false)
 
 
 ## Those you race against come home on every course, and the bolder of them mostly first.

@@ -26,6 +26,7 @@ func run(t: Node) -> void:
 	await _round_the_fallen()
 	await _round_a_car()
 	await _covers_you_past_a_car()
+	await _covers_you_round_a_post()
 	await _towel()
 	await _who_phones()
 	await _dropped_pistol()
@@ -160,6 +161,43 @@ func _round_a_car() -> void:
 	_t.check(there, "but round it, and is with you again (%s, you at %s)" % [one.global_position, _player.global_position])
 	one.free()
 	van.queue_free()
+	await _t.frames(2)
+
+
+## Close behind a thin post, in one line with it and whoever comes for him, he is not lost: they
+## look round it. (They came to within a step of him and stood there, with him in full view of
+## everybody else.)
+func _covers_you_round_a_post() -> void:
+	var post := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.3, 3.0, 0.2)
+	shape.shape = box
+	post.add_child(shape)
+	_main.add_child(post)
+	post.global_position = PAVEMENT + Vector3(0, 1.5, 0)
+	_stand(PAVEMENT + Vector3(-1.5, 0, 7.0))
+	var foe: Node3D = CastMember.new()
+	foe.cast_as("bayport.guard", Content.people["bayport.guard"])
+	foe.foe = true
+	foe.add_to_group("fair_game")
+	_main.npc_root.add_child(foe)
+	foe.place(Transform3D(Basis.IDENTITY, PAVEMENT + Vector3(0, 0, -0.2)))
+	foe.fight(_player)
+	foe.set_process(false)
+	var one: Node3D = CastMember.new()
+	one.cast_as("bayport.guard", Content.people["bayport.guard"])
+	one.weapon = "base.revolver"
+	_main.npc_root.add_child(one)
+	one.place(Transform3D(Basis.IDENTITY, PAVEMENT + Vector3(0, 0, 7.0)))
+	one.follow(_player)
+	await _t.frames(3)
+	var hidden: bool = not preload("res://core/hit_volumes.gd").clear(_main, one.global_position + Vector3.UP * 1.6, foe.global_position + Vector3.UP * 1.2)
+	var done := await _until(40.0, func() -> bool: return foe.down())
+	_t.check(hidden and done, "nor does a post they would have to look round save him (hidden %s, he has %.0f left, they are at %s, he at %s)" % [hidden, foe.health, one.global_position, foe.global_position])
+	one.free()
+	foe.free()
+	post.queue_free()
 	await _t.frames(2)
 
 
