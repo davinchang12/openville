@@ -15,6 +15,8 @@ const CityShapes := preload("res://core/city_shapes.gd")
 const CityPlan := preload("res://core/city_plan.gd")
 const CityLots := preload("res://core/city_lots.gd")
 const CityStream := preload("res://core/city_stream.gd")
+const CityFar := preload("res://core/city_far.gd")
+const SunShade := preload("res://core/sun_shade.gd")
 const StreetMesh := preload("res://core/street_mesh.gd")
 
 const CURB_HEIGHT := CityPlan.CURB_HEIGHT
@@ -311,10 +313,14 @@ static func _record_shop(shops: Array[Dictionary], shop_name: String, facade: Ve
 	shops.append({"name": shop_name, "pos": facade + forward * 1.6})
 
 
-## What a shop throws on the street before it at night (see CityStream.light_the_street).
+## What a shop throws on the street before it: light at night (see CityStream.light_the_street), and by
+## day the shade of its awning.
 static func _light_the_street(style: Dictionary, facade: Vector3, yaw: float, width: float) -> void:
 	var own := absi(hash(Vector3i((facade * 10.0).round())))
-	CityStream.light_the_street({"kind": "shop", "at": StreetKit.at(facade, yaw), "w": width, "own": own}, style)
+	var lot := {"kind": "shop", "at": StreetKit.at(facade, yaw), "w": width, "own": own}
+	CityStream.light_the_street(lot, style)
+	if SunShade.wanted:
+		CityFar._over_the_door(lot, style)
 
 
 ## Edge blocks: a full row of shophouses facing the playable grid, taller buildings behind.

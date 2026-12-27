@@ -141,7 +141,7 @@ func _add_block(b: Dictionary) -> void:
 
 
 ## What hangs over the pavement before a house, for its shade.
-func _over_the_door(lot: Dictionary, style: Dictionary) -> void:
+static func _over_the_door(lot: Dictionary, style: Dictionary) -> void:
 	var at: Transform3D = lot["at"]
 	var wide: float = lot["w"]
 	match String(lot["kind"]):
