@@ -37,6 +37,10 @@ Add `"offset": [right, up, out]` or `"turn"` (degrees) to any of them.
 | `rivals` | one to five. `nerve` (0.5 to 1) is how close to the limit they drive and how seldom they get a bend wrong. Far ahead of you at the wheel they ease off a little (`EASES` in `core/race_hand.gd`) |
 | `police` | true: a patrol that sees it minds, and some of the traffic is still out; what strays onto the course is waved through the lights and taken off it out of sight. Without it the course is closed: no traffic comes onto the streets while it lasts |
 
+Over the country the line goes round towns, yards, stunt ramps and railway bridges, and nothing
+solid stands within seven metres of it: rails, poles and boards beside the roads it crosses
+leave a gap (`keep_off` in `core/roadside.gd`). `tests/parts/games.gd` looks along all of it.
+
 The gates are set along the line by the game. Where the first and the last place are the
 same, it is a circuit.
 
