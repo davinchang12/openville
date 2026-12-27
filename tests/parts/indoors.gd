@@ -260,21 +260,22 @@ func _shut() -> void:
 func _while_you_look() -> void:
 	var room: Node3D = await _to("coffee")
 	var everyone := _in_there(room)
-	_player.global_position = room.transform * Vector3(34, 0.1, -4.0)
-	_player.camera_rig.snap_to_target()
-	await _until(func() -> bool: return _in_there(room).is_empty())
-	_t.check(everyone.size() > 3 and is_instance_valid(room) and _in_there(room).is_empty(), "out of sight of a coffee house its %d people are not there (%d)" % [everyone.size(), _in_there(room).size()])
-	_player.global_position = room.transform * Vector3(0, 0.1, -9.0)
-	_player.camera_rig.snap_to_target()
-	var most := 0
-	var before := 0
-	for k in 600:
-		await _t.get_tree().process_frame
-		most = maxi(most, _in_there(room).size() - before)
-		before = _in_there(room).size()
-		if before == everyone.size():
-			break
-	_t.check(_in_there(room) == everyone and room.server() != null and most == 1, "seen from over the street they are the same ones again, come one by one (%d, at most %d at once)" % [before, most])
+	for off: float in [14.0, 9.0]:
+		_player.global_position = room.transform * Vector3(34, 0.1, -4.0)
+		_player.camera_rig.snap_to_target()
+		await _until(func() -> bool: return _in_there(room).is_empty())
+		_t.check(everyone.size() > 3 and is_instance_valid(room) and _in_there(room).is_empty(), "out of sight of a coffee house its %d people are not there (%d)" % [everyone.size(), _in_there(room).size()])
+		_player.global_position = room.transform * Vector3(0, 0.1, -off)
+		_player.camera_rig.snap_to_target()
+		var most := 0
+		var before := 0
+		for k in 600:
+			await _t.get_tree().process_frame
+			most = maxi(most, _in_there(room).size() - before)
+			before = _in_there(room).size()
+			if before == everyone.size():
+				break
+		_t.check(_in_there(room) == everyone and room.server() != null and most == 1, "seen from %d m they are the same ones again, come one by one (%d, at most %d at once)" % [off, before, most])
 	# Nobody troubles to move behind your back.
 	_player.camera_rig.style = &"first"
 	var moved := []

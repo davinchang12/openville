@@ -349,8 +349,19 @@ func add(other: RefCounted) -> void:
 		sets[coarse].append_array(on_by(other.sets[coarse], first))
 
 
+## As whole numbers. (A float of n times the least there is above nothing has the bits of the
+## whole number n: so the engine makes all of them in one step, where one by one they were the
+## longest part of a body. A processor that takes such small ones for nothing does it the long way.)
+const LEAST := 1.401298464324817e-45
+static var _exact := _in_one_step(PackedVector3Array([Vector3(1, 2, 70001)])) == PackedInt32Array([1, 2, 70001])
+
+
 static func _numbers(faces: PackedVector3Array) -> PackedInt32Array:
-	return PackedInt32Array(Array(faces.to_byte_array().to_float32_array()))
+	return _in_one_step(faces) if _exact else PackedInt32Array(Array(faces.to_byte_array().to_float32_array()))
+
+
+static func _in_one_step(faces: PackedVector3Array) -> PackedInt32Array:
+	return (Transform3D(Basis.from_scale(Vector3.ONE * LEAST), Vector3.ZERO) * faces).to_byte_array().to_int32_array()
 
 
 ## coarser: how long an edge may go missing (m) before the second and the third set are drawn

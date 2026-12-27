@@ -10,12 +10,15 @@ const Recipe := preload("res://core/recipe.gd")
 const Model := preload("res://core/model.gd")
 const ShaderWarmth := preload("res://core/shader_warmth.gd")
 const VehicleSecurity := preload("res://core/vehicle_security.gd")
+const Body := preload("res://core/body_mesh.gd")
+const Loft := preload("res://core/loft.gd")
 
 
 func run(t: Node) -> void:
 	_in_pieces(t)
 	_kept(t)
 	_painted(t)
+	_bodies(t)
 	await _its_own_points(t)
 	await _in_the_world(t)
 
@@ -46,6 +49,31 @@ func _in_pieces(t: Node) -> void:
 		for i in whole.out["drawn"].size():
 			same = same and Recipe.points_of(whole.out["drawn"][i]["mesh"]) == Recipe.points_of(pieces.out["drawn"][i]["mesh"])
 		t.check(same and count > 20, "%s made in %d pieces is the one made at once (%.1f ms at once, the longest piece %.1f: %s)" % [id, count, at_once, longest / 1000.0, which])
+
+
+## Whoever comes is made a piece at a time before that (core/bodies_ready.gd).
+func _bodies(t: Node) -> void:
+	var same := true
+	var longest := 0
+	var at_once := 0
+	for how: Dictionary in [{"woman": false, "legs": "cargo", "top": "plaid", "head": "swept"}, {"woman": true, "legs": "long_skirt", "top": "blouse", "head": "tail"}]:
+		for near: bool in [false, true]:
+			var clock := Time.get_ticks_usec()
+			var whole: ArrayMesh = Body.near(how) if near else Body.of(how)
+			at_once = maxi(at_once, Time.get_ticks_usec() - clock)
+			Body._meshes.erase(Body._key(how, near))
+			var one := Body.begin(how, near)
+			var done := false
+			while not done:
+				clock = Time.get_ticks_usec()
+				done = Body.go_on(one)
+				longest = maxi(longest, Time.get_ticks_usec() - clock)
+			same = same and one.mesh != whole and one.mesh.surface_get_arrays(0) == whole.surface_get_arrays(0)
+	t.check(same, "a body made in pieces is the one made at once (%.1f ms at once, the longest piece of one whose parts are there %.1f)" % [at_once / 1000.0, longest / 1000.0])
+	var faces := PackedVector3Array()
+	for n in 3000:
+		faces.append(Vector3(n, 7 * n + 1, 5591 * n))  # (up to 2^24: past that a float has no odd numbers)
+	t.check(Loft._numbers(faces) == PackedInt32Array(Array(faces.to_byte_array().to_float32_array())), "and its points are counted right (%s)" % ("all in one step" if Loft._exact else "one by one"))
 
 
 ## What was worked out before and is read from a file is what it would have been.

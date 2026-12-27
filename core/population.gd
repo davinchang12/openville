@@ -20,6 +20,7 @@ const PersonScript := preload("res://core/person.gd")
 const Wardrobe := preload("res://core/wardrobe.gd")
 const Quality := preload("res://core/quality.gd")
 const Screen := preload("res://core/screen.gd")
+const BodiesReady := preload("res://core/bodies_ready.gd")
 
 ## Seconds between two looks: at most one person and one car come out in each.
 const LOOK := 0.1
@@ -64,6 +65,11 @@ var filling := false
 var _a_car_next := false
 var _found_none := [0, 0]  # people, cars
 var _no_place := false  # for the last one there should have been
+
+## Who comes out next: how they look, and what they are drawn with, made before they come.
+var _next_look := {}
+var _next_dress := {}  # of the district it is for
+var _next_body: PersonScript.Humanoid.Body.Coming
 
 var _plan: CityPlan
 var _cfg: Dictionary = {}
@@ -181,6 +187,9 @@ func _fill(at: Vector3) -> void:
 func _fill_on() -> void:
 	var until := Time.get_ticks_usec() + int(Screen.between * 1e6 * WHILE_UNSEEN)
 	while filling:
+		if world.city.gently and _a_car_next and not _next_is_ready(_dressed_as_at(_at)):
+			_one(1)  # (seen from above no picture may be late: a car goes first)
+			return
 		_a_car_next = not _a_car_next
 		var came := _one(int(_a_car_next)) or _one(int(not _a_car_next))
 		filling = came and (world.city.unhurried or world.city.gently)
@@ -229,15 +238,41 @@ func _people(at: Vector3, first: bool) -> bool:
 	if not town.is_empty():
 		var count := roundi(at_hour(_town_people().get(town["kind"], []), world.day_night.time_of_day) * _room("people"))
 		_too_many(people, count)
-		return people.size() < count and _found(_out_in_town(town, at, first))
+		return people.size() < count and (first or (_next_is_ready(_dressed_as_at(at)) and Screen.my_turn())) and _found(_out_in_town(town, at, first))
 	# (Who waits for a bus is one of them: core/passengers.gd.)
 	var most := wanted("people", at)
 	var own := maxi(0, most - get_tree().get_node_count_in_group(&"passengers"))
 	_too_many(people, own)
-	if people.size() < own and (first or Screen.my_turn()) and _found(_out_on_a_block(&"pedestrian", at, first)):
+	if people.size() < own and (first or (_next_is_ready(_dressed_as_at(at)) and Screen.my_turn())) and _found(_out_on_a_block(&"pedestrian", at, first)):
 		return true
 	var beat := int(world.region.get("police", {}).get("foot_patrol", 0)) if most > 0 else 0
 	return officers.size() < beat and (first or Screen.my_turn()) and _found(_out_on_a_block(&"officer", at, first))
+
+
+## The district whose people are about there (in a town they are of none).
+func _dressed_as_at(at: Vector3) -> Dictionary:
+	return _district(_plan.district_at(at)) if _town_at(at).is_empty() else {}
+
+
+## Is what the next one is drawn with there? Asked for the first time, it is begun: as people are
+## dressed in that district, and for the weather there is.
+func _next_is_ready(district: Dictionary) -> bool:
+	if _next_look.is_empty() or _next_dress != district.get("dress", {}) or _next_look["warmly"] != _warmly():
+		_next_look = _look_of(&"pedestrian", district, 0.0)
+		_next_dress = district.get("dress", {})
+		_next_body = BodiesReady.ask(PersonScript.to_come(&"pedestrian", _next_look))
+	return _next_body.mesh != null
+
+
+## The look of whoever comes out in a street where people dress like this: the one that is ready, if
+## it is of here.
+func _next_one(district: Dictionary, lane: float) -> Dictionary:
+	if _next_look.is_empty() or _next_dress != district.get("dress", {}) or _next_look["warmly"] != _warmly():
+		return _look_of(&"pedestrian", district, lane)
+	var look := _next_look
+	look["lane"] = lane
+	_next_look = {}
+	return look
 
 
 ## Forgets those that are gone, and sends in those too far behind you.
@@ -311,7 +346,7 @@ func _out_on_a_block(role: StringName, at: Vector3, first: bool) -> bool:
 			district = _district(_plan.district(block))
 		elif not _may_come_out(pos, at, PEOPLE, first) or in_view and not _in_sight(pos, at):
 			continue
-		var look := _look_of(role, district, lane)
+		var look := _next_one(district, lane) if role == &"pedestrian" else _look_of(role, district, lane)
 		var one: Node3D = PersonScript.new()
 		one.setup(role, _cfg, block, corner, way, look)
 		one.position = pos
@@ -336,8 +371,12 @@ func _look_of(role: StringName, district: Dictionary, lane: float) -> Dictionary
 		"hijab": _dice.randf() < float(dress.get("hijab", 0.1))})
 	if dress.has("pants"):
 		look["pants"] = String(dress["pants"][_dice.randi() % dress["pants"].size()])
-	look.merge({"who": hash(look["speed"]) % 99991 + 1, "wardrobe": String(dress.get("style", "street")), "warmly": Wardrobe.cool(world.day_night.time_of_day, world.weather != null and world.weather.raining())})
+	look.merge({"who": hash(look["speed"]) % 99991 + 1, "wardrobe": String(dress.get("style", "street")), "warmly": _warmly()})
 	return look
+
+
+func _warmly() -> bool:
+	return Wardrobe.cool(world.day_night.time_of_day, world.weather != null and world.weather.raining())
 
 
 ## The town you are in, or {}.
@@ -359,7 +398,7 @@ func _out_in_town(town: Dictionary, at: Vector3, first: bool) -> bool:
 		if not _may_come_out(pos, at, PEOPLE, first):
 			continue
 		var one: Node3D = PersonScript.new()
-		one.setup(&"pedestrian", _cfg, _plan.blocks[0], 0, 1, _look_of(&"pedestrian", {}, 1.5))
+		one.setup(&"pedestrian", _cfg, _plan.blocks[0], 0, 1, _next_one({}, 1.5))
 		one.walks(points)
 		one.position = pos
 		one.passing = true

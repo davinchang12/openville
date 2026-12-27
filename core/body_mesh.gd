@@ -336,15 +336,7 @@ static func hangs(legs: String) -> bool:
 ##   "beard" (over 0.85 it stands out), "face" (which of its CASTS): only seen close by
 static func of(how: Dictionary) -> ArrayMesh:
 	var key := _key(how, false)
-	if not _meshes.has(key):
-		var whole := Loft.new()
-		for one: Array in _list(how, false):
-			whole.add(_piece(one))
-		_meshes[key] = whole.mesh(COARSER)
-		_far.append(key)
-		if _far.size() > FAR_KEPT:
-			_meshes.erase(_far.pop_front())
-	return _meshes[key]
+	return _meshes[key] if _meshes.has(key) else _all_of(begin(how, false))
 
 
 static func _key(how: Dictionary, near: bool) -> String:
@@ -446,40 +438,54 @@ static func _make(one: Array) -> RefCounted:
 	return Head.glasses(one[1], one[2], one[3], FRAME, DARK)
 
 
-## Somebody seen close by, made a piece at a time (`begin`, `go_on`).
-class Near:
+## What somebody is drawn with, made a piece at a time (`begin`, `go_on`).
+class Coming:
 	var mesh: ArrayMesh
 	var key: String
+	var near: bool
 	var left: Array
 	var whole := Loft.new()
 
 
-static func begin(how: Dictionary) -> Near:
-	var out := Near.new()
-	out.key = _key(how, true)
+static func begin(how: Dictionary, near := true) -> Coming:
+	var out := Coming.new()
+	out.near = near
+	out.key = _key(how, near)
 	out.mesh = _meshes.get(out.key)
 	if out.mesh == null:
-		out.left = _list(how, true)
+		out.left = _list(how, near)
 	return out
 
 
 ## The next piece of them. True: that was all, and `mesh` is there.
-static func go_on(one: Near) -> bool:
+static func go_on(one: Coming) -> bool:
+	if one.mesh == null:
+		one.mesh = _meshes.get(one.key)  # (somebody else is dressed like that meanwhile)
 	if one.mesh:
 		return true
+	var joined := one.left.is_empty()
 	# (What is kept from before takes no time: go on to one that does.)
 	while not one.left.is_empty():
 		var piece: Array = one.left.pop_front()
 		var had: bool = _pieces.has(str(piece))
 		one.whole.add(_piece(piece))
-		if not had and not one.left.is_empty():
+		if not had:
 			return false
-	one.mesh = one.whole.mesh([])
+	if not joined:
+		return false
+	one.mesh = one.whole.mesh([] if one.near else COARSER)
 	_meshes[one.key] = one.mesh
-	_near.append(one.key)
-	while _near.size() > NEAR_KEPT:
-		_meshes.erase(_near.pop_front())
+	var kept: Array[String] = _near if one.near else _far
+	kept.append(one.key)
+	if kept.size() > (NEAR_KEPT if one.near else FAR_KEPT):
+		_meshes.erase(kept.pop_front())
 	return true
+
+
+static func _all_of(one: Coming) -> ArrayMesh:
+	while not go_on(one):
+		pass
+	return one.mesh
 
 
 ## So many bodies are kept for whoever is dressed as one was, and so many pieces of those close
@@ -494,10 +500,7 @@ static var _fine: Array[String] = []
 
 ## All of them there, now: for a picture, a mirror, a test.
 static func near(how: Dictionary) -> ArrayMesh:
-	var one := begin(how)
-	while not go_on(one):
-		pass
-	return one.mesh
+	return _all_of(begin(how))
 
 
 ## Pieces that are needed again and again, made while there is time (core/made_ready.gd), until

@@ -28,9 +28,28 @@ func seat(at: int, who: Dictionary) -> void:
 ## Drawn, or not, as the one who drives is.
 func show(seen: bool) -> void:
 	for at: int in people:
-		car._model.sit(at, people[at]["look"] if seen else null, car.lanes._side)
-		if seen and people[at].get("down", false):
-			car._model.slump(at)
+		if seen:
+			show_one(at)
+		else:
+			car._model.sit(at, null, car.lanes._side)
+
+
+func show_one(at: int) -> void:
+	car._model.sit(at, people[at]["look"], car.lanes._side)
+	if people[at].get("down", false):
+		car._model.slump(at)
+
+
+## The first seat of those whose rider is not drawn (-1: all are).
+func not_shown() -> int:
+	for at: int in people:
+		if at < car._model.seats.size() and car._model.who_sits(at) == null:
+			return at
+	return -1
+
+
+func looks() -> Array:
+	return people.values().map(func(who: Dictionary) -> Dictionary: return who["look"])
 
 
 func step(delta: float, foe: Node3D) -> void:

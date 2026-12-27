@@ -297,7 +297,7 @@ var _dressed := {}
 var _how := {}
 ## Whether they are drawn as somebody close by, and what is still being made of that.
 var _close := false
-var _nearer: Body.Near
+var _nearer: Body.Coming
 ## How far the body has yet to come round (radians), and which way its owner looked last.
 var _behind := 0.0
 var _owner_faced := NAN
@@ -417,6 +417,12 @@ static func make_ready(p_build: Dictionary, how: Dictionary) -> void:
 		var all := how.merged(p_build)
 		Body.of(all)
 		Body.near(all)
+
+
+## What they will be drawn with from a few steps away on: for whoever brings them in soon, to be
+## made ahead (core/bodies_ready.gd).
+func to_come() -> Body.Coming:
+	return Body.begin(Wardrobe.of(self).merged(_dressed, true), false)
 
 
 # --- Close by ------------------------------------------------------------------------------------

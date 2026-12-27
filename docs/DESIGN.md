@@ -89,6 +89,7 @@ core/
   city_stream.gd   a planned city coming and going around you: blocks in full near by, a few milliseconds of work a frame, silhouettes beyond
   city_block.gd    one block built in steps, and what is solid on it; city_buildings.gd and city_pieces.gd are its buildings and what is no building (villas.gd houses in gardens, yards.gd sheds and containers, office_towers.gd offices and towers, all made of city_parts.gd); city_far.gd its silhouette, change_over.gd how one gives way to the other
   population.gd    how many people and cars are around you, and which, by district, hour and quality step
+  bodies_ready.gd  the bodies of who comes next, made ahead in what is left of each picture
   district_name.gd the name of the district or town you come into, said once
   old_places.gd    a save from before the city had its shape of today: what would stand in a wall is put on the street
   street_kit.gd    shophouses, towers, power poles, lamps, trees, parked scooters

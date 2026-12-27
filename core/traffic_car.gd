@@ -24,6 +24,7 @@ const Trunks := preload("res://core/trunks.gd")
 const CarCrew := preload("res://core/car_crew.gd")
 const CarWindow := preload("res://core/car_window.gd")
 const Plates := preload("res://core/plates.gd")
+const BodiesReady := preload("res://core/bodies_ready.gd")
 
 ## Everyone who drives the lanes by themselves, whichever traffic they belong to: who a
 ## car asks about when it looks ahead. (Each traffic counts its own cars in its own group.)
@@ -222,6 +223,11 @@ const GIVES_UP := 45.0
 ## Its driver is drawn while the camera is this near (m), and put away further off.
 const DRIVER_SEEN := 45.0
 const DRIVER_GONE := 60.0
+## What they are drawn with is made from here on (core/bodies_ready.gd); and nearer than this (m)
+## they are there at once, whatever else a picture has to do.
+const DRIVER_SOON := 75.0
+const DRIVER_MISSED := 30.0
+var _sitting_down: Array[Humanoid.Body.Coming] = []
 var _look_at_driver := 0.0
 ## Times the player was close enough that it had to work out whether it ran into them.
 var people_examined := 0
@@ -1247,18 +1253,30 @@ func clear_of(other: Node3D) -> bool:
 	return VehicleContact.touch(global_transform, hull, other.global_transform, other.hull).is_empty()
 
 
-## Somebody sits in it, drawn while anyone could see them.
+## Somebody sits in it, drawn while anyone could see them: one in a picture, once there is time.
 func _show_driver() -> void:
 	if _model.seats.is_empty() or driver.get("out", false):
 		return
 	var camera := get_viewport().get_camera_3d()
 	var far := camera.get_global_position().distance_to(get_global_position()) if camera else INF
-	if far < DRIVER_SEEN and _model.who_sits(0) == null:
-		_model.sit(0, driver["look"], lanes._side)
-		crew.show(true)
-	elif far > DRIVER_GONE and _model.who_sits(0):
+	if far > DRIVER_GONE and _model.who_sits(0):
 		_model.sit(0, null, lanes._side)
 		crew.show(false)
+	var next := 0 if _model.who_sits(0) == null else crew.not_shown()
+	if next < 0 or far > DRIVER_SOON:
+		_sitting_down.clear()
+		return
+	if _sitting_down.is_empty() and far > DRIVER_MISSED:
+		for look: Dictionary in [driver["look"]] + crew.looks():
+			_sitting_down.append(BodiesReady.ask(_model.to_come(look)))
+	if far >= DRIVER_SEEN:
+		return
+	_look_at_driver = 0.0  # (the next of them in the next picture)
+	if far < DRIVER_MISSED or (_sitting_down.all(func(one: Humanoid.Body.Coming) -> bool: return one.mesh != null) and Screen.my_turn()):
+		if next == 0:
+			_model.sit(0, driver["look"], lanes._side)
+		else:
+			crew.show_one(next)
 
 
 ## On a road between towns: up and down with its surface, nose tilted with the slope.

@@ -404,23 +404,37 @@ func setup(p_role: StringName, cfg: Dictionary, p_block: Vector2i, start_index: 
 	_index = start_index
 	position = _ring[start_index]
 	_index = wrapi(_index + direction, 0, 4)
-	var shirt: String = theirs.get("shirt", "blue")
-	var skin: String = theirs.get("skin", "skin")
-	fighter = hash(str(position) + shirt) % 4 == 0
+	fighter = hash(str(position) + String(theirs.get("shirt", "blue"))) % 4 == 0
 	health = kind["health"]
 	_blow = kind.get("blow", 10.0)
 	_weapon = kind.get("weapon", "")
 	GameState.crime.connect(_on_crime)
-	_body = Humanoid.new()
-	_body.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
-	_body.take_look(theirs)
-	_body.cap = theirs.get("cap", "")
-	_body.beach = theirs.get("beach", false)
-	_body.helmet = kind.get("armoured", false)
+	_body = _body_of(kind, theirs)
 	_body.comes_round = true
 	add_child(_body)
 	if _body.helmet:
 		_body.ready.connect(Armour.wear.bind(_body), CONNECT_ONE_SHOT)
+
+
+static func _body_of(kind: Dictionary, theirs: Dictionary) -> Humanoid:
+	var shirt: String = theirs.get("shirt", "blue")
+	var skin: String = theirs.get("skin", "skin")
+	var out := Humanoid.new()
+	out.configure(shirt, theirs.get("pants", "denim" if hash(shirt + skin) % 2 == 0 else "dark"), skin, theirs.get("hijab", false))
+	out.take_look(theirs)
+	out.cap = theirs.get("cap", "")
+	out.beach = theirs.get("beach", false)
+	out.helmet = kind.get("armoured", false)
+	return out
+
+
+## What someone who is `setup` with that role and look will be drawn with (core/bodies_ready.gd).
+static func to_come(p_role: StringName, look: Dictionary) -> Humanoid.Body.Coming:
+	var kind: Dictionary = ROLES[p_role]
+	var body := _body_of(kind, kind.get("look", {}).merged(look, true))
+	var out := body.to_come()
+	body.free()
+	return out
 
 
 func _ready() -> void:

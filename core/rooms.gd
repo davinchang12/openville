@@ -279,15 +279,18 @@ func _people_in(delta: float) -> void:
 	_next_one -= delta
 	if _next_one > 0.0:
 		return
-	_next_one = ONE_BY_ONE
 	var you: Vector3 = _world.player.global_position
 	var nearest: Node3D = null
 	for room: Variant in _filling:
 		if is_instance_valid(room) and room.looked_into and room.ready_now and room.waits_for_more() \
 				and (nearest == null or room.position.distance_squared_to(you) < nearest.position.distance_squared_to(you)):
 			nearest = room
-	if nearest:
+	# (With you at the door they come however late a picture is, or they would be seen to.)
+	if nearest and (_off(nearest, you) < AT_THE_DOOR or (nearest.next_is_ready() and Screen.my_turn())):
 		nearest.let_one_in()
+		_next_one = ONE_BY_ONE
+	elif nearest == null:
+		_next_one = ONE_BY_ONE
 
 
 ## All there round a place, now: for whoever is put down there.

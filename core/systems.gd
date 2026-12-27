@@ -39,6 +39,7 @@ const ALL := {
 	"menu": "res://core/menu.gd",
 	"made_ready": "res://core/made_ready.gd",
 	"up_close": "res://core/up_close.gd",
+	"bodies_ready": "res://core/bodies_ready.gd",
 	"climbing": "res://core/climbing.gd",
 	"cockpit": "res://core/cockpit.gd",
 	"stealth": "res://core/stealth.gd",

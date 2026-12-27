@@ -200,6 +200,14 @@ func sit(seat: int, look: Variant, side: float, pose := "drive") -> void:
 		_people.erase(seat)
 	if look == null or seat >= seats.size():
 		return
+	var person := _body_of(look)
+	person.pose = pose
+	add_child(person)
+	person.transform = seat_at(seat, side)
+	_people[seat] = person
+
+
+static func _body_of(look: Dictionary) -> Humanoid:
 	var person := Humanoid.new()
 	person.configure(String(look.get("shirt", "navy")), String(look.get("pants", "denim" if look.has("shirt") else "navy")), String(look.get("skin", "skin_tan")), bool(look.get("hijab", false)))
 	person.take_look(look)
@@ -208,10 +216,15 @@ func sit(seat: int, look: Variant, side: float, pose := "drive") -> void:
 	if look.has("dress"):  # (someone with a name: core/leads.gd)
 		person.build = look["build"]
 		person.dress(look["dress"])
-	person.pose = pose
-	add_child(person)
-	person.transform = seat_at(seat, side)
-	_people[seat] = person
+	return person
+
+
+## What someone who will `sit` here with that look is drawn with (core/bodies_ready.gd).
+static func to_come(look: Dictionary) -> Humanoid.Body.Coming:
+	var body := _body_of(look)
+	var out := body.to_come()
+	body.free()
+	return out
 
 
 ## Whoever sits there goes over into the same seat of `to`, another of the same kind: the

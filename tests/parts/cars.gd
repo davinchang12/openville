@@ -39,6 +39,7 @@ func run(p_t: Node) -> void:
 	await _by_the_picture()
 	await _comes_close()
 	await _within_earshot()
+	await _at_the_wheel()
 	await _stopped_on_its_way_out()
 	await _road_shut()
 	await _boxed_in()
@@ -539,6 +540,31 @@ func _comes_close() -> void:
 			car.free()
 	player.global_position = Vector3(26, 0.3, 26)
 	await t.frames(2)
+
+
+## Who drives a car and who rides along are in their seats before it is near enough to see that
+## they are not, one of them in a picture; and at once in one that is close as it is.
+func _at_the_wheel() -> void:
+	var camera: Camera3D = t.get_viewport().get_camera_3d()
+	var car := _driver("base.police_car", 30.0, 0.0)
+	car.set_physics_process(false)
+	car.set_process(false)
+	car.crew.seat(1, {"role": &"officer", "look": {}, "gun": "base.pistol"})
+	var there := {}  # m from the camera -> seats taken, and most of them in one picture
+	for far: float in [70.0, 44.0, 90.0, 20.0]:
+		var should := 2 if far < 45.0 else 0
+		var most := 0
+		for picture in 240:
+			var before: int = car._model.seated()
+			car.global_position = camera.global_position + Vector3(0, 0, far)
+			car._show_driver()
+			most = maxi(most, car._model.seated() - before)
+			if picture >= 20 and car._model.seated() == should:
+				break
+			await t.get_tree().process_frame
+		there[far] = [car._model.seated(), most]
+	t.check(there[70.0] == [0, 0] and there[44.0] == [2, 1] and there[90.0] == [0, 0] and there[20.0] == [2, 1], "who sits in a car is there from 45 m on, one in a picture, and not from afar (%s)" % there)
+	car.free()
 
 
 ## Stopped as it swings out round somebody (you are at its door), a car stands still.

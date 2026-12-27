@@ -35,6 +35,7 @@ const RoomMesh := preload("res://core/room_mesh.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const Crimes := preload("res://core/crimes.gd")
 const Motion := preload("res://core/body_motion.gd")
+const BodiesReady := preload("res://core/bodies_ready.gd")
 
 ## From the building's side to where the room begins, and how high it is.
 const WALL := 0.215
@@ -95,6 +96,8 @@ var _open := false
 ## have come.
 var _due: Array[Callable] = []
 var _came := 0
+## What the next of them is drawn with, made before they come (core/bodies_ready.gd).
+var _next_body: Person.Humanoid.Body.Coming
 var _dice := RandomNumberGenerator.new()
 var _moving: Array[Node3D] = []  # those of them who do not just sit there
 var _frozen := {}  # guest -> seconds they still stand there with their hands up
@@ -484,12 +487,21 @@ func waits_for_more() -> bool:
 	return _came < _due.size()
 
 
+## Is what the next of them is drawn with there? Asked for the first time, it is begun.
+func next_is_ready() -> bool:
+	if _next_body == null:
+		var whose := _due[_came].get_bound_arguments()  # (as _someone has them)
+		_next_body = BodiesReady.ask(Person.to_come(whose[1], whose[2]))
+	return _next_body.mesh != null
+
+
 ## The next of those who belong there is there. False once everyone is.
 func let_one_in() -> bool:
 	if _came >= _due.size():
 		return false
 	_due[_came].call()
 	_came += 1
+	_next_body = null
 	return true
 
 
@@ -518,6 +530,7 @@ func _all_gone() -> void:
 	_moving.clear()
 	_frozen.clear()
 	_came = 0
+	_next_body = null
 
 
 func _send_home() -> void:
