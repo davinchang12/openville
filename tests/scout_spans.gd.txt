@@ -1,7 +1,25 @@
 extends RefCounted
 ## (Scout only.) What pieces of work take, by name, in the picture there is now (µs), callers with what they call.
 static var now := {}
+## What they came to in this stretch: [µs, calls].
+static var all := {}
 
 
 static func add(what: String, from: int) -> void:
-	now[what] = int(now.get(what, 0)) + Time.get_ticks_usec() - from
+	var took := Time.get_ticks_usec() - from
+	now[what] = int(now.get(what, 0)) + took
+	var its: Variant = all.get(what)
+	if its == null:
+		its = [0, 0]
+		all[what] = its
+	its[0] += took
+	its[1] += 1
+
+
+static func said(stretch: String, pictures: int) -> void:
+	var names := all.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return all[a][0] > all[b][0])
+	for what: String in names:
+		if all[what][0] > 20 * pictures:
+			print("BASE %s %s %.2f ms a picture, %.1f calls" % [stretch, what, all[what][0] / 1000.0 / pictures, float(all[what][1]) / pictures])
+	all.clear()

@@ -9,11 +9,11 @@ print("MACHINE", next(line.split(":")[1].strip() for line in open("/proc/cpuinfo
 total = collections.Counter(); names = collections.defaultdict(collections.Counter); pictures = collections.Counter()
 while time.time() + longest * 1.05 < until:
     began = time.time()
-    got = web_pace.measure(sys.argv[1], out, f"go{go}", 4, "phone", (422, 195), True, False, 0, 1.0, True)
+    got = web_pace.measure(sys.argv[1], out, f"go{go}", 4, "phone", (422, 195), True, False, 0, 1.0, len(sys.argv) > 4)
     if got["errors"] or not got["done"]:
         print("went wrong", got["errors"][:5], "\n".join(got["said"][-25:])); sys.exit(1)
     for line in got["said"]:
-        if go == 0 and line.startswith("EACH "): print(line)
+        if line.startswith("BASE ") or go == 0 and line.startswith("EACH "): print(line)
     for one in got["stretches"]:
         frames, what = one["frames"], one["stretch"]
         lit = one["light"][1] if one["light"] else (len(frames) if what == "arrested" else 0)

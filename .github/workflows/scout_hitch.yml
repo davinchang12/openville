@@ -5,15 +5,15 @@ on:
 permissions:
   contents: read
 jobs:
-  spans:
-    name: spans ${{ matrix.n }}
+  base:
+    name: base ${{ matrix.n }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4]
-    env: {ARMS: "main=3332bb54:spans"}
+        n: [1, 2]
+    env: {ARMS: "branch=970509d563:base"}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false, fetch-depth: 0}
@@ -27,5 +27,5 @@ jobs:
         run: |
           pip install -q --only-binary :all: --require-hashes -r tests/web_requirements.txt
           playwright install --with-deps chromium > /dev/null
-      - name: By name
-        run: python tests/scout_hitch.py build/main pace 18
+      - name: Play
+        run: python tests/scout_hitch.py build/branch pace 14

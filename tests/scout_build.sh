@@ -7,6 +7,7 @@ for arm in $ARMS; do
   cp tests/pace.gd tests/pace.tscn "../$name/tests/"
   cd "../$name"
   if [ "$change" = spans ]; then python3 "$here/tests/scout_patch.py" "$here/tests/scout_spans.gd.txt"; fi
+  if [ "$change" = base ]; then python3 "$here/tests/scout_patch.py" "$here/tests/scout_spans.gd.txt" base; fi
   sed -i 's#^run/main_scene=.*#run/main_scene="res://tests/pace.tscn"#' project.godot
   sed -i "s#tests/\*, ##; s#^progressive_web_app/enabled=true#progressive_web_app/enabled=false#" export_presets.cfg
   GODOT=~/godot-cache/godot timeout 600 sh tools/check_scripts.sh
