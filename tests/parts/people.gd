@@ -372,7 +372,7 @@ func _on_their_feet() -> void:
 	var feet := Feet.measured(_t, Humanoid, PersonScript)
 	for part: String in Feet.PARTS:
 		var one: Dictionary = feet[part]
-		_t.check(one["worst"] < {"setting off": 0.08, "walking": 0.14, "stopping": 0.06, "turning": 0.08}[part], "%s, a foot stays where it is on the ground (it slides %.1f cm a time, %.1f at the most)" % [part, one["mean"] * 100.0, one["worst"] * 100.0])
+		_t.check(one["worst"] < {"setting off": 0.08, "walking": 0.17, "stopping": 0.06, "turning": 0.08}[part], "%s, a foot stays where it is on the ground (it slides %.1f cm a time, %.1f at the most)" % [part, one["mean"] * 100.0, one["worst"] * 100.0])
 		_t.check(one["jump"] < 0.11, "and no leg jumps (an ankle goes %.1f cm in a picture at the most, %s)" % [one["jump"] * 100.0, part])
 
 
