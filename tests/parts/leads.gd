@@ -304,7 +304,8 @@ func _not_now() -> void:
 	await _put(HERE)
 	await _until(3.0, func() -> bool: return player.is_on_floor())
 	GameState.heal(100.0)
-	t.check(leads.why_not(DITA) == "", "with none of that there is nothing against it (%s)" % leads.why_not(DITA))
+	t.check(leads.why_not(DITA) == "", "with none of that there is nothing against it (%s; thrown %s, on the floor %s, swims %s, at %s going %s, parachute '%s')" % [leads.why_not(DITA), player.thrown, player.is_on_floor(), player.swimming,
+			player.global_position, player.velocity, main.systems["parachute"].state])
 
 
 # --- What is known about one --------------------------------------------------------------------
