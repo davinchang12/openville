@@ -52,17 +52,23 @@ static func squares(lots: CityLots) -> Array[Array]:
 	return out
 
 
-## One block more. True once they are all in.
+## One block more, and in the end the mesh of all their houses and then of the trees. True once
+## that is there too.
 func step() -> bool:
 	if _next < _blocks.size():
 		_add_block(_blocks[_next])
 		_next += 1
-	return _next >= _blocks.size()
+		return false
+	if _houses.mesh == null:
+		_houses.make()
+		return _trees.v.is_empty()
+	_trees.make()
+	return true
 
 
 func mesh() -> MeshInstance3D:
 	var out := _houses.drawn("Far")
-	if not _trees.v.is_empty():
+	if _trees.mesh:
 		var trees := _trees.drawn("Trees")
 		if not Materials.high_quality:
 			trees.visibility_range_end = TREES_UP_TO
@@ -77,8 +83,9 @@ class Part:
 	var c := PackedColorArray()
 	var uv := PackedVector2Array()
 	var codes := PackedFloat32Array()
+	var mesh: ArrayMesh
 
-	func drawn(called: String) -> MeshInstance3D:
+	func make() -> void:
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = v
@@ -86,12 +93,14 @@ class Part:
 		arrays[Mesh.ARRAY_COLOR] = c
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_CUSTOM0] = codes
-		var made := ArrayMesh.new()
-		made.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, MeshBatcher.GLOW_FORMAT)
-		made.surface_set_material(0, Materials.far_material())
+		mesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, MeshBatcher.GLOW_FORMAT)
+		mesh.surface_set_material(0, Materials.far_material())
+
+	func drawn(called: String) -> MeshInstance3D:
 		var out := MeshInstance3D.new()
 		out.name = called
-		out.mesh = made
+		out.mesh = mesh
 		out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return out
 

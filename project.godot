@@ -25,11 +25,19 @@ Content="*res://core/content.gd"
 GameState="*res://core/game_state.gd"
 Nearby="*res://core/nearby.gd"
 
+[compression]
+
+formats/zstd/compression_level=19
+
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/handheld/orientation=4
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/at_export/plugin.cfg")
 
 [physics]
 
