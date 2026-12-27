@@ -387,7 +387,6 @@
 			"tower_chance": 0.7,
 			"shopfront": "glass",
 			"balcony_laundry": false,
-			"water_tank_chance": 0.15,
 			"curb": "plain",
 			"service_drops": 0,
 			"wall_colors": [

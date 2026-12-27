@@ -422,7 +422,7 @@ func _firm_roof(width: float, h: float, corner: int) -> void:
 ## after it is another one.
 func _shophouse_dice(floors: int, width: float, left_exposed: bool, right_exposed: bool, interior: bool) -> Dictionary:
 	var out := {"wall": color_of(_pick("wall_colors", ["wall_cream"])), "glass": String(style.get("shopfront", "shutter")) == "glass",
-		"crates": [], "storeys": [], "side_lit": [], "door_side": 1.0, "front_lit": true, "tank": "", "antenna": false}
+		"crates": [], "storeys": [], "side_lit": [], "door_side": 1.0, "front_lit": true}
 	var half := width * 0.5
 	if interior:
 		for k in 42:  # (what once stood on its shelves: thrown still, or all that comes after is another)
@@ -455,9 +455,12 @@ func _shophouse_dice(floors: int, width: float, left_exposed: bool, right_expose
 			rng.randf()  # (a side window's light, once)
 		for k in (floors - 1) * 3:
 			out["side_lit"].append(rng.randf() < 0.5)
+	# (A water tank and an aerial once. What stands on a roof is core/rooftops.gd's now, but these are
+	# thrown still, or all that comes after is another. The streets the long run knows by heart,
+	# tests/small_bayport.json, had fewer tanks: no region says so any more.)
 	if rng.randf() < float(style.get("water_tank_chance", 0.75)):
-		out["tank"] = "tank_orange" if rng.randf() < 0.5 else "tank_blue"
-	out["antenna"] = rng.randf() < 0.5
+		rng.randf()
+	rng.randf()
 	return out
 
 

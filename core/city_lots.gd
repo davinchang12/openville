@@ -539,11 +539,19 @@ func _villas(b: Dictionary, _place: Dictionary, _landmark: Dictionary) -> void:
 			lot["color"] = _color(style_of(b["district"]), "wall_colors", ["wall_white"])
 			var own := _own_dice(b, "garden %d" % b["lots"].size())
 			var along := own.randf_range(-0.42, 0.42)
+			var wanted: Array[float] = []
 			if _dice.randf() < 0.75:
 				along = _dice.randf_range(-0.42, 0.42)
-				b["trees"].append([lot["at"] * Vector3(along * w, 0, deep - 1.5), Vector3.ZERO])
+				wanted.append(along)
 			if own.randf() < 0.7:  # (and another half a garden away from it)
-				b["trees"].append([lot["at"] * Vector3((along - 0.42 if along > 0.0 else along + 0.42) * w, 0, deep - 1.5), Vector3.ZERO])
+				wanted.append(along - 0.42 if along > 0.0 else along + 0.42)
+			# (Each where nothing of the house or the garden is, or not at all.)
+			var taken: Array[Rect2] = Buildings.Villas.taken_behind(lot)
+			for share in wanted:
+				var x: float = Buildings.Villas.room_for_a_tree(lot, taken, share * w)
+				if not is_nan(x):
+					b["trees"].append([lot["at"] * Vector3(x, 0, deep - Buildings.Villas.TREES), Vector3.ZERO])
+					taken.append(Rect2(x - 2.0, 0.0, 4.0, deep))
 
 
 ## Warehouses back to back, with a yard between.

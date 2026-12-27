@@ -119,6 +119,17 @@ static func over_shop(lot: Dictionary) -> Dictionary:
 	return Rooftops.shop(Shophouse.look_at_place(lot["style"], at)["top"], at, lot["w"], lot["tall"], lot["corner"], lot["color"])
 
 
+## How high a lot's building goes for who flies over it: more than its walls are "tall" where a crown
+## stands on them (that of any other house is no more than what one clears a roof by).
+static func top(lot: Dictionary) -> float:
+	var high: float = lot["tall"]
+	if lot["kind"] == "skyscraper":
+		for m: Dictionary in masses(lot):
+			if m["solid"]:
+				high = maxf(high, (m["at"] as Vector3).y + float(m["size"].y) + (float(m["lid"]["rise"]) if m.has("lid") else 0.0))
+	return high
+
+
 ## The things on the roofs of a lot's building, in its own space (Rooftops.THINGS).
 static func atop(lot: Dictionary) -> Array:
 	var kind := String(lot["kind"])
@@ -132,7 +143,7 @@ static func atop(lot: Dictionary) -> Array:
 				thing[1] = Transform3D(Basis(), Vector3(0, 0, float(lot["d"]) * 0.5)) * (thing[1] as Transform3D)
 			return out
 		"hotel":
-			return Rooftops.over_all(dice, masses(lot), Rooftops.ON["hotel"], 0.75, "stairs")
+			return Rooftops.over_all(dice, masses(lot), Rooftops.ON["hotel"], 0.75, "stairs", "pool" if int(lot["own"]) % 3 != 0 else "")
 		"office", "skyscraper":
 			return OfficeTowers.atop(lot, dice)
 		"warehouse", "workshop":

@@ -19,7 +19,6 @@ extends RefCounted
 ##   over            up close Rooftops.raise() draws it, in its "trim"
 ##   crust           how thick what lies on its flat roof is (m)
 ##   brim            how far its flat roof stands out over its walls
-##   firm            false: one falls through it
 
 const CityShapes := preload("res://core/city_shapes.gd")
 
@@ -202,8 +201,8 @@ static func _lid(kind: String, x: float, z: float, rise: float, eaves: float, ma
 ## What is solid of a roof one could stand on, or fly into: the corners of each hump of it.
 static func humps(m: Dictionary) -> Array[PackedVector3Array]:
 	var out: Array[PackedVector3Array] = []
-	if float(m["lid"]["rise"]) < 1.2:
-		return out  # (a step: the walls under it will do)
+	if float(m["lid"]["rise"]) < 1.2 and float(m["size"].y) > 0.1:
+		return out  # (a step: the walls under it will do, where there are any)
 	var kind: String = m["lid"]["kind"]
 	var made := lid_of(m, kind in ["dome", "cone"])  # (of few sides, those are flat where one sees them round)
 	if kind == "gables" or kind.begins_with("saw"):

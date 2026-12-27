@@ -29,6 +29,9 @@ const FLOOR := 3.1
 const LAWNS := [Color("5f8f3f"), Color("527d38"), Color("456c33"), Color("87944a"), Color("6c9443")]
 ## What grows along the hedge at the back, under the trees there: so much of the garden (m), and its green.
 const BED := 2.4
+## So far (m) from the end of the garden stand the trees along that hedge, and its near side is.
+const TREES := 1.5
+const HEDGED := 0.8
 const PLANTED := Color("3a5c2d")
 const SOIL := Color("6d5a45")
 
@@ -152,6 +155,32 @@ static func _thing_at(made: Dictionary, w: float, d: float) -> Vector3:
 		"boat": return Vector3(made["gate"], 0.05, 2.8)
 		"shed": return Vector3(float(made["side"]) * (w * 0.5 - 1.5), 0.05, d - 1.5)
 	return Vector3(made["wing"]["at"].x, 0.05, d - 1.7)
+
+
+## What stands behind a house and a trunk may not: the walls with their eaves, what is in the garden.
+static func taken_behind(lot: Dictionary) -> Array[Rect2]:
+	var w: float = lot["w"]
+	var d: float = lot["d"]
+	var made := house(lot)
+	var out: Array[Rect2] = []
+	for m: Dictionary in [made["main"], made["wing"]] + made["more"]:
+		out.append(Rect2((m["at"] as Vector3).x - m["size"].x * 0.5, (m["at"] as Vector3).z - m["size"].z * 0.5, m["size"].x, m["size"].z).grow(1.1))
+	var thing: Vector2 = {"shed": Vector2(2.4, 1.9), "trampoline": Vector2(2.6, 2.6), "swing": Vector2(2.8, 1.8), "washing": Vector2(4.2, 1.6)}.get(made["thing"], Vector2.ZERO)
+	var behind: Dictionary = _grounds(made, w, d, _dice(_garden_dice(lot)))["behind"]
+	for one: Array in [[_thing_at(made, w, d), thing], [behind["at"], behind["room"]]]:
+		if (one[1] as Vector2).x > 0.0:
+			out.append(Rect2(Vector2((one[0] as Vector3).x, (one[0] as Vector3).z) - (one[1] as Vector2) * 0.5, one[1]).grow(0.2))
+	return out
+
+
+## Where along x a tree can stand by the hedge at the back, as near as may be to `x`: NAN if nowhere.
+static func room_for_a_tree(lot: Dictionary, taken: Array[Rect2], x: float) -> float:
+	var most := float(lot["w"]) * 0.5 - 1.2  # (a hedge goes along the sides too)
+	for k in 24:
+		var there := clampf(x, -most, most) + ceilf(k * 0.5) * 0.7 * (1.0 if k % 2 == 0 else -1.0)
+		if absf(there) <= most and not taken.any(func(one: Rect2) -> bool: return one.has_point(Vector2(there, float(lot["d"]) - TREES))):
+			return there
+	return NAN
 
 
 ## Masonry and timber stop whoever runs into them; a hedge or a row of pickets does not.
@@ -494,7 +523,8 @@ static func _garden_dice(lot: Dictionary) -> int:
 
 ## What one sees of a garden from any distance: the color of its hedge and its lawn, its drive (in two
 ## strips for the wheels, or all of it), the small tree beside the house: {at, tall, which}, or none, and
-## what is "behind" the house: {what: "pool" (size, bean), "table" or "rows" of vegetables, at}.
+## what is "behind" the house: {what: "pool" (size, bean), "table" or "rows" of vegetables, or "none", at,
+## room: the ground it takes}.
 static func _grounds(made: Dictionary, w: float, d: float, own: RandomNumberGenerator) -> Dictionary:
 	var out := {"hedge": HEDGES[own.randi() % HEDGES.size()],
 		"lawn": (LAWNS[own.randi() % LAWNS.size()] as Color).lerp(LAWNS[own.randi() % LAWNS.size()], own.randf() * 0.5),
@@ -509,11 +539,14 @@ static func _grounds(made: Dictionary, w: float, d: float, own: RandomNumberGene
 	if luck < 0.55 and yard > 3.8:
 		# (It ends short of the trees along the hedge.)
 		var size := Vector2(minf(made["main"]["size"].x - 1.0, 7.5), minf(yard - 1.8, 4.0)).snappedf(0.5)
-		out["behind"] = {"what": "pool", "at": Vector3(mx, 0, back + 0.8 + size.y * 0.5), "size": size, "bean": own.randf() < 0.5}
+		out["behind"] = {"what": "pool", "at": Vector3(mx, 0, back + 0.8 + size.y * 0.5), "size": size, "room": size + Vector2(1.6, 1.0), "bean": own.randf() < 0.5}
 	elif luck < 0.75 and yard > 3.8:
-		out["behind"] = {"what": "rows", "at": Vector3(mx, 0, back + 1.9)}
+		out["behind"] = {"what": "rows", "at": Vector3(mx, 0, back + 1.9), "room": PATCH}
 	else:
-		out["behind"] = {"what": "table", "at": Vector3(mx + own.randf_range(-1.5, 1.5), 0, back + minf(yard * 0.5 + 0.4, 2.2))}
+		# (Its paving ends where the hedge begins, and where there is no room for the chairs is no table.)
+		var left := d - HEDGED - back
+		var paved := Vector2(TERRACE.x, minf(TERRACE.y, left))
+		out["behind"] = {"what": "table" if left > CHAIRS else "none", "at": Vector3(mx + own.randf_range(-1.5, 1.5), 0, back + minf(left - paved.y * 0.5, 2.2)), "room": paved if left > CHAIRS else Vector2.ZERO}
 	return out
 
 
@@ -523,7 +556,8 @@ static func _lawn(made: Dictionary, d: float, looks: Dictionary) -> Array:
 	var lawn: Color = looks["lawn"]
 	var front: float = float(made["front"]) - 1.0
 	var back: float = made["back"]
-	return [[0.0, front, lawn], [front, back, lawn.lerp(PLANTED, 0.6)], [back, d - BED, lawn.lerp(LAWNS[1], 0.4)], [d - BED, d, PLANTED]]
+	var bed := maxf(back, d - BED)  # (in a short garden it begins at the house)
+	return [[0.0, front, lawn], [front, back, lawn.lerp(PLANTED, 0.6)], [back, bed, lawn.lerp(LAWNS[1], 0.4)], [bed, d, PLANTED]].filter(func(strip: Array) -> bool: return strip[1] - strip[0] > 0.05)
 
 
 ## The same garden from across the city: [[which of core/city_far.gd's shapes, where, color, whether it is
@@ -549,8 +583,8 @@ static func garden_from_afar(lot: Dictionary) -> Array:
 			out.append(["mat", on.call(Vector3(size.x - 0.4, 0.1, size.y - 0.3), there + Vector3(0, 0.2, 0)), POOL, false])
 		"rows":
 			out.append(["mat", on.call(Vector3(PATCH.x, 0.1, PATCH.y), there + Vector3(0, 0.08, 0)), SOIL.lerp(PLANTED, 0.35), false])
-		_:
-			out.append(["mat", on.call(Vector3(TERRACE.x, 0.1, TERRACE.y), there + Vector3(0, 0.08, 0)), looks["drive"], false])
+		"table":
+			out.append(["mat", on.call(Vector3(behind["room"].x, 0.1, behind["room"].y), there + Vector3(0, 0.08, 0)), looks["drive"], false])
 	var fence: String = made["fence"]
 	var walled := fence == "wall" or fence == "slats"
 	var round_it: Color = TIMBER[0].lerp(Color("a8a398"), 0.3) if walled else looks["hedge"]
@@ -621,9 +655,10 @@ static func _garden(kit: RefCounted, made: Dictionary, w: float, d: float, dice:
 	_behind(kit, made, looks, own)
 
 
-## How big a bed of vegetables is, and the paving under a table (m).
+## How big a bed of vegetables is, and the paving under a table (m), and how much a table takes with its chairs.
 const PATCH := Vector2(5.2, 3.0)
 const TERRACE := Vector2(4.2, 3.2)
+const CHAIRS := 2.6
 
 ## Behind the house: a pool with something to lie on, beds of vegetables, or a table under a parasol.
 static func _behind(kit: RefCounted, made: Dictionary, looks: Dictionary, own: RandomNumberGenerator) -> void:
@@ -647,10 +682,10 @@ static func _behind(kit: RefCounted, made: Dictionary, looks: Dictionary, own: R
 		for k in 3:
 			var green: Color = [Color("5f9440"), Color("7fa648"), Color("3f7238")][own.randi() % 3]
 			_box(kit, Vector3(PATCH.x - 0.5, 0.26, 0.5), there + Vector3(0, 0.18, (k - 1) * 0.95), green, "foliage")
-	else:
+	elif behind["what"] == "table":
 		var table := there
 		var shade: Color = Shophouse.GOODS[own.randi() % Shophouse.GOODS.size()]
-		kit.flat(TERRACE, table + Vector3(0, 0.062, 0), looks["drive"])
+		kit.flat(behind["room"], table + Vector3(0, 0.062, 0), looks["drive"])
 		kit.put(_made(["garden table"], func() -> Array:
 			var parts := [_part("box", Vector3(0.07, 2.5, 0.07), Vector3(0, 1.25, 0), WHITE), _part("drum", Vector3(1.2, 0.07, 1.2), Vector3(0, 0.75, 0), WHITE)]
 			for k in 4:

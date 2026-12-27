@@ -72,7 +72,8 @@ static func squares(lots: CityLots) -> Array[Array]:
 
 
 ## A few buildings more, and in the end the mesh of all their houses and then of the trees and of the
-## green from very far away. True once that is there too.
+## green from very far away. True once that is there too. (Whether there is to be any goes by the
+## renderer, and that is one and the same for as long as one plays: core/quality.gd.)
 func step() -> bool:
 	if _next < _blocks.size():
 		var b := _blocks[_next]

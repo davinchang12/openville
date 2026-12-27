@@ -10,6 +10,7 @@ const CityLots := preload("res://core/city_lots.gd")
 const MeshBatcher := preload("res://core/mesh_batcher.gd")
 const Rooftops := preload("res://core/rooftops.gd")
 const Shophouse := preload("res://core/shophouse.gd")
+const Spotter := preload("res://core/spotter.gd")
 const StreetKit := preload("res://core/street_kit.gd")
 const StreetTrees := preload("res://core/street_trees.gd")
 
@@ -24,11 +25,16 @@ var _lots: CityLots
 
 func run(t: Node) -> void:
 	t.small_bayport(false)
+	var from := Time.get_ticks_usec()
 	_lots = CityLots.new(Content.regions["bayport"]["city"])
+	print("COST Bayport is laid out in %.0f ms" % ((Time.get_ticks_usec() - from) / 1000.0))
 	_check_things(t)
 	_check_neighbours(t)
 	_check_standing(t)
 	_check_both(t)
+	_check_landing(t)
+	_check_over_towers(t)
+	_check_gardens(t)
 	_check_cost(t)
 	_check_shophouses(t)
 	_check_trees(t)
@@ -67,11 +73,13 @@ func _check_neighbours(t: Node) -> void:
 	var same := 0
 	var roofs := {}
 	var hotels := {}
+	var pools := Vector2i.ZERO
 	for b: Dictionary in _lots.by_number:
 		var before := []
 		for lot: Dictionary in b["lots"]:
 			if lot["kind"] == "hotel":
 				hotels[Buildings.masses(lot).size() * 100 + int(lot["floors"])] = true
+				pools += Vector2i(int(Buildings.atop(lot).any(func(thing: Array) -> bool: return thing[0] == "pool")), 1)
 			if not lot["kind"] in ["shop", "hall"]:
 				before = []
 				continue
@@ -91,6 +99,7 @@ func _check_neighbours(t: Node) -> void:
 	known.erase("ridge")  # (Jakarta's)
 	t.check(known.keys().all(func(roof: String) -> bool: return roofs.get(roof, 0) > 10), "and every kind of roof there is, is there")
 	t.check(hotels.size() >= 6, "hotels come in several shapes (%d)" % hotels.size())
+	t.check(pools.x * 5 > pools.y and pools.x < pools.y, "some have a pool on the roof (%d of %d)" % [pools.x, pools.y])
 
 
 ## Every thing on every roof of the city: on something flat, clear of its edge, of what rises
@@ -171,6 +180,109 @@ func _check_both(t: Node) -> void:
 		# (A fifth: ribs and ledges a hand wide go round the steps and screens of a tower's crown, and are
 		# left out from afar. They are up to 16 % of the places on it, and less than a pixel from there.)
 		t.check(off < 0.2 and tallest < 1.5, "a %s is the same one from near and from far (%.0f %%, %.1f m)" % [kind, off * 100.0, tallest])
+
+
+## A few of each roof that covers a shop: who comes down on it stands on what one sees of it.
+func _check_landing(t: Node) -> void:
+	var some := {}
+	for b: Dictionary in _lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] != "shop" or lot.has("room"):
+				continue
+			var roof := String(Buildings.over_shop(lot)["roof"])
+			var those: Array = some.get_or_add(roof, [])
+			if not roof in Rooftops.COVERS or those.size() >= 5:
+				continue
+			those.append(lot)
+			var seen := _heights(lot, _near(lot, b))
+			var firm := _heights(lot, _solid(lot, b))
+			var across := int(float(lot["w"]) / STEP)
+			var down := int(float(lot["d"]) / STEP)
+			var places := 0
+			var sinks := 0
+			var most := 0.0
+			for k in seen.size():
+				# (Clear of its edge: what stands along the front is no roof.)
+				if k % across in [0, 1, across - 2, across - 1] or k / across < 3 or k / across > down - 3:
+					continue
+				places += 1
+				sinks += int(absf(seen[k] - firm[k]) > 0.7)
+				most = maxf(most, seen[k] - firm[k])
+			print("  %s, %.1f m wide: %d of %d places are not where one stands, %.1f m at the most" % [roof, lot["w"], sinks, places, most])
+			t.check(sinks * 100 < places * 15, "one stands on a %s roof and not in it (%d of %d places)" % [roof, sinks, places])
+
+
+## What is solid of a lot's building, as faces: the tops of its boxes, and its roofs.
+func _solid(lot: Dictionary, b: Dictionary) -> PackedVector3Array:
+	var body := StaticBody3D.new()
+	var labels := Node3D.new()
+	var kit := CityBlock.kit_for(_lots, b, MeshBatcher.new(), body, labels, Callable())
+	kit.with_looks = false
+	CityBlock.put_lot(kit, lot)
+	var out := PackedVector3Array()
+	for one: Node in body.get_children():
+		var held := one as CollisionShape3D
+		if held == null:
+			continue
+		if held.shape is BoxShape3D:
+			var half: Vector3 = (held.shape as BoxShape3D).size * 0.5
+			var corners: Array[Vector3] = [Vector3(-half.x, half.y, -half.z), Vector3(half.x, half.y, -half.z), Vector3(half.x, half.y, half.z), Vector3(-half.x, half.y, half.z)]
+			for k: int in [0, 1, 2, 0, 2, 3]:
+				out.append(held.transform * corners[k])
+		elif held.shape is ConvexPolygonShape3D:
+			out.append_array(held.transform * (held.shape as ConvexPolygonShape3D).points)
+	labels.free()
+	body.free()
+	return out
+
+
+## Whoever flies over the towers by how high they are said to be flies over their masts too.
+func _check_over_towers(t: Node) -> void:
+	var many := 0
+	var worst := 0.0
+	var hidden := 0.0
+	for b: Dictionary in _lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] != "skyscraper":
+				continue
+			many += 1
+			var top := (lot["at"] as Transform3D).origin.y + Buildings.top(lot)
+			for p in _far(lot):
+				worst = maxf(worst, p.y - top)
+			for p in _solid(lot, b):
+				hidden = maxf(hidden, p.y - top)
+	t.check(many > 5 and worst < Spotter.OVER_ROOFS - 3.0, "a helicopter clears the masts of the %d towers (they end %.1f m over them)" % [many, worst])
+	t.check(hidden < 0.5, "and nothing solid is higher than they are said to be (%.1f m)" % hidden)
+
+
+## The lawn of every house goes from the pavement to its hedge, once, and what is paved lies in the garden.
+func _check_gardens(t: Node) -> void:
+	var many := 0
+	var shallow := INF
+	var wrong: Array[String] = []
+	for b: Dictionary in _lots.by_number:
+		for lot: Dictionary in b["lots"]:
+			if lot["kind"] != "villa":
+				continue
+			many += 1
+			var d: float = lot["d"]
+			shallow = minf(shallow, d)
+			var to := 0.0
+			for one: Array in Buildings.Villas.garden_from_afar(lot):
+				if one[0] != "mat":
+					continue
+				var on: Transform3D = one[1]
+				var from := on.origin.z - on.basis.z.z * 0.5
+				if one[3]:
+					if on.basis.z.z <= 0.0 or absf(from - to) > 0.01:
+						wrong.append("a lawn from %.1f after %.1f, %.1f m deep" % [from, to, d])
+					to = from + on.basis.z.z
+				elif from + on.basis.z.z > d - 0.5:
+					wrong.append("paving to %.1f of %.1f m" % [from + on.basis.z.z, d])
+			if absf(to - d) > 0.01:
+				wrong.append("a lawn to %.1f of %.1f m" % [to, d])
+	print("  the shallowest of %d gardens is %.1f m deep, house and all" % [many, shallow])
+	t.check(many > 100 and wrong.is_empty(), "the ground of every garden lies there once and ends at its hedge (%d not: %s)" % [wrong.size(), wrong.slice(0, 4)])
 
 
 ## Where on a lot the one is not as high as the other, and by how much, for whoever has to mend it.
@@ -340,6 +452,7 @@ func _check_where_trees_stand(t: Node) -> void:
 	var many := 0
 	var wrong: Array[String] = []
 	var bare := 0
+	var in_gardens := 0
 	for b: Dictionary in _lots.by_number:
 		var trees: Array = b["trees"]
 		many += trees.size()
@@ -352,11 +465,27 @@ func _check_where_trees_stand(t: Node) -> void:
 				if Vector2(door.x - at.x, door.z - at.z).length() < 2.2:
 					wrong.append("in a door at %s" % at)
 			for lot: Dictionary in b["lots"]:
-				if lot["kind"] in ["villa", "containers", "spire", "wheel", "crane", "lighthouse"]:
+				if lot["kind"] in ["containers", "spire", "wheel", "crane", "lighthouse"]:
 					continue
 				var local: Vector3 = (lot["at"] as Transform3D).affine_inverse() * at
-				if absf(local.x) < float(lot["w"]) * 0.5 and local.z > 0.0 and local.z < float(lot["d"]):
+				if lot["kind"] == "villa":
+					if absf(local.x) > float(lot["w"]) * 0.5 or local.z < 0.0 or local.z > float(lot["d"]):
+						continue
+					in_gardens += 1
+					for m: Dictionary in Buildings.masses(lot):
+						if Rooftops.ground_of(m, 0.2).has_point(Vector2(local.x, local.z)):
+							wrong.append("in a house or what is solid of its garden at %s" % at)
+					if in_gardens % 15 == 0:
+						# (Every so many of them the garden as it is up close: a pool, a swing, beds, a hedge.)
+						var over := _heights(lot, _near(lot, b))
+						var across := int(float(lot["w"]) / STEP)
+						var i := clampi(roundi(local.x / STEP + across * 0.5 - 0.47), 0, across - 1)
+						var j := clampi(roundi(local.z / STEP - 0.47), 0, over.size() / across - 1)
+						if over[j * across + i] > 0.3:
+							wrong.append("in something %.1f m high of a garden at %s" % [over[j * across + i], at])
+				elif absf(local.x) < float(lot["w"]) * 0.5 and local.z > 0.0 and local.z < float(lot["d"]):
 					wrong.append("in a %s at %s" % [lot["kind"], at])
 	print("COST Bayport has %d trees on %d blocks, %d of them without" % [many, _lots.by_number.size(), bare])
-	t.check(wrong.is_empty(), "no tree stands in the road, in a house or in a door (%d: %s)" % [wrong.size(), wrong.slice(0, 4)])
+	t.check(wrong.is_empty(), "no tree stands in the road, in a house, in a door or in what is in a garden (%d, %d of them in gardens: %s)" % [wrong.size(), in_gardens, wrong.slice(0, 4)])
+	t.check(in_gardens > 300, "and most gardens have one (%d)" % in_gardens)
 	t.check(many > _lots.by_number.size() * 6, "and there are trees all over the city (%d)" % many)
