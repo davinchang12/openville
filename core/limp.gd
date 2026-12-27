@@ -521,6 +521,12 @@ func _mend(p: PackedVector3Array, q: PackedVector3Array, k: int) -> void:
 		if deep > 0.0 and down_for >= 0.0:
 			p[joint] += _up[end] * deep * 0.5
 			q[joint] += _up[end] * deep * 0.5
+		# (And out of a wall in the same way.)
+		if _walled[end] > 0 and down_for >= 0.0:
+			var within := minf(_thick[end] - p[end].dot(_wall[end]) + _wall_at[end] - off.dot(_wall[end]) * 0.5, 0.05)
+			if within > 0.0:
+				p[joint] += _wall[end] * within * 0.5
+				q[joint] += _wall[end] * within * 0.5
 
 
 # --- As it is seen -----------------------------------------------------------------------------
