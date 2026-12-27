@@ -180,7 +180,7 @@ float over_hairline(vec3 p) {
 	float over = p.y - edge - 0.0050 * (uneven(round_it * 21.0) - 0.5) - 0.0060 * (uneven(round_it * 97.0) - 0.5);
 	if (hair.y > 0.95) {
 		// (Nothing left of it but round the back.)
-		over = min(over, min(1.742 + 0.016 * uneven(round_it * 9.0) - p.y, 0.05 - 0.09 * smoothstep(0.02, 0.30, ahead)));
+		over = min(over, min(1.728 + 0.010 * uneven(round_it * 9.0) - p.y, 0.05 - 0.09 * smoothstep(0.02, 0.30, ahead)));
 	}
 	return over;
 }
@@ -492,7 +492,7 @@ void fragment() {
 		}
 		// Hair too short to stand out: before the ears, down the neck, and the last of the skin that
 		// it thins out over.
-		float stubbly = smoothstep(-0.0062, 0.0060, over_hairline(p));
+		float stubbly = smoothstep(-0.0062, hair.y > 0.95 ? 0.0260 : 0.0060, over_hairline(p));
 		color = mix(color, hair_color.rgb * 1.10, 0.92 * stubbly * max(hairline * smoothstep(-0.02, -0.05, p.z), looks.w));
 	} else if (part == TOP || part == BOTTOM) {
 		rough = stuff > 3.5 ? 0.46 : 0.92;

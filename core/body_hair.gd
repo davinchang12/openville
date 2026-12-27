@@ -127,7 +127,7 @@ const STYLES := {
 	"crest": {"cap": "crop", "far": ["crop", "crest"], "lies": 0, "combs": [
 		{"rows": [[0.06, -9, 9, 4], [0.36, -10, 10, 4], [0.64, -14, 14, 4], [0.92, -40, 40, 4], [0.90, 160, 200, 4], [0.60, 170, 190, 4], [0.30, 172, 188, 4]], "go": Vector3(0.0, 0.8, 0.45), "long": 0.075, "wide": 0.030, "thick": 0.014, "lift": 0.0, "keeps": 0.0, "out": 1.6, "wild": 0.2, "steps": 4, "loose": true}]},
 	"thin": {"cap": "", "far": ["", ""], "lies": 0, "combs": [
-		{"rows": [[0.02, 66, 294, 20], [0.20, 74, 286, 19], [0.38, 96, 264, 13]], "go": Vector3(0.0, -0.8, 0.7), "long": 0.045, "wide": 0.028, "thick": 0.004, "lift": 0.003, "steps": 3, "low": true}]},
+		{"rows": [[0.02, 68, 292, 20], [0.14, 72, 288, 20], [0.27, 80, 280, 18], [0.41, 96, 264, 15]], "go": Vector3(0.0, -1.0, 0.45), "long": 0.050, "wide": 0.027, "thick": 0.0028, "lift": 0.0015, "wild": 0.16, "steps": 3, "low": true}]},
 	"knot": {"cap": "gathered", "far": ["gathered", "knot"], "lies": 1, "combs": [DRAWN_UP,
 		{"rows": [[0, 0, 360, 9]], "from": Vector3(0.0, 1.796, 0.055), "round": 0.026, "long": 0.05, "wide": 0.024, "thick": 0.009, "steps": 4}]},
 	"bob": {"cap": "parted", "far": ["parted", "bob"], "lies": 0, "combs": [
