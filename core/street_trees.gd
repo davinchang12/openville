@@ -30,7 +30,7 @@ const NAMES := ["round", "wide", "tall", "loose"]
 const WAYS := 3
 ## The trees along so much of a street (m) are mostly of one kind, as somebody planted them.
 const PLANTED := 85.0
-const SPRAYS := 54
+const SPRAYS := 44
 
 
 # --- Which one stands where -------------------------------------------------------------------------
@@ -323,7 +323,7 @@ static func from_afar(one: Dictionary) -> Array:
 	var part := _bounds(one["kind"], one["which"])
 	var leaf := (kind["dark"] as Color).lerp(kind["light"], 0.5)
 	if blossom.a > 0.0:
-		leaf = leaf.lerp(Color(blossom, 1.0), 0.45)
+		leaf = leaf.lerp(Color(blossom, 1.0), 0.25)
 	out.append(["lump", on * Transform3D(Basis.from_scale(part.size * wide), Vector3(0, kind["at"], 0) + part.get_center() * wide), leaf])
 	out.append(["stem", on * Transform3D(Basis.from_scale(Vector3(float(kind["thick"]) * 2.2, kind["at"], float(kind["thick"]) * 2.2)), Vector3.ZERO), BARK])
 	return out
