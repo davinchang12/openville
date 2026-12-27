@@ -469,8 +469,11 @@ func _check_layers(t: Node) -> void:
 	_city.unhurried = true
 	_city._held = true
 	var dark: float = _city._allowance()
+	var missing: float = _city._nearest_missing
 	_city.unseen = true
+	_city._nearest_missing = 0.0
 	var waited_for: float = _city._allowance()
+	_city._nearest_missing = missing
 	_city.unseen = false
 	_city.unhurried = false
 	_city._held = false

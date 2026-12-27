@@ -62,7 +62,8 @@ const HURRY := 0.3
 const IN_MENU := 0.5
 const IN_THE_DARK := 1.0
 ## And so long in each picture (µs) while the screen is dark and stays so until the street is there:
-## nobody sees that they are long ones, and all else there is in a picture is only in their way.
+## nobody sees that they are long ones, and all else there is in a picture is only in their way. (For
+## what the dark waits for. The blocks farther off can come when it is light.)
 const UNSEEN := 250000.0
 const FRONT := 45.0
 ## Where there is less than that left of a picture it is less, but never less than this much on
@@ -377,7 +378,7 @@ func _process(delta: float) -> void:
 ## How long to build in this picture (µs). Where a picture is long as it is there is nothing, for
 ## some time: a device that cannot keep up sees plain houses for longer, not a stumble.
 func _allowance() -> float:
-	if unseen:
+	if unseen and wanting():
 		return UNSEEN
 	if unhurried:
 		return Screen.between * 1e6 * (IN_THE_DARK if _held and not gently else IN_MENU)

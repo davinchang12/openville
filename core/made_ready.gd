@@ -128,10 +128,10 @@ static func kinds(region: Dictionary) -> Array[String]:
 	return out
 
 
-## Is there something left that would be felt in the first minute out there: what the graphics card
-## has not drawn yet, a sound the page does not have? The dark after the title waits for it (core/menu.gd).
+## Is there something left that would be felt in the first minute out there: what a street is drawn with,
+## a sound the page does not have? The dark after the title waits for it (core/menu.gd).
 func is_at_work() -> bool:
-	return is_processing() and (not _is_all_made() or (_cold and (_warmth == null or not _warmth.has_shown_the_most())))
+	return is_processing() and (not _is_all_made() or (_cold and (_warmth == null or not _warmth.has_shown_a_street())))
 
 
 func _process(_delta: float) -> void:
@@ -146,6 +146,8 @@ func _process(_delta: float) -> void:
 	var share := UNSEEN if unseen else Screen.between * 1e6 * (IN_MENU if in_menu else IN_PLAY)
 	var began := Time.get_ticks_usec()
 	var until := began + int(share)
+	while unseen and not _sounds.is_empty() and Time.get_ticks_usec() < until:
+		_have(_sounds.pop_front())  # (first: the longest take more than a picture of play each)
 	_left = minf(_left + share, share)
 	while _left > 0.0 and not _models.is_empty() and Time.get_ticks_usec() < until:
 		if Content.make_ready(_models[0], until):

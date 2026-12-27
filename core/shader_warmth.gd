@@ -40,7 +40,7 @@ const WHAT_COUNTS_OF_WORDS := ["font", "shaded", "double_sided", "no_depth_test"
 static var _kept: Array[Material] = []
 
 var _todo: Array[Array] = []  # [material or what counts of words, whether many at once, way]
-var _for_later := 0  # so many of those are left when all there is has been shown in plain daylight, and a street in every light
+var _for_later := 0  # so many of those are left when a street has been shown in every light
 var _shown: Array[GeometryInstance3D] = []
 var _speck := QuadMesh.new()
 var _specks := MultiMesh.new()
@@ -62,7 +62,7 @@ func setup(world: Node) -> void:
 		for way in [UNLIT, BY_BEAM, BY_LAMP, BY_BOTH]:
 			for look: Array in some:
 				_todo.append(look + [way])
-	_for_later = looks.size() * 3
+	_for_later = looks.size() * 4
 	_show_flat(world)
 	for way in [BY_BEAM, BY_BOTH]:
 		var beam := SpotLight3D.new()
@@ -76,8 +76,9 @@ func setup(world: Node) -> void:
 		add_child(lamp)
 
 
-## Is there nothing left but what only a lamp or a searchlight makes new?
-func has_shown_the_most() -> bool:
+## Is a street drawn from now on without a new program? (Of the rest hardly any is seen in the first
+## minute: eighty more of them, a second and a half on a phone, left as many to be made in it.)
+func has_shown_a_street() -> bool:
 	return _todo.size() <= _for_later
 
 
