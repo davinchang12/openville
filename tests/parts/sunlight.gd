@@ -18,12 +18,24 @@ func run(t: Node) -> void:
 	if by_day == null:
 		return
 	world.city.settle(world.player.global_position)  # (its masses are told as the city is built from afar)
+	_before_play(t, world, by_day)
 	_streets(t, world)
 	_under_cloud(t, world)
 	await _step_by_step(t, world, by_day)
 	_beside_a_tower(t, world)
 	_on_a_wall(t)
 	SunShade.begin(false)
+
+
+## What draws the maps is not among what core/shader_warmth.gd shows under the title: they draw a
+## piece of themselves there, in both the ways they ever will, whatever the hour.
+func _before_play(t: Node, world: Node, by_day: Node) -> void:
+	world.day_night.set_time(23.0)
+	by_day._maps[0].drawn.clear()
+	by_day._process(0.0)
+	t.check(by_day._maps[0].drawn.size() == 1, "in the first picture, even at night, a piece of the map is drawn")
+	t.check(by_day._maps[0].shown.all(func(one: MultiMeshInstance3D) -> bool: return one.multimesh != null and one.multimesh.instance_count > 0),
+			"both of what is solid and what lets light through, so that neither program is left for sunrise")
 
 
 func _to_sun(world: Node, hour: float) -> Vector3:
