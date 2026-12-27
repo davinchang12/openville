@@ -13,6 +13,9 @@ extends Node
 
 ## What a player spends on the title before going in (s): the game gets things ready there.
 const ON_TITLE := 8.0
+## The same for somebody who presses Play at the first picture of the title there is (window.atOnce;
+## tests/web_pace.py --at-once): the first minute, with everything still to be made.
+const FIRST_MINUTE := {"arriving": 6.0, "standing": 4.0, "walking": 15.0, "driving": 35.0}
 ## name -> seconds of the game's own time
 const ROUTE := {"arriving": 6.0, "standing": 12.0, "walking": 15.0, "driving": 35.0, "leaving_town": 30.0, "chase": 30.0, "arrested": 12.0, "changing": 16.0}
 ## A stretch ends early when it has taken this many times as long as it should.
@@ -211,15 +214,21 @@ func _run() -> void:
 	_starts = Transform3D(Basis(Vector3.UP, _yaw(line[0], line[1])), line[0].lerp(line[1], 0.5))
 	var menu: CanvasLayer = _main.systems["menu"]
 	var hour: float = _main.day_night.time_of_day
+	var at_once := OS.has_feature("web") and int(JavaScriptBridge.eval("window.atOnce || 0", true)) > 0
 	menu.open_title()
+	if at_once:
+		await _curtain()
 	# (By the clock, as whoever reads it: a timer of the game's counts less for a long picture, and
 	# how much less goes by how many steps there may be in one.)
 	var until := Time.get_ticks_msec() + int(ON_TITLE * 1000.0)
-	while Time.get_ticks_msec() < until:
+	while Time.get_ticks_msec() < until and not at_once:
 		await get_tree().process_frame
+	var pressed := _page_now()
 	await menu._play(_main.day_night.set_time.bind(hour))
-	for stretch: String in ROUTE:
-		await _play(stretch, float(ROUTE[stretch]) * _share)
+	print("PACE_START " + JSON.stringify({"pressed": pressed, "moves": _page_now()}))
+	var route := FIRST_MINUTE if at_once else ROUTE
+	for stretch: String in route:
+		await _play(stretch, float(route[stretch]) * _share)
 	print("PACE_DONE")
 	get_tree().quit()
 
@@ -379,6 +388,16 @@ func _yardstick() -> float:
 	for i in YARD_THINGS:
 		x += (_yard[(i * 7919) % YARD_THINGS]["at"] as Vector3).x
 	return (Time.get_ticks_usec() - from) / 1000.0
+
+
+## Until the page has taken its curtain away and the title is seen: nobody can press anything sooner.
+func _curtain() -> void:
+	while not JavaScriptBridge.eval("window.openville && openville.started > 0", true):
+		await get_tree().process_frame
+
+
+func _page_now() -> float:
+	return float(JavaScriptBridge.eval("performance.now()", true)) if OS.has_feature("web") else float(Time.get_ticks_msec())
 
 
 ## (The page keeps a tally of its own by it: tests/web_pace.py.)
