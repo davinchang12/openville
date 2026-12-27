@@ -220,6 +220,28 @@ var people_lookups := 0
 var people_examined := 0
 
 
+## The body it had while somebody drove it in the traffic (core/traffic_car.gd `give_body`), set
+## before `setup`: {} it gets one of its own.
+var given := {}
+
+
+## The other way round: what there is to see of it, for the car of the traffic it is from now on.
+## This one is out of the world by then.
+func give_body() -> Dictionary:
+	if get_parent():
+		get_parent().remove_child(self)
+	_model.remove_child(security)
+	security.queue_free()
+	_model.be_close(true)
+	_model.transform = Transform3D.IDENTITY
+	remove_child(_model)
+	lights.hazards = false
+	lights.visible = true
+	lights.set_process(true)
+	queue_free()
+	return {"model": _model, "lights": lights, "paint": paint, "plate": plate}
+
+
 func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 	vehicle_id = p_vehicle_id
 	def = p_def
@@ -241,15 +263,18 @@ func setup(p_vehicle_id: String, p_def: Dictionary, p_key: String) -> void:
 		floor_snap_length = 0.0
 	if paint == "":
 		paint = Content.paint_for(def, key)
-	var model := Content.build_model(def.get("model", {}), paint)
+	var model: Node3D = given["model"] if given.has("model") else Content.build_model(def.get("model", {}), paint)
 	add_child(model)
 	_model = model
 	plate = plate if plate != "" else Plates.of(key)
-	if on_wheels:
+	if given.has("lights"):
+		lights = given["lights"]
+	elif on_wheels:
 		lights = VehicleLights.new()
 		lights.setup(model)
 		model.add_child(lights)
-	wear = VehicleWear.new()
+	wear = given["wear"] if given.has("wear") else VehicleWear.new()
+	given = {}
 	wear.setup(self, model)
 	damage = VehicleDamage.new()
 	damage.setup(self, model)

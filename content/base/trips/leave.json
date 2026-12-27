@@ -1,0 +1,5 @@
+{
+	"id": "base.leave",
+	"does": "leave",
+	"weight": 6
+}

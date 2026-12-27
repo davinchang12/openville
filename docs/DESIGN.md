@@ -83,7 +83,7 @@ core/
   street_mesh.gd   a city's streets as one mesh and one draw, each piece told what it is; road.gdshader paints the lanes, arrows, bays and crossings of region "city.streets" on it
   street_sheet.gd  what years have done to the asphalt (patches, tar, cracks, manholes), drawn once at the start as a picture that repeats; a road in the country has one of its own, laid along it
   plates.gd        what is on a vehicle's number plate, by what the vehicle is, and how plates look there
-  parked.gd        the cars people have parked, by district and hour: vehicles near you, their stand-ins further off
+  parked.gd        the cars people have parked, by district and hour: vehicles near you, their stand-ins further off; one stock with the traffic: a car that parks hands its body over and stands here from then on, and the other way round
   city_builder.gd  a city from region "city" settings: a grid built whole, or a plan handed to city_stream.gd
   city_lots.gd     what stands on every block of a planned city, every address and landmark, worked out at the start and not built yet
   city_stream.gd   a planned city coming and going around you: blocks in full near by, a few milliseconds of work a frame, silhouettes beyond
@@ -127,6 +127,9 @@ core/
   skid_marks.gd    rubber a sliding tyre leaves on the road: one MultiMesh for the world
   lanes.gd         where wheels go: junctions joined by one-way lanes, built from the streets and the roads between towns, which meet at the city's gates; and the shortest way along them to anywhere
   traffic.gd       city traffic: spawning cars, which lane a car takes at a junction, traffic lights, red-light tickets; at a gate, cars change places with the roads' one for one (one out when the streets are full, then one in)
+  trips.gd         why some of the cars of a street are on it: near you, now and then, one of them is handed a reason (content/base/trips, by hour, district and weight), to park, to be fetched, to deliver, to set somebody down; the one place that says no (while you are wanted, near a mission, a race, a roadblock or a chase)
+  trip.gd          one such story from end to end: who gets out, where they walk, what they carry, and what they do when they find you in their car
+  errand.gd        how the car drives for it: slower and signalling up to its place, off the lane, into a bay, standing, waiting for a gap, out again; into_bay.gd: the way between a lane and a bay, one lock and the other, round the car ahead
   transit.gd       you aboard a train or a bus: on through a door, a seat, a ticket or the inspector, off at a stop, skip to the next, wait for one; what a taxi shares with it is passenger.gd
   railway.gd       the trains: numbers on a timetable (timetable.gd), with a body (train.gd) only near you; shuts the level crossings (level_crossing.gd), brakes for what is on the track
   rail_line.gd     where the track runs (region `world.railway`), laid by the road network's rules; rail_track.gd draws it, rail_station.gd builds its stations

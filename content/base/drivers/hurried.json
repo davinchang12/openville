@@ -1,0 +1,9 @@
+{
+	"id": "base.hurried",
+	"weight": 3,
+	"speed": 1.18,
+	"gap": 0.75,
+	"patience": 0.45,
+	"horn": 0.5,
+	"amber": 1.7
+}

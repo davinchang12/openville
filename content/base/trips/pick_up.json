@@ -1,0 +1,6 @@
+{
+	"id": "base.pick_up",
+	"does": "pick_up",
+	"weight": 1.8,
+	"vehicles": ["fares"]
+}

@@ -64,7 +64,7 @@ func _coming() -> Node3D:
 	var best: Node3D = null
 	var least := HEARD_FROM
 	for car: Node3D in Nearby.around(&"on_wheels", at, HEARD_FROM):
-		if not car.def.get("fares", false) or car.locked or car.mind.fright > 0.0 or car.mind.rage > 0.0:
+		if not car.def.get("fares", false) or car.locked or car.mind.fright > 0.0 or car.mind.rage > 0.0 or car.errand or not car.crew.people.is_empty():
 			continue
 		var off := at - car.global_position
 		var far := Vector2(off.x, off.z).length()

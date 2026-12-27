@@ -103,7 +103,7 @@ func frames(count: int) -> void:
 ## What the street does by itself (core/systems.gd): people who stop for things, look on,
 ## get into trouble, and the other one you can be going about their day. Checks that want a street where only what they do happens switch it off,
 ## and the animals (core/wildlife.gd) with it.
-const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "aftermath", "gangs", "sea_traffic", "leads", "street_talk"]
+const STREET_LIFE := ["scenarios", "reactions", "emergency", "events", "aftermath", "gangs", "sea_traffic", "leads", "street_talk", "trips"]
 
 func hush(world: Node, quiet := true) -> void:
 	# (You go down, or are taken, in no time: tests/parts/going_down.gd looks at how.)

@@ -1,0 +1,16 @@
+{
+	"id": "base.bins",
+	"does": "haul",
+	"weight": 5,
+	"hours": [4.5, 8.5],
+	"vehicles": ["base.bin_lorry"],
+	"from": "kerb",
+	"to": "car",
+	"carry": "sack",
+	"times": [1, 2],
+	"seconds": [0.8, 1.4],
+	"stops": [2, 4],
+	"in_the_lane": true,
+	"hazards": true,
+	"wears": {"shirt": "awning_orange", "pants": "dark"}
+}

@@ -42,7 +42,8 @@ def check(root: Path, load, err, vehicles: dict, palette: set) -> dict:
         "crimes": words_of("crimes.gd", "TABLE") | HAPPENINGS,
         "lines": check_lines(root, load, err), "vehicles": vehicles, "palette": palette,
     }
-    checks = {"scenarios": check_scenario, "reactions": check_reaction, "events": check_event, "gangs": check_gang}
+    checks = {"scenarios": check_scenario, "reactions": check_reaction, "events": check_event, "gangs": check_gang,
+              "trips": check_trip, "drivers": check_driver}
     counts = {}
     gangs = {}
     folders = [(root / "base", "base")] + [(p, p.name) for p in sorted((root / "regions").iterdir()) if p.is_dir()]
@@ -158,6 +159,55 @@ def check_scenario(path: Path, d: dict, known: dict, err) -> None:
         err(path, "'shops' (parts of their names) goes with the place 'front', and only with that (in the rain any will do)")
     if "pace" in d and not (is_number(d["pace"]) and 0.5 <= d["pace"] <= 6):
         err(path, "pace must be from 0.5 to 6 m/s")
+
+
+DOES_TRIPS = {"park", "leave", "haul", "set_down", "pick_up"}
+
+
+def check_trip(path: Path, d: dict, known: dict, err) -> None:
+    """What a car of a street is on it for (core/trips.gd)."""
+    check_known(path, d, {"id", "does", "weight", "hours", "districts", "within", "seconds", "back", "vehicles", "from", "to", "carry", "times", "stops",
+                          "in_the_lane", "hazards", "wears"}, "", err)
+    check_hours(path, d, err)
+    does = d.get("does")
+    if does not in DOES_TRIPS:
+        err(path, f"does must be one of {sorted(DOES_TRIPS)}")
+    for vehicle in d.get("vehicles", []):
+        if vehicle != "fares" and vehicle not in known["vehicles"]:
+            err(path, f"vehicles: there is no '{vehicle}' ('fares': any that takes passengers)")
+    if (does in {"haul", "set_down", "pick_up"}) != bool(d.get("vehicles")):
+        err(path, "'vehicles' goes with haul, set_down and pick_up, and only with those")
+    for key in ("times", "stops"):
+        span = d.get(key, [1, 1])
+        if not (isinstance(span, list) and len(span) == 2 and all(isinstance(n, int) for n in span) and 1 <= span[0] <= span[1] <= 6):
+            err(path, f"{key} must be [least, most], from 1 to 6")
+    if does == "haul":
+        if d.get("carry") not in known["props"] - {""} or not d.get("times"):
+            err(path, f"haul needs 'times' and 'carry', one of {sorted(known['props'] - {''})}")
+        if (d.get("from"), d.get("to")) not in {("car", "shop"), ("car", "kerb"), ("kerb", "car")}:
+            err(path, "haul goes from 'car' to 'shop' or 'kerb', or from 'kerb' to 'car'")
+    if does in {"haul", "park"}:
+        check_span(path, d.get("seconds"), "seconds", err)
+    if not (is_number(d.get("back", 0)) and 0 <= d.get("back", 0) <= 1):
+        err(path, "back must be a share from 0 to 1")
+    for key in ("shirt", "pants"):
+        if key in d.get("wears", {}) and d["wears"][key] not in known["palette"]:
+            err(path, f"wears.{key} is not in content/palette.json")
+
+
+# What a kind of driver may differ in from the usual one, and how far (core/driver_mind.gd, take_after).
+DRIVER = {"speed": (0.6, 1.4), "gap": (0.6, 2.0), "patience": (0.3, 3.0), "horn": (0.3, 4.0), "amber": (0.6, 2.2), "late": (0, 5)}
+
+
+def check_driver(path: Path, d: dict, known: dict, err) -> None:
+    check_known(path, d, {"id", "weight", "hours", "districts", "looks"} | set(DRIVER), "", err)
+    check_hours(path, d, err)
+    for key, (low, high) in DRIVER.items():
+        if key in d and not (is_number(d[key]) and low <= d[key] <= high):
+            err(path, f"{key} must be from {low} to {high}")
+    looks = d.get("looks", {})
+    if looks and not (set(looks) == {"every", "seconds", "share"} and all(map(is_number, looks.values())) and 0.3 <= looks["share"] < 1 and looks["every"] > looks["seconds"] > 0):
+        err(path, "looks must have 'every' and 'seconds' (s, the first the longer) and 'share' (0.3 to 1 of the pace)")
 
 
 def check_reaction(path: Path, d: dict, known: dict, err) -> None:

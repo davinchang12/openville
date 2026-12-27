@@ -65,6 +65,10 @@ var _a_car_next := false
 var _found_none := [0, 0]  # people, cars
 var _no_place := false  # for the last one there should have been
 
+## What the next car to come out is to be, whatever drives in that district ("": no matter): a van
+## somebody is waiting for (core/trips.gd).
+var asked_for := ""
+
 var _plan: CityPlan
 var _cfg: Dictionary = {}
 var _dice := RandomNumberGenerator.new()
@@ -394,7 +398,7 @@ func _cars(at: Vector3, first: bool) -> bool:
 			own.append(car)
 	if own.size() > most + SPARE:
 		for car in own:
-			if car.sent_to == Vector3.INF and not car.mind.holds and car.mind.called_by == null and _unseen(car.global_position, CARS):
+			if car.sent_to == Vector3.INF and not car.mind.holds and car.mind.called_by == null and car.errand == null and _unseen(car.global_position, CARS):
 				traffic.retire(car)
 				break
 	var police: Dictionary = world.region.get("police", {})
@@ -404,7 +408,15 @@ func _cars(at: Vector3, first: bool) -> bool:
 	if own.size() >= most:
 		return false
 	var kinds: Array = _district(_plan.district_at(at)).get("vehicles", traffic.settings.get("vehicles", []))
-	return not kinds.is_empty() and _found(_on_the_road(String(kinds[_dice.randi() % kinds.size()]), at, first))
+	if kinds.is_empty():
+		return false
+	var kind := String(kinds[_dice.randi() % kinds.size()])
+	if asked_for == "" or first:
+		return _found(_on_the_road(kind, at, first))
+	if not _found(_on_the_road(asked_for, at, first)):
+		return false
+	asked_for = ""
+	return true
 
 
 func _on_the_road(vehicle: String, at: Vector3, first: bool) -> bool:

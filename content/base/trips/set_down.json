@@ -1,0 +1,6 @@
+{
+	"id": "base.set_down",
+	"does": "set_down",
+	"weight": 1.8,
+	"vehicles": ["fares"]
+}
