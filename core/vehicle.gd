@@ -676,7 +676,7 @@ func _left_alone() -> bool:
 ## One that is left alone this far from you (m) is asked again only after so long (s), where
 ## the device has little to spare.
 const DOZES_FROM := 60.0
-const DOZES := 0.25
+const DOZES := 0.5
 
 
 ## A city full of parked cars, and not one of them is called, nor its lamps: now and then it
