@@ -156,6 +156,8 @@ const BESIDE := 2.2
 const LIFTED := Vector2(0.34, 0.20)
 const LIFT := Vector2(0.012, 0.10)
 const CLOSE_BY := 0.015
+## And so far (m) it is over the ground, setting off, besides what the walk lifts it.
+const CLEARS := 0.02
 const TOES_COUNT := 0.14
 ## How fast a foot rolls on the ground (radians/s).
 const ROLLS := 5.0
@@ -307,11 +309,14 @@ var _lift_tip := 0.0
 var _was_at := Vector3.ZERO
 var _legs: Array[Quaternion] = []
 ## They set off or slow down, and each foot that is on the ground stays there until its step is over: how far
-## it is from there to where the walk has it (0 to 1, -1: on the ground), and where in its step it left
-## (0 to 1). And how long the last step of theirs took (s).
+## it is from there to where the walk has it (0 to 1, -1: on the ground), where in its step it left (0 to
+## 1), and how far off the walk it was then (m; radians: the way the toes point, how far up they are).
+## And how long the last step of theirs took (s).
 var _treads := false
 var _gone: Array[float] = [-1.0, -1.0]
 var _left_at: Array[float] = [0.0, 0.0]
+var _off_by: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _off_turn: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO]
 var _took := 0.0
 var _keeps_pace := false
 ## Frames let go by between two moves, and the time in them.
@@ -1187,41 +1192,13 @@ func animate(speed: float, delta: float) -> void:
 	if _close and weighs:
 		_carry_weight(speed, delta)
 	var keeps_on := speed == _asked
-	_keeps_pace = keeps_on and _pace == speed
 	_asked = speed
-	_took = delta
 	if _eases:
 		_blend = minf(1.0, _blend + delta / _change)
 		_eases = _blend < 1.0
-	# (Coming round where they stand, they step: from near one foot after the other is put where it
-	# should be, and so they stop. Setting off, the leg goes first that nothing rests on.)
-	var goes := speed
-	var steps := _behind != 0.0 and speed == 0.0 and absf(_behind) > NEEDS_STEPS
-	if speed == 0.0:
-		if (_pace > 0.0 or steps) and (not _steps or _treads) and _minds_feet():
-			_keep_feet()
-			if _pace > 0.0:
-				_pace = 0.0
-				_ease_into(STOPS)
-				_stands_for = maxf(_stands_for, 1.5)
-				_knows_beside = false
-				if _runs:
-					_runs = false
-					close_hands()
-		steps = steps and not _steps
-	elif _pace == 0.0:
-		_set_off(speed)
-	elif speed < _pace and speed < SLOWS_FROM and not _treads and _minds_feet():
-		_tread()
-	if steps:
-		goes = ON_THE_SPOT
-		if _pace == 0.0:
-			_phase = 0.6 if _behind < 0.0 else 0.1
-	if _pace != goes:
-		_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
-	if (_pace > RUNS) != _runs:
-		_runs = not _runs
-		close_hands()
+	var steps := false
+	if _pace != speed or _treads or (speed == 0.0 and _behind != 0.0):
+		steps = _change_pace(speed, keeps_on, delta)
 	if _leant or lean != Vector2.ZERO:
 		_lean_over()
 	var way := 1.0
@@ -1330,6 +1307,43 @@ func animate(speed: float, delta: float) -> void:
 		_to[Body.HEAD] = _to[Body.HEAD] * Quaternion(Vector3.UP, twist * 0.45)
 	_hold()
 	_show()
+	if _acts and _pace == 0.0 and _blend >= 1.0 and _far_off > EVERY_PICTURE and not carrying and not phoning and twist == 0.0 and Motion.upper(pose).seconds == 0.0 and not Motion.upper(pose).aims:
+		# (On the phone, say: from here on so are they as they stand, until there is another row.)
+		_row = at
+		_row_of = one
+
+
+## Coming to go as fast as they are asked to. Coming round where they stand, they step: from near one foot
+## after the other is put where it should be, and so they stop. True: they step where they are, from afar.
+func _change_pace(speed: float, keeps_on: bool, delta: float) -> bool:
+	_took = delta
+	_keeps_pace = keeps_on and _pace == speed
+	var goes := speed
+	var steps := false
+	if speed == 0.0:
+		steps = _behind != 0.0 and absf(_behind) > NEEDS_STEPS
+		if (_pace > 0.0 or steps) and (not _steps or _treads) and _minds_feet():
+			_keep_feet()
+			if _pace > 0.0:
+				_pace = 0.0
+				_ease_into(STOPS)
+				_stands_for = maxf(_stands_for, 1.5)
+				_knows_beside = false
+		steps = steps and not _steps
+	elif _pace == 0.0:
+		_set_off(speed)
+	elif speed < _pace and speed < SLOWS_FROM and not _treads and _minds_feet():
+		_tread()
+	if steps:
+		goes = ON_THE_SPOT
+		if _pace == 0.0:
+			_phase = 0.6 if _behind < 0.0 else 0.1
+	if _pace != goes:
+		_pace = move_toward(_pace, goes, (pick_up if goes > _pace else minf(pick_up, SETTLES)) * delta)
+	if (_pace > RUNS) != _runs:
+		_runs = not _runs
+		close_hands()
+	return steps
 
 
 ## As a row of a table has whoever stands. (Those last for several pictures: only a new one is told to the
@@ -1475,6 +1489,9 @@ func _set_off(speed: float) -> void:
 func _tread(from_here := true) -> void:
 	if from_here:
 		_keep_feet()
+		# (Whoever has this body has gone on already since the bones were set.)
+		for i in 2:
+			_stood[i] += global_basis.z.normalized() * _pace * _took
 	_treads = true
 	for i in 2:
 		_gone[i] = -1.0 if fposmod(_phase + 0.5 * i, 1.0) < Motion.ON_THE_GROUND else 1.0
@@ -1593,29 +1610,32 @@ func _go_over(here: Transform3D) -> void:
 		var down := on < Motion.ON_THE_GROUND and _pace < UNHURRIED + 0.4
 		if _gone[i] >= 1.0 and down and not _keeps_pace:
 			_gone[i] = -1.0
-		if _gone[i] < 0.0:
-			if down:
-				_tips[i] = move_toward(_tips[i], tip, ROLLS * _took)
-				_stood[i].y = move_toward(_stood[i].y, Body.ANKLE, 0.4 * _took)
-				all = false
-				continue
-			_gone[i] = 0.0
-			_left_at[i] = maxf(on, Motion.ON_THE_GROUND)
-		var share := 1.0
-		if _gone[i] < 1.0 and not down:
-			var gone := smoothstep(0.0, 1.0, (on - _left_at[i]) / maxf(0.05, 0.97 - _left_at[i]))
-			share = clampf((gone - _gone[i]) / (1.0 - _gone[i]), 0.0, 1.0)
-			_gone[i] = gone
-		else:
-			_gone[i] = 1.0
-		all = all and _gone[i] >= 1.0
+		if _gone[i] < 0.0 and down:
+			_tips[i] = move_toward(_tips[i], tip, ROLLS * _took)
+			_stood[i].y = move_toward(_stood[i].y, Body.ANKLE, 0.4 * _took)
+			all = false
+			continue
 		ahead = (here.basis * Vector3(ahead.x, 0.0, ahead.z)).normalized()
 		var over := Motion.rolled(tip)
 		var to := here * at.origin - ahead * over.x * _size
 		to.y = Body.ANKLE + at.origin.y / _size - over.y
-		_stood[i] = _stood[i].lerp(to, share)
-		_toes[i] = lerp_angle(_toes[i], atan2(-ahead.x, -ahead.z), share)
-		_tips[i] = lerpf(_tips[i], tip, share)
+		var points := atan2(-ahead.x, -ahead.z)
+		if _gone[i] < 0.0:
+			_gone[i] = 0.0
+			_left_at[i] = maxf(on, Motion.ON_THE_GROUND)
+			_off_by[i] = _stood[i] - to
+			_off_turn[i] = Vector2(wrapf(_toes[i] - points, -PI, PI), _tips[i] - tip)
+		if _gone[i] < 1.0:
+			_gone[i] = 1.0 if down else smoothstep(0.0, 1.0, (on - _left_at[i]) / maxf(0.05, 0.97 - _left_at[i]))
+			var left := 1.0 - _gone[i]
+			to += _off_by[i] * left
+			to.y = maxf(to.y, Body.ANKLE) + CLEARS * sin(PI * _gone[i])
+			points += _off_turn[i].x * left
+			tip += _off_turn[i].y * left
+		all = all and _gone[i] >= 1.0
+		_stood[i] = to
+		_toes[i] = points
+		_tips[i] = tip
 	if all and _keeps_pace:
 		_let_go()
 
@@ -1629,6 +1649,7 @@ func _plant(gait: Motion.Gait) -> void:
 	var next := (int(at) + 1) % Motion.KEPT * Body.BONES
 	for bone: int in STEPPING:
 		_pelvis.set_bone_pose_rotation(bone, turns[row + bone].slerp(turns[next + bone], at - int(at)))
+	_pelvis.set_bone_pose_position(Body.HIPS, gait.hips[int(at)].lerp(gait.hips[(int(at) + 1) % Motion.KEPT], at - int(at)))
 
 
 ## After whoever has this body, which way they look now. Aiming and falling do not wait.
