@@ -912,6 +912,7 @@ func _taxi() -> void:
 	GameState.health = GameState.MAX_HEALTH
 	main.wanted.clear()
 	GameState.money = 500
+	main.day_night.set_time(12.0)  # (or midnight falls into the ride, and the hour is a smaller one)
 	var cab := _driver("bayport.taxi", 2.0, 8.0)
 	cab.runs_reds = false
 	var line: PackedVector3Array = lanes.lines[_lane()]
@@ -938,7 +939,7 @@ func _taxi() -> void:
 	ride.skip()
 	await t.frames(5)
 	var beside: float = player.global_position.distance_to(main.route.waypoint) if main.route.waypoint != Vector3.INF else 0.0
-	t.check(not ride.riding and beside < 45.0 and GameState.money < 500 - ride.START and main.day_night.time_of_day > hour and player._model.pose == "stand", "press on and you are there, the way paid and the clock moved on (%d paid, %.0f m from the mark)" % [500 - GameState.money, beside])
+	t.check(not ride.riding and beside < 45.0 and GameState.money < 500 - ride.START and main.day_night.time_of_day > hour and player._model.pose == "stand", "press on and you are there, the way paid and the clock moved on (%d paid, %.0f m from the mark, from %.2f to %.2f, %s)" % [500 - GameState.money, beside, hour, main.day_night.time_of_day, player._model.pose])
 	if is_instance_valid(cab):
 		cab.free()
 
