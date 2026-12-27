@@ -338,6 +338,7 @@ void fragment() {
 	float shade = clamp((fract(UV.x) - 0.05) / 0.9, 0.0, 1.0);
 	bool near = UV.y > 0.5;
 	bool beneath = UV.y > 1.5; // what is worn under something open
+	bool folded = near && !beneath && UV.y > 1.22; // (of a top) its collar
 	bool sleeve = part == SLEEVE;
 	bool scalp = part == SCALP;
 	part = sleeve ? TOP : scalp ? HAIR : part;
@@ -670,7 +671,7 @@ void fragment() {
 					if (ahead) {
 						// (No wider than the collar is open; close by it goes on under the points of that.)
 						float neck = front.x - clamp((p.y - low) * (style == 7.0 ? 0.55 : 0.62) + (near ? 1.3 * max(0.0, p.y - 1.452) : 0.0), 0.0, (near ? 0.048 : 0.0325) - 0.004 * woman);
-						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5));
+						color = mix(color, style == 3.0 ? vec3(0.02) : bare * mix(0.86, 0.56, smoothstep(1.440, 1.474, p.y)), inside(neck, pixel) * step(low, p.y) * step(style, 19.5) * (folded ? 0.0 : 1.0));
 						float buttoned = style == 11.0 ? step(1.330, p.y) : 1.0;
 						color *= 1.0 - 0.28 * inside(abs(front.x - 0.014) - 0.0010, pixel) * step(p.y, 1.42) * buttoned;
 						vec2 button = vec2(p.x, (fract(p.y / 0.082) - 0.5) * 0.082);

@@ -162,19 +162,35 @@ func _tones() -> void:
 				for x: float in [-1.0, 1.0]:
 					var p := Vector3(0.043 * x, 1.612, -0.070) if part == "cheeks" else Vector3(0.018 * x, 1.692, -0.088)
 					parts[part] += _seen_at(seen, head * (p - Vector3(0, 1.5, 0.012))) * 0.5
-			var plain := Color.BLACK
-			for x: float in [-1.0, 1.0]:
-				for y: float in [-0.2, 0.4]:
-					plain += _seen_at(seen, balls[i].global_position + Vector3(0.5 * x, y, 0.7).normalized() * 0.085) * 0.25
-			var face: Color = (parts["cheeks"] + parts["forehead"]) * 0.5
-			print("TONE %s %s cheeks %s forehead %s ball %s" % [name_, TONES[i].to_html(false), _said(parts["cheeks"]), _said(parts["forehead"]), _said(plain)])
-			var off := maxf(absf(face.r / face.g * plain.g / plain.r - 1.0), absf(face.b / face.g * plain.g / plain.b - 1.0))
+			# (Each against the ball where that is as bright: in a picture what is darker is more colourful.)
+			var red := 0.0
+			var blue := 0.0
+			var said := ""
+			for part: String in parts:
+				var here: Color = parts[part]
+				var plain := _as_bright(seen, balls[i].global_position, here.get_luminance())
+				red += 0.5 * here.r / here.g * plain.g / plain.r
+				blue += 0.5 * here.b / here.g * plain.g / plain.b
+				said += " %s %s ball %s" % [part, _said(here), _said(plain)]
+			var off := maxf(absf(red - 1.0), absf(blue - 1.0))
+			print("TONE %s %s%s off %.3f" % [name_, TONES[i].to_html(false), said, off])
 			if hour < 18.0 and off > 0.07:
 				_look._not_drawn(name_, "a face in %s is off the colour it was given by %d %%" % [TONES[i].to_html(false), off * 100.0])
 	_main.day_night.set_time(10.0)
 	for ball in balls:
 		ball.free()
 	_clear(made)
+
+
+## The place on a ball that is nearest to being as bright as `light`.
+func _as_bright(seen: Image, ball: Vector3, light: float) -> Color:
+	var out := Color.BLACK
+	for x: float in [-0.3, 0.3]:
+		for k in 18:
+			var one := _seen_at(seen, ball + Vector3(x, lerpf(-0.85, 0.85, k / 17.0), 0.0) * 0.085)
+			if absf(one.get_luminance() - light) < absf(out.get_luminance() - light):
+				out = one
+	return out
 
 
 ## What the picture shows of a place, over a few points (as light, not as numbers on a screen).
@@ -265,7 +281,8 @@ func _pavement() -> void:
 		for step in 50 + i * 13:
 			body.animate([1.4, 1.2, 0.0, 1.3][i % 4] if walks else 0.0, 1.0 / 60.0)
 		made.append(body)
-	await _look._wait(110)
+	await _look._wait(30)
+	await _look._draws(14)  # (no time goes by in a shader but in what is drawn, and somebody was blinking)
 	var from := at + Vector3(-0.3, 1.70, -9.8)
 	for hour: float in [14.0, 20.5]:
 		_main.day_night.set_time(hour)

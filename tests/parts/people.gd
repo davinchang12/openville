@@ -472,6 +472,14 @@ func _poses() -> void:
 	body._choose_stand()
 	body.set_pose("stand")
 	body.settle()
+	body._way = Motion.EASY_LEFT
+	body._choose_stand()
+	body.settle()
+	var apart: float = absf(_palm(body, 0).z - _palm(body, 1).z)
+	_t.check(apart > 0.06, "whoever stands on one leg has one hand ahead of the other (%.0f cm)" % (apart * 100.0))
+	body._way = Motion.LOOSE
+	body._choose_stand()
+	body.settle()
 	_t.check(absf(body.foot(0).origin.z - body.foot(1).origin.z) < 0.03 and absf(body.foot(0).origin.y - Body.ANKLE) < 0.03, "standing, both feet are on the ground side by side")
 	var hips := {}
 	for pose in ["sit", "ride", "down", "prone"]:

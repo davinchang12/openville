@@ -1100,6 +1100,7 @@ static func _at_neck(row: Array, round_it: float, wide: float, up: float) -> Vec
 
 static func _collar(woman: bool, top: String, kind: String) -> Loft:
 	var out := _begun(true)
+	out.note = 1.25  # (by which person.gdshader knows it: nothing of it is open)
 	var rows := _worn(woman, top, TOPS[top].get("tucked", false))
 	var neck: Array = rows[-1]
 	var chest: Array = rows[-3]
