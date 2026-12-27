@@ -62,7 +62,7 @@ void vertex() {
 	seen.xyz *= 1.0 - min(nearer / max(off, 0.1), 0.2) * (1.0 - level);
 	POSITION = PROJECTION_MATRIX * seen;
 	vec3 middle = MODEL_MATRIX[3].xyz;
-	left = mix(0.5, 1.0, sun_at(middle.xz, middle.y, 0.0, vec2(0.0))) * (COLOR.a >= 2.0 && shade_now.x > 0.0 ? 0.5 : 1.0);
+	left = mix(0.75, 1.0, sun_at(middle.xz, middle.y, 0.0, vec2(0.0))) * (COLOR.a >= 2.0 && shade_now.x > 0.0 ? 0.5 : 1.0);
 }
 
 void fragment() {

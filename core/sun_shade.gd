@@ -180,8 +180,22 @@ static func add_mass(lot_at: Transform3D, m: Dictionary) -> void:
 	var size: Vector3 = m["size"]
 	if not m["solid"] and foot.origin.y > 3.0:
 		add_box(foot, size, foot.origin.y, 0.9)
-	else:
-		add_box(foot, size)
+		return
+	# (Boxes for the most of a house whose corners are round: over all of its width, of its depth, and
+	# between the two as far out as the middle of a corner is.)
+	var r: Array = m.get("corners", [0.0, 0.0, 0.0, 0.0]).map(func(one: float) -> float: return minf(one, minf(size.x, size.z) * 0.5))
+	var left := maxf(r[0], r[3])
+	var right := maxf(r[1], r[2])
+	var front := maxf(r[0], r[1])
+	var back := maxf(r[2], r[3])
+	var most := 0.5 if m.get("cut", false) else 0.3
+	var ways: Array[Vector2] = [Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(most, most)]
+	if maxf(front, back) <= 0.0:
+		ways = [Vector2.ZERO]
+	for way in ways:  # (how much of a corner is missing across and along)
+		var wide := Vector3(size.x - (left + right) * way.x, size.y, size.z - (front + back) * way.y)
+		if minf(wide.x, wide.z) > 0.5:
+			add_box(foot * Transform3D(Basis(), Vector3((left - right) * way.x, 0, (front - back) * way.y) * 0.5), wide)
 
 
 ## The trees of a piece of the country (core/terrain_tile.gd): chunk -> as crown() has each.
